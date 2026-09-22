@@ -281,6 +281,29 @@ repository claims otherwise. The next piece of work should be a controlled execu
 layer, at which point the run schema's refusal of a `recorded` record is removed
 deliberately rather than by accident.
 
+## Phase 13 — distribution
+
+A thirteenth phase turned the harness from something operated inside its own
+checkout into something installed once and used anywhere. See
+[the phase 13 handoff](phase-13-handoff.md).
+
+- `packages/cli` (`@ax-harness/cli`) provides the `ax` executable, with `--help`,
+  `--version`, per-command help, and exit codes that distinguish a failed command
+  from a malformed command line. The console and the CLI both consume
+  `@ax-harness/core`; neither is consumed by it.
+- `ax init` defaults to the current directory, so adoption is `cd my-project &&
+  ax init`.
+- Profiles may declare confirmation signals, so a `package.json` no longer selects a
+  stack profile on its own and an unconfirmed root says what it looked for.
+- The generated Claude workspace moved into `harness/adapters/claude/` and grew to
+  seven skills and seven roles. `harness/core/**` imports nothing from
+  `harness/adapters/**`; a pack reaches `planInit` as an argument.
+- `ax claude-skill --write` installs the global `/ax-init` skill, and `install.ps1`
+  and `install.sh` call it rather than carrying a second copy of the text.
+
+Distribution itself is still unfinished: nothing is published, both packages remain
+`private`, and the installers build from source and say so.
+
 ## Verification
 
 Run `npm run check`, the CLI, and generated-type drift verification. Legacy

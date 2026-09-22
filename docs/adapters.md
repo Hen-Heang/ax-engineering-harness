@@ -28,6 +28,36 @@ A test asserts that every adapter's entrypoint and shared documents exist, and
 that each adapter defers to `AGENTS.md`. An adapter that quietly stopped pointing
 at the shared instructions would fail the suite.
 
+## What the Claude adapter generates
+
+The `claude` adapter owns three things beyond its entrypoint definition, all under
+`harness/adapters/claude/`:
+
+| Source | Installs to | Written by |
+| --- | --- | --- |
+| `pack.ts`, `rules.ts`, `skills.ts`, `agents.ts` | a project's `.claude/` | `ax init --write` |
+| `global-skill.ts` | `~/.claude/skills/ax-init/SKILL.md` | `ax claude-skill --write` |
+| `install.ts` | — | resolves the configuration directory and writes without replacing |
+
+The project pack is an entrypoint, conservative settings, four rules, seven skills
+(`/ax-task`, `/dev-plan`, `/develop`, `/debug`, `/code-review`, `/ui-review`,
+`/verify`), seven role prompts, and a documentation index. The roles mirror the
+vendor-neutral ones in `harness/agents/` rather than introducing a second set.
+
+Two boundaries hold this together:
+
+- **`harness/core/**` imports nothing from `harness/adapters/**`.** A pack reaches
+  adoption as the `packs` argument to `planInit`, chosen by the CLI. Core plans and
+  writes those files exactly like its own, including refusing to replace one that
+  already exists — an adapter gets no privileged write path.
+- **There is one copy of each generated text.** The installers call the CLI to write
+  the global skill rather than carrying the text themselves, so no second version of
+  it can drift out of step.
+
+The global skill directory is `$CLAUDE_CONFIG_DIR` when set, and `~/.claude`
+otherwise. A file already there whose contents differ is reported and kept; `--force`
+is what replaces it.
+
 ## Rules
 
 - An adapter holds no capabilities of its own. Permissions come from

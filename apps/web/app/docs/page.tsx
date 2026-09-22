@@ -8,11 +8,13 @@ export const metadata: Metadata = {
 };
 
 const quickStart = [
-  { command: 'npm ci', detail: 'Install the workspace. Node 24 LTS is the recommended runtime.' },
-  { command: 'npm run ax -- validate', detail: 'Resolve a project declaration and check its context references.' },
-  { command: 'npm run ax -- quality', detail: 'Plan the gates for a project. Runs none of them.' },
-  { command: 'npm run ax -- policy', detail: 'Print the capability matrix from the definitions.' },
-  { command: 'npm run check', detail: 'Build, typecheck, lint, test both packages, and build the console.' },
+  { command: 'ax init', detail: 'Propose an adoption for the current directory. Writes nothing.' },
+  { command: 'ax init --write', detail: 'Create the files it listed. An existing file is never replaced.' },
+  { command: 'ax doctor', detail: 'Report what is declared, what exists on disk, and what could run.' },
+  { command: 'ax validate', detail: 'Resolve a project declaration and check its context references.' },
+  { command: 'ax quality', detail: 'Plan the gates for a project. Runs none of them.' },
+  { command: 'ax policy', detail: 'Print the capability matrix from the definitions.' },
+  { command: 'npm run check', detail: 'Build, typecheck, lint, test every package, and build the console.' },
 ];
 
 const topics = [
@@ -47,6 +49,11 @@ export default function DocsPage() {
 
       <section className="flex flex-col gap-3" aria-labelledby="quick-start">
         <h2 id="quick-start" className="text-sm font-semibold tracking-tight">Quick start</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground text-pretty">
+          The Phase 13 CLI is available as <code className="font-mono text-xs">ax</code> after
+          using the repository installer. It builds and links the CLI from source; the
+          packages are still private and are not published to npm.
+        </p>
         <ul className="flex flex-col gap-px overflow-hidden rounded-lg border bg-border">
           {quickStart.map(step => (
             <li key={step.command} className="flex flex-col gap-1 bg-card px-4 py-3">
@@ -57,6 +64,24 @@ export default function DocsPage() {
         </ul>
       </section>
 
+      <section className="flex flex-col gap-3" aria-labelledby="distribution-update">
+        <h2 id="distribution-update" className="text-sm font-semibold tracking-tight">
+          What’s new: CLI distribution
+        </h2>
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <p className="text-sm text-muted-foreground text-pretty">
+            The CLI now lives in its own package beside the shared core and web console.
+            Installers build and link it locally, and the Claude Code starter pack is
+            supplied through an adapter rather than imported by the vendor-neutral core.
+            This makes the harness easier to try in another repository while keeping
+            adoption preview-first: <code className="font-mono text-xs">ax init</code> writes
+            nothing unless you pass <code className="font-mono text-xs">--write</code>.
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Distribution is experimental: packages remain private; no npm release is claimed.
+          </p>
+        </div>
+      </section>
       <section className="flex flex-col gap-3" aria-labelledby="topics">
         <h2 id="topics" className="text-sm font-semibold tracking-tight">Topics</h2>
         <p className="max-w-2xl text-sm text-muted-foreground text-pretty">

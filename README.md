@@ -26,10 +26,17 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   with cross-definition checks that keep them coherent.
 - Quality pipeline planning that keeps passed, failed, unavailable and unrun
   distinct, a lifecycle with bounded retries, eval scoring, and handoff checking.
-- A local read-only CLI, typecheck, automated tests, and package build.
+- An installable `ax` command with `--help`, `--version`, and a usage exit code for
+  anything it does not recognise, published from its own package so the library the
+  console consumes carries no CLI code.
 - `ax init` creates a complete starter surface for Claude Code: entrypoint,
-  conservative settings, project metadata, rules, skills, role prompts, and a
-  documentation index, while preserving existing files.
+  conservative settings, project metadata, rules, seven skills, seven role prompts,
+  and a documentation index, while preserving existing files.
+- A global `/ax-init` skill for Claude Code, installed by `ax claude-skill --write`
+  from a single repository-owned source, so no copy of it can drift.
+- Profile confirmation for build systems that more than one profile could serve: a
+  `package.json` alone no longer selects a stack, and an unconfirmed root says what
+  it looked for instead of guessing.
 - Browser verification of every console page at four widths, with automated
   accessibility checks, run as part of `npm run check`.
 - An `apps/web` console with persistent navigation, a mobile sheet, an Overview page
@@ -39,10 +46,10 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   docs. Tests assert the console can reach no repository file.
 
 The harness can now **run the quality gates a project declares**, through
-`ax run --execute`, checking the acting role's capability first. That is the only
+`ax quality --execute`, checking the acting role's capability first. That is the only
 thing it executes. Defining a role still starts no agent, no evaluation runs, no MCP
 tool is connected, and the console itself runs nothing. Reporting is the default:
-`ax run` without `--execute` changes nothing. No production maturity or live
+`ax quality` without `--execute` changes nothing. No production maturity or live
 metrics are claimed.
 
 ## Architecture
@@ -51,34 +58,157 @@ metrics are claimed.
 Human → AX Harness Core → Agent roles → Controlled tools → Software
                   ↑                                  ↓
                   └──── Feedback ← Verification ─────┘
+```
 
-AX Harness Core → Codex adapter → AGENTS.md
-                → Claude adapter → CLAUDE.md
+Core owns the contracts and depends on nothing above it:
+
+```text
+            @ax-harness/core
+          (schemas, profiles, policies,
+           quality, workflow, evals, runs)
+                    ▲
+        ┌───────────┴───────────┐
+   @ax-harness/cli       @ax-harness/web
+      (the ax command)      (the console)
+```
+
+Adapters translate the neutral contracts for one client and are never the source of
+truth for them:
+
+```text
+AX Harness Core → Codex adapter  → AGENTS.md
+                → Claude adapter → CLAUDE.md, .claude/, /ax-init
 ```
 
 Core contracts are vendor-neutral. Profiles describe stack conventions; agents
 are roles; skills are procedures; tools provide capabilities; policies bound
 access. Tests evaluate software; evals evaluate agent behavior.
 
+`harness/core/**` imports nothing from `harness/adapters/**`. Which client workspace
+an adoption writes is chosen by the CLI and passed to `planInit`, so a vendor pack
+goes through the same planning — and the same refusal to overwrite — as every other
+generated file.
+
+## Installation
+
+There is no npm release yet. Both installers build the CLI from source and link it,
+and neither carries a credential of any kind.
+
+```powershell
+irm https://raw.githubusercontent.com/Hen-Heang/ax-engineering-harness/main/install.ps1 | iex
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Hen-Heang/ax-engineering-harness/main/install.sh | bash
+```
+
+They need Node 24 or newer, npm, and (when there is no local clone) git. Each one
+checks its prerequisites, builds `@ax-harness/core` and `@ax-harness/cli`, links the
+`ax` command, verifies `ax --version`, and installs the global `/ax-init` skill.
+Running either again is safe: an existing skill file whose contents differ is
+reported rather than replaced, and `--force` / `-Force` is what replaces it.
+
+To develop the harness itself, see [development installation](#development-installation).
+
 ## Quick start
+
+```sh
+cd my-project
+ax init            # propose an adoption; writes nothing
+ax init --write    # create the files it listed
+ax doctor          # what is declared, what exists, what could run
+ax validate        # resolve the declaration and its context references
+```
+
+Then, from any repository:
+
+```sh
+claude
+```
+
+and inside Claude Code:
+
+```text
+/ax-init
+```
+
+The skill walks Claude through inspecting the repository, previewing the adoption,
+initializing it, running `doctor` and `validate`, and writing project context from
+evidence it can actually point at.
+
+### Every command
+
+```sh
+ax --help                 # the command list
+ax --version              # from the package manifest
+ax init [--write] [--profile <id>] [--name <name>] [directory]
+ax doctor [path/to/.ax/project.yaml]
+ax validate [path/to/.ax/project.yaml]
+ax quality [path/to/.ax/project.yaml]
+ax quality --execute      # the only command that runs a project's own commands
+ax policy                 # the capability matrix, and which part is enforced
+ax claude-skill [--write] [--force] [--config-dir <path>]
+```
+
+An unknown command or flag prints help on stderr and exits 2. A command that ran and
+reported a failure exits 1.
+
+## Development installation
 
 Use Node.js 24 LTS and npm. Existing Java projects retain their own toolchains.
 Run `npx playwright install chromium` once before the browser tests can run.
 
 ```sh
+git clone https://github.com/Hen-Heang/ax-engineering-harness
+cd ax-engineering-harness
 npm ci
-npm run ax -- init          # propose an adoption for a project, writing nothing
-npm run ax -- validate      # resolve and check a project declaration
-npm run ax -- doctor        # report whether a project is ready, running nothing
-npm run ax -- quality       # plan the quality pipeline for a project
-npm run ax -- quality --execute   # actually run the declared command gates
-npm run ax -- policy        # print the capability matrix
+npm run build                 # core, CLI, and the console
+npm link --workspace @ax-harness/cli
+```
+
+`ax` is then the code in this checkout. Rebuild after editing it:
+
+```sh
+npm run build --workspace @ax-harness/cli
+```
+
+Test it from somewhere else:
+
+```sh
+cd ../some-other-project
+ax --version
+ax init
+```
+
+Remove or reinstate it:
+
+```sh
+npm rm -g @ax-harness/cli                  # uninstall
+npm link --workspace @ax-harness/cli       # reinstall
+```
+
+Without linking, the CLI still runs from source in this checkout:
+
+```sh
+npm run ax -- init          # equivalent to `ax init`
+npm run ax -- doctor
+```
+
+Run it that way and the CLI notices, and spells its own advice `npm run ax -- …`
+rather than telling you to type a command you have not installed.
+
+Repository verification:
+
+```sh
+npm test                    # core, CLI, and console unit tests
+npm run typecheck
+npm run lint
 npm run e2e                 # browser tests at four widths, with accessibility checks
-npm run check               # everything above, including the browser tests
+npm run check               # everything above, in order
 npm run dev --workspace @ax-harness/web   # run the console locally
 ```
 
-`check` runs the new Harness typecheck, tests, and build, not legacy Java builds.
+`check` runs the Harness typecheck, tests, and build, not legacy Java builds.
 
 ## Applying to another project
 
@@ -87,33 +217,58 @@ recommends a profile, and shows exactly what it would create — writing nothing
 you ask again with `--write`:
 
 ```sh
-npm run ax -- init /path/to/your-project
-npm run ax -- init --write /path/to/your-project
+ax init /path/to/your-project
+ax init --write /path/to/your-project
 ```
+
+The directory is optional; without one it adopts the current directory, which is the
+normal use: `cd my-project && ax init`.
 
 The generated adoption includes the Harness declaration and context under `.ax/`,
 the vendor-neutral `AGENTS.md`, and a conservative Claude Code starter pack under
-`.claude/`: an entrypoint, settings, project metadata, rules, planning/development/
-review skills, role prompts, and a documentation index. These are generic
-foundations modelled on a mature team workspace; they do not invent the project's
-domain rules, connect tools, start agents, or grant database access. Existing files
-are never replaced, so an established `.claude/` workspace is preserved file by file.
+`.claude/`: an entrypoint, settings, project metadata, four rules, seven skills,
+seven role prompts, and a documentation index. These are generic foundations
+modelled on a mature team workspace; they do not invent the project's domain rules,
+connect tools, start agents, or grant database access. Existing files are never
+replaced, so an established `.claude/` workspace is preserved file by file.
 
 It enables a gate where either the chosen profile or the project's own manifest
 supplies a command for it, so the generated declaration describes the project and
 validates immediately. A command read from the project — an npm script, a Maven
-wrapper goal — is declared explicitly and wins over the profile default. Existing files are never replaced: an `AGENTS.md`
-already present is left exactly as it is and a template is written beside it for you
-to merge by hand. Where two build systems are present, it refuses to choose and asks
-for `--profile`.
+wrapper goal — is declared explicitly and wins over the profile default. Existing
+files are never replaced: an `AGENTS.md` already present is left exactly as it is
+and a template is written beside it for you to merge by hand.
+
+It refuses rather than guesses in three cases. Two build systems in one root need
+`--profile`. A directory name that cannot be a project name needs `--name`. And a
+build system that more than one profile could serve needs something that actually
+distinguishes them — for Node that is a declared dependency or a framework config
+file, so a plain Express API is not adopted as a Next.js application. Each refusal
+names what was looked for. An explicitly chosen profile is always honoured; where
+nothing confirms it, that is reported rather than acted on.
+
+### Generated Claude Code commands
+
+| Command | Use it for |
+| --- | --- |
+| `/ax-task` | One complete cycle: investigate → plan → implement → verify → review → QA → handoff |
+| `/dev-plan` | Turning a request into a bounded plan, changing nothing |
+| `/develop` | Implementing a change |
+| `/debug` | Diagnosing a failure before editing |
+| `/code-review` | Reviewing a diff, correctness and authorization first |
+| `/ui-review` | Reviewing an interface change |
+| `/verify` | Running this project's declared quality gates through `ax quality` |
+
+`/ax-task` is a staged procedure, not an autonomous loop: each stage finishes before
+the next begins, and none of them runs in parallel with another.
 
 To write the declaration yourself instead, use the
 [current declaration](.ax/project.yaml) as a structural example, replacing commands
 and context references with your own. Validate it from this checkout:
 
 ```sh
-npm run ax -- validate /path/to/your-project/.ax/project.yaml
-npm run ax -- doctor /path/to/your-project/.ax/project.yaml
+ax validate /path/to/your-project/.ax/project.yaml
+ax doctor /path/to/your-project/.ax/project.yaml
 ```
 
 `doctor` reports what is declared, what resolves on disk, and which gates could run,
@@ -153,7 +308,7 @@ frontend-review, sql-review, security-review, test, handoff).
 
 Two of the eight roles may change a file. None may write a database, push to the
 default branch, force push, deploy to production, or read a secret. Opening a pull
-request requires human approval. Run `npm run ax -- policy` to print the matrix
+request requires human approval. Run `ax policy` to print the matrix
 from the definitions themselves.
 
 See [agents and skills](docs/agents-and-skills.md), [policies](docs/policies.md),
@@ -178,17 +333,21 @@ See [quality gates and evals](docs/quality-and-evals.md),
 
 ```text
 .ax/                  Repository configuration declaration
-harness/              Schemas, validation, resolution, registries, CLI, tests
+install.ps1           Windows installer: build, link `ax`, install /ax-init
+install.sh            macOS and Linux installer, same responsibilities
+harness/              Schemas, validation, resolution, registries, tests
 harness/profiles/     Built-in profile definitions
 harness/agents/       Role definitions
 harness/skills/       Procedure definitions
 harness/policies/     Capability vocabulary
-harness/adapters/     Vendor entrypoint definitions
+harness/adapters/     Vendor entrypoint definitions, the generated `.claude/`
+                      workspace, and the global /ax-init skill source
 harness/quality/      Quality pipeline definition
 harness/workflow/     Lifecycle definition
 harness/architecture/ Architecture map definition
 harness/evals/        Evaluation definitions
 harness/runs/         Example run records, never real executions
+packages/cli/         The `ax` command, its tests, and its stack fixtures
 apps/web/             AX Engineering Console, rendering the allowlisted catalog
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
@@ -209,15 +368,47 @@ build, wrapper, and instructions, and none is part of the npm workspaces. See
 Integrations and additional core capabilities arrive in their implementation
 phases. All existing project trees remain in place.
 
+## Philosophy
+
+Reliable AI-assisted engineering is not a better prompt. It is a chain, and it is
+only as good as the weakest link in it:
+
+```text
+human intent          what is actually wanted, and what is out of scope
++ context             what is true about this repository, written down
++ AI execution        the change itself
++ guardrails          what may be touched, and what needs approval first
++ verification        commands that ran, with their real outcomes
++ review              somebody reading the diff as if a stranger wrote it
++ evaluation          whether the behaviour was right, not just the software
+= work you can trust
+```
+
+The human stays responsible for product, architectural, security, deployment, and
+business decisions. AX exists to make each of the other links explicit and checkable
+— which is why an unrun gate is never a pass, a profile is never guessed, and a
+generated file never replaces one somebody wrote.
+
 ## Safety philosophy
 
 Least privilege, explicit tools, isolated work, quality gates, and human approval.
 V1 declarations forbid main/force pushes, production deployment, DB writes, and
 secrets access, and the capability vocabulary denies the same five to every role.
+`ax init` generates those five denials closed, whatever the project turns out to be,
+and the generated Claude settings deny reads of `.env`, private keys, `.ssh`, and
+credential files, plus force pushes and hard resets.
+
+**Instructions are not a sandbox. A policy declaration is not OS isolation.** Of the
+capability matrix, only `run_tests` is enforced, and only where an agent actor asks
+the quality executor to run gates; every other row is a declaration nothing yet
+checks. Everything runs with the permissions of the local user who started it. What
+the harness does is make a risky action explicit and refuse to report an unrun check
+as a passed one — not prevent an action at the operating-system level. Run
+`ax policy` to see exactly which rows are enforced.
+
 Profiles may only contribute commands; they cannot relax a permission or mark an
-unsupplied gate as satisfied. None of this sandboxes an external agent:
-enforcement requires the future controlled execution/tool layer. Never put
-credentials in configuration. The future public catalog must only include
+unsupplied gate as satisfied. Never put credentials in configuration; neither
+installer contains one, and neither asks for one. The public catalog only includes
 explicitly allowlisted safe files.
 
 ## Web showcase and roadmap

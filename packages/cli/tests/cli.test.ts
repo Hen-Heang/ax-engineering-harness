@@ -6,9 +6,30 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-const root = fileURLToPath(new URL('../../', import.meta.url));
+/**
+ * These tests drive the executable the way a person does, through a child process,
+ * because exit codes and stream routing are part of what a CLI promises. The
+ * dispatcher's in-process behaviour is covered separately in `run.test.ts`.
+ */
+
+const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
+const entry = fileURLToPath(new URL('../src/index.ts', import.meta.url));
+// Resolved absolutely, because some cases below run the CLI from a temporary
+// directory that has no node_modules of its own.
+const tsx = import.meta.resolve('tsx');
+
+function runIn(cwd: string, args: readonly string[]) {
+  return spawnSync(process.execPath, ['--import', tsx, entry, ...args], {
+    cwd,
+    encoding: 'utf8',
+    // The invocation hint reads this, and a stray value from the outer npm run
+    // would make the CLI advise `npm run ax --` inside someone else's project.
+    env: { ...process.env, npm_lifecycle_event: '' },
+  });
+}
+
 function run(...args: string[]) {
-  return spawnSync(process.execPath, ['--import', 'tsx', 'harness/cli/index.ts', ...args], { cwd: root, encoding: 'utf8' });
+  return runIn(repositoryRoot, args);
 }
 
 test('CLI validates the repository declaration and states its execution boundary', () => {
@@ -22,6 +43,43 @@ test('CLI returns nonzero for missing configuration and invalid usage', () => {
   assert.equal(run('run').status, 2);
   assert.equal(run('quality', '--unknown').status, 2);
   assert.equal(run('validate', 'one', 'two').status, 2);
+});
+
+test('CLI prints help and version without touching a project', () => {
+  for (const flag of ['--help', '-h']) {
+    const result = run(flag);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Usage: ax <command>/);
+    for (const command of ['init', 'doctor', 'validate', 'quality', 'policy']) {
+      assert.match(result.stdout, new RegExp(`\\n  ${command}\\s{2,}\\S`), `${command} is missing from help`);
+    }
+  }
+  // No arguments is a request for help, not an error.
+  const bare = run();
+  assert.equal(bare.status, 0, bare.stderr);
+  assert.match(bare.stdout, /Usage: ax <command>/);
+
+  for (const flag of ['--version', '-v']) {
+    const result = run(flag);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout.trim(), /^\d+\.\d+\.\d+/);
+  }
+});
+
+test('CLI reports an unknown command on stderr, with help and a usage exit code', () => {
+  const result = run('deploy');
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Unknown command "deploy"/);
+  assert.match(result.stderr, /Usage: ax <command>/, 'help belongs with the error that caused it');
+  assert.equal(result.stdout, '', 'a usage failure is not output');
+});
+
+test('CLI explains a single command without running it', () => {
+  const result = run('init', '--help');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Usage: ax init/);
+  assert.match(result.stdout, /--write/);
+  assert.doesNotMatch(result.stdout, /AX Project Init/, '--help must not start an adoption');
 });
 
 test('CLI prints the capability matrix and says which part of it is enforced', () => {
@@ -142,11 +200,13 @@ test('CLI init plans without writing, and only writes when told to', t => {
   assert.match(planned.stdout, /Profile: java-spring \(detected\)/);
   assert.match(planned.stdout, /create\s+\.ax\/project\.yaml/);
   assert.match(planned.stdout, /Nothing was written/);
+  assert.match(planned.stdout, /`ax init --write`/, 'the advice must name the executable that was run');
   assert.deepEqual(readdirSync(projectRoot), ['pom.xml'], 'planning must create nothing');
 
   const written = run('init', '--write', projectRoot);
   assert.equal(written.status, 0, written.stderr);
   assert.match(written.stdout, /written\s+\.ax\/project\.yaml/);
+  assert.match(written.stdout, /Next: ax doctor /);
   assert.deepEqual(readdirSync(projectRoot).sort(), ['.ax', '.claude', 'AGENTS.md', 'pom.xml']);
 
   // The generated declaration is immediately usable, which is the point of it.
@@ -158,6 +218,19 @@ test('CLI init plans without writing, and only writes when told to', t => {
   const again = run('init', '--write', projectRoot);
   assert.equal(again.status, 0, again.stderr);
   assert.match(again.stdout, /skipped-exists\s+\.ax\/project\.yaml/);
+});
+
+test('CLI init defaults to the current directory', t => {
+  const base = mkdtempSync(join(tmpdir(), 'ax-init-cwd-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const projectRoot = join(base, 'cwd-service');
+  mkdirSync(projectRoot);
+  writeFileSync(join(projectRoot, 'pom.xml'), '<project/>\n');
+
+  const result = runIn(projectRoot, ['init']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Profile: java-spring \(detected\)/);
+  assert.deepEqual(readdirSync(projectRoot), ['pom.xml']);
 });
 
 test('CLI init refuses to choose between build systems', t => {

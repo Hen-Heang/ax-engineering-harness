@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 const adoptionSteps = [
   {
-    title: 'Add .ax/project.yaml',
-    detail: 'Declare the profile, context references, commands, tools, permissions, gates and limits. Nothing is defaulted silently.',
+    title: 'Preview adoption with ax init',
+    detail: 'Run ax init to review a proposed profile and files. Preview writes nothing; use ax init --write only after reviewing the plan.',
   },
   {
     title: 'Keep AGENTS.md',
@@ -19,11 +19,11 @@ const adoptionSteps = [
   },
   {
     title: 'Validate the declaration',
-    detail: 'npm run ax -- validate resolves the profile, detects the build system, and reports which commands came from where.',
+    detail: 'ax validate resolves the profile, detects the build system, and reports which commands came from where.',
   },
   {
     title: 'Plan the gates',
-    detail: 'npm run ax -- quality shows which gates apply and which have a command. It runs none of them.',
+    detail: 'ax quality shows which gates apply and which have a command. It runs none of them.',
   },
 ];
 
@@ -37,6 +37,16 @@ export default function ProjectsPage() {
           to a codebase lives with that codebase.
         </p>
       </PageHeader>
+
+      <section className="rounded-lg border bg-card px-4 py-3" aria-labelledby="cli-update">
+        <h2 id="cli-update" className="text-sm font-semibold tracking-tight">New CLI workflow</h2>
+        <p className="mt-2 text-sm text-muted-foreground text-pretty">
+          The standalone ax command is now provided by the separate CLI package. The
+          repository installer builds and links it from source; the package is private
+          and has not been published to npm. The CLI and console share the same core,
+          while Claude Code-specific starter files come from an adapter.
+        </p>
+      </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="adoption">
         <h2 id="adoption" className="text-sm font-semibold tracking-tight">Adopting it</h2>

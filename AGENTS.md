@@ -21,6 +21,11 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 
 - Generic contracts belong to `harness/core` and `harness/schemas`.
 - Stack assumptions belong to profiles; vendor instructions belong to adapters.
+- `harness/core/**` may import adapter *definitions* (`adapters/*/adapter.json`,
+  which are catalog data) but never adapter *behaviour*. A vendor surface reaches an
+  adoption as an argument the CLI passes, never as an import core makes.
+- `@ax-harness/cli` and `@ax-harness/web` both depend on `@ax-harness/core`, and
+  core depends on neither. Do not put CLI or console code in the core package.
 - Agent means role; skill means procedure. Do not introduce automatic parallel
   agent execution merely because multiple roles are defined.
 - JSON Schema is authoritative for configuration. Regenerate types after edits.

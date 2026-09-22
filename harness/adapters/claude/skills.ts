@@ -1,0 +1,304 @@
+/**
+ * Procedures written into a generated project's Claude workspace.
+ *
+ * A skill is a procedure, and an agent is a role. Keeping that distinction is the
+ * whole reason these files are separate from `agents.ts`: a procedure says what
+ * steps to take, a role says who is accountable and what they may touch, and
+ * collapsing the two produces a workspace where nobody can say which is which.
+ *
+ * Each file carries frontmatter, because that is what makes it invocable as a slash
+ * command in the client. Writing the body without it would produce documentation
+ * that looks like a skill and never runs as one.
+ */
+
+interface SkillSource {
+  /** Directory name under `.claude/skills/`, and the slash command it becomes. */
+  name: string;
+  description: string;
+  body: string;
+}
+
+function skill({ name, description, body }: SkillSource): string {
+  return `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}`;
+}
+
+const devPlan = skill({
+  name: 'dev-plan',
+  description: 'Turn a request into a bounded implementation plan. Inspects code and writes no changes.',
+  body: `# Dev plan
+
+Produce a plan. Change nothing.
+
+1. Restate the request in one sentence, and name what would make it done.
+2. Inspect the code that the request touches, and its direct dependencies.
+3. Identify the boundaries affected: modules, APIs, database, authorization, UI.
+4. Identify the contracts that must stay stable, and say why each one matters.
+5. Identify the tests that already cover this area, and the ones that do not exist.
+6. Identify the risks, and anything that needs a human decision.
+
+## Output
+
+- Goal, in one sentence.
+- Files or boundaries to change, each with a reason.
+- Behavior to preserve.
+- Checks to run afterwards, named as commands.
+- Open questions for the human, or "none".
+
+A plan is not permission. It does not authorize edits, migrations, deployments, or
+tool access, and producing one does not begin the work.
+`,
+});
+
+const develop = skill({
+  name: 'develop',
+  description: 'Implement a requested change: investigate, plan, edit, verify, and report honestly.',
+  body: `# Develop
+
+Investigate → plan → implement → verify → inspect the diff → hand off.
+
+1. Restate the requested behavior and identify the affected boundary.
+2. Read direct dependencies, existing tests, and the relevant \`.ax/context\` document.
+3. Plan the smallest coherent edit. State it if more than one file is involved.
+4. Implement without changing unrelated contracts.
+5. Run the narrowest useful check, then broader checks when the change justifies them.
+6. Read the final diff before reporting on it.
+
+## Rules
+
+- Smallest compatible change. Reuse existing abstractions rather than adding parallel ones.
+- Do not refactor unrelated code, rename for taste, or reformat files you did not need to touch.
+- Do not weaken authentication, authorization, validation, or an existing guard.
+- Do not invent an API, a column, a config key, or a library function. Look it up.
+- Do not change database structure unless that was what was asked for.
+- Report what was run and what it returned. An unrun check is unrun, not a pass.
+
+## Output
+
+Changed files, what each change does, commands run with their results, and anything
+left unverified or undecided.
+`,
+});
+
+const debug = skill({
+  name: 'debug',
+  description: 'Diagnose a bug before changing anything, then make the smallest fix that is justified.',
+  body: `# Debug
+
+Understand the failure before editing. A fix applied to a guess is a second bug.
+
+1. Reproduce it, or state precisely why it cannot be reproduced here.
+2. Collect evidence: the error, the stack, the failing input, the log line, the test.
+3. Read the code on the actual path, not the code that looks related.
+4. Form hypotheses, and say what observation would rule each one out.
+5. Narrow to a cause you can point at in a file.
+6. Make the smallest fix that addresses that cause.
+7. Add or adjust a check that fails without the fix and passes with it.
+
+## Rules
+
+- Do not change code to see what happens. Change it because a hypothesis predicts it.
+- Do not widen a type, catch an exception, or add a null guard to make a symptom stop.
+- If the cause cannot be found, say so and report the evidence gathered. That is a
+  real result; a speculative fix presented as a diagnosis is not.
+
+## Output
+
+Symptom, evidence, cause, fix, and the check that now covers it.
+`,
+});
+
+const codeReview = skill({
+  name: 'code-review',
+  description: 'Review a diff for correctness, authorization, security, and data integrity first.',
+  body: `# Code review
+
+Review the diff. Read the surrounding code that the diff depends on.
+
+Priority order, highest first:
+
+1. Correctness — does it do what it claims, including at the edges.
+2. Authorization — can the wrong caller reach it.
+3. Security — injection, secret handling, untrusted input, unsafe defaults.
+4. Data integrity — constraints, uniqueness, partial writes, lost updates.
+5. Concurrency and transactions — boundaries, isolation, retries.
+6. API contracts — breaking changes to callers, serialized shapes, error codes.
+7. Architecture — does it fit the boundaries this project already has.
+8. Testing gaps — what could break without a test failing.
+9. Maintainability — naming and structure, only where it genuinely obstructs.
+
+## Every finding says
+
+- **Location** — file and line.
+- **Problem** — what is wrong.
+- **Impact** — what happens because of it, and to whom.
+- **Fix** — a concrete change, not a direction.
+
+Do not produce style-only findings, restate what the code does, or pad a review to
+look thorough. "No findings above maintainability" is a valid review.
+`,
+});
+
+const uiReview = skill({
+  name: 'ui-review',
+  description: 'Review a frontend change for states, responsiveness, accessibility, and reuse.',
+  body: `# UI review
+
+1. Confirm the requested flow, and inspect the page and its direct components.
+2. Check hierarchy, spacing, typography, and reuse of existing primitives.
+3. Check every state: loading, empty, error, unauthorized, and populated.
+4. Check responsive layout at roughly 375px, 768px, 1024px, and 1440px, and that
+   nothing scrolls horizontally by accident.
+5. Check keyboard reachability, visible focus, labels and accessible names, contrast,
+   image alternatives, and touch target size.
+6. Check that client/server boundaries, API usage, auth behavior, and data ownership
+   are unchanged.
+
+Report each finding with a location, the user impact, and a concrete recommendation.
+
+A successful build is not evidence of visual correctness, and neither is a
+screenshot of the one state that was easy to reach.
+`,
+});
+
+const verify = skill({
+  name: 'verify',
+  description: 'Run this project\'s declared quality pipeline through the AX CLI and report the real outcomes.',
+  body: `# Verify
+
+Use the project's declared pipeline rather than commands you remember.
+
+1. Read \`.ax/project.yaml\` to see what this project declares.
+2. Preview the pipeline:
+
+   \`\`\`bash
+   ax quality
+   \`\`\`
+
+   This runs nothing. It shows each stage, whether a command is configured, and where
+   that command came from.
+
+3. If the person asked for verification and the gates are appropriate to run:
+
+   \`\`\`bash
+   ax quality --execute
+   \`\`\`
+
+   This runs the declared commands. Ask first if that has not already been agreed —
+   a test suite can touch a database, a port, or a network.
+
+4. If AX is not installed or the project has no declaration, fall back to the project's
+   own documented commands and say that is what you did.
+
+## Reporting
+
+Four outcomes, and they are not interchangeable:
+
+- **passed** — it ran and succeeded.
+- **failed** — it ran and did not succeed.
+- **unavailable** — the command is not runnable here (not installed, unsupported form).
+- **unrun** — nothing ran.
+
+Never report unrun or unavailable as passed, and never summarize a mixed result as
+"verified". Quote the failing output rather than describing it.
+`,
+});
+
+const axTask = skill({
+  name: 'ax-task',
+  description: 'Run a full AX development cycle for one request: investigate, plan, implement, verify, review, QA, hand off.',
+  body: `# AX task
+
+The full cycle for one request, run in order. Each stage finishes before the next
+begins; none of them runs in parallel with another.
+
+> This is a staged procedure, not an autonomous loop. The human stays responsible for
+> product, architectural, security, deployment, and business decisions. Stop and ask
+> whenever the next step would make one of those for them.
+
+## 1. Understand
+
+Restate the request. Name what "done" means, and what is explicitly out of scope.
+If the request is ambiguous in a way that changes the work, ask now rather than later.
+
+## 2. Investigate
+
+Read the relevant code, \`.ax/context/\`, and \`AGENTS.md\`. Find the boundary the
+change belongs to. Do not read the whole repository; find the seam efficiently.
+
+## 3. Classify
+
+Say which areas are affected: backend, frontend, database, infrastructure, tests,
+documentation. This decides which reviews matter at stage 7.
+
+## 4. Plan
+
+Follow \`/dev-plan\`. Produce the plan before editing. If the plan turns out larger
+than the request implied, say so and let the human decide the scope.
+
+## 5. Implement
+
+Follow \`/develop\`. Smallest compatible change. No unrelated refactors.
+
+## 6. Verify
+
+Follow \`/verify\`. Run the gates this project declares. Record real outcomes.
+
+## 7. Review
+
+Follow \`/code-review\` on the diff you produced, and \`/ui-review\` as well if the
+change touched the interface. Review your own diff as if someone else wrote it.
+
+## 8. QA
+
+Exercise the behavior that was asked for, including the failure paths. State what was
+checked and what could not be checked here.
+
+## 9. Hand off
+
+Report in exactly this shape:
+
+\`\`\`text
+Task:
+Status:
+
+Changed:
+- file — what and why
+
+Architecture impact:
+- boundaries crossed, contracts touched, or "none"
+
+Verification:
+- command — passed / failed / unavailable / unrun
+
+Review:
+- findings, or "none above maintainability"
+
+Risks:
+- what could go wrong that the checks would not catch
+
+Unverified:
+- what was not run or not checked, and why
+
+Human decisions needed:
+- what only the human should decide, or "none"
+\`\`\`
+
+Leave no section out. "None" is an answer; an omitted section reads as a claim.
+`,
+});
+
+export interface ClaudeSkillFile {
+  path: string;
+  contents: string;
+  note: string;
+}
+
+export const projectSkills: ClaudeSkillFile[] = [
+  { path: '.claude/skills/dev-plan/SKILL.md', contents: devPlan, note: 'planning procedure' },
+  { path: '.claude/skills/develop/SKILL.md', contents: develop, note: 'implementation procedure' },
+  { path: '.claude/skills/debug/SKILL.md', contents: debug, note: 'diagnosis procedure' },
+  { path: '.claude/skills/code-review/SKILL.md', contents: codeReview, note: 'review procedure' },
+  { path: '.claude/skills/ui-review/SKILL.md', contents: uiReview, note: 'frontend review procedure' },
+  { path: '.claude/skills/verify/SKILL.md', contents: verify, note: 'verification procedure' },
+  { path: '.claude/skills/ax-task/SKILL.md', contents: axTask, note: 'end-to-end development cycle' },
+];

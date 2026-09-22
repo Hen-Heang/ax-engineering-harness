@@ -3,7 +3,10 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyInit, inspectProject, planInit, toProjectName, type QualityActor } from '../index.js';
+import {
+  applyInit, inspectProject, planInit, toProjectName,
+  type AdapterPack, type QualityActor,
+} from '../index.js';
 
 /**
  * `ax init` is the first command that writes to someone else's repository, so these
@@ -38,21 +41,47 @@ test('planning proposes files without creating any of them', async t => {
   assert.equal(plan.profile?.id, 'java-spring');
   assert.equal(plan.profile?.source, 'detected');
   assert.equal(plan.name, 'demo-service');
+  // Core proposes the vendor-neutral adoption and nothing else. A particular
+  // assistant's workspace arrives through a pack, which is a caller's decision.
   assert.deepEqual(
     plan.files.map(file => file.path),
     ['.ax/project.yaml', '.ax/.gitignore', '.ax/context/architecture.md',
-      '.ax/context/domain.md', '.ax/context/database.md', 'AGENTS.md',
-      '.claude/CLAUDE.md', '.claude/settings.json', '.claude/config/project.yaml',
-      '.claude/rules/base-rule.md', '.claude/rules/security.md', '.claude/rules/verification.md', '.claude/rules/ui.md',
-      '.claude/skills/develop/SKILL.md', '.claude/skills/dev-plan/SKILL.md',
-      '.claude/skills/code-review/SKILL.md', '.claude/skills/ui-review/SKILL.md', '.claude/agents/planner.md',
-      '.claude/agents/developer.md', '.claude/agents/frontend.md', '.claude/agents/reviewer.md', '.claude/agents/qa.md',
-      '.claude/docs/README.md', '.claude/.gitignore'],
+      '.ax/context/domain.md', '.ax/context/database.md', 'AGENTS.md'],
   );
   assert.ok(plan.files.every(file => file.status === 'create'));
 
   // The whole point of a plan: the directory is untouched until something applies it.
   assert.deepEqual(await readdir(root), ['mvnw.cmd', 'pom.xml']);
+});
+
+test('an adapter pack is planned like everything else, not written past the plan', async t => {
+  const root = await project(t, { 'pom.xml': POM });
+  const pack: AdapterPack = (name, profile) => [
+    { path: '.vendor/entry.md', contents: `# ${name} / ${profile}\n`, note: 'vendor entrypoint' },
+  ];
+  const plan = await planInit({ root, packs: [pack] });
+
+  const vendor = plan.files.find(file => file.path === '.vendor/entry.md');
+  assert.equal(vendor?.status, 'create');
+  assert.equal(vendor?.contents, '# demo-service / java-spring\n');
+  assert.deepEqual(await readdir(root), ['pom.xml'], 'a pack does not write either');
+
+  await applyInit(plan);
+  assert.match(await readFile(join(root, '.vendor', 'entry.md'), 'utf8'), /demo-service/);
+});
+
+test('a pack file that already exists is kept, exactly like a core one', async t => {
+  const root = await project(t, { 'pom.xml': POM });
+  const pack: AdapterPack = () => [
+    { path: 'VENDOR.md', contents: 'generated\n', note: 'vendor entrypoint' },
+  ];
+  await writeFile(join(root, 'VENDOR.md'), 'mine\n');
+
+  const plan = await planInit({ root, packs: [pack] });
+  assert.equal(plan.files.find(file => file.path === 'VENDOR.md')?.status, 'exists');
+
+  await applyInit(plan);
+  assert.equal(await readFile(join(root, 'VENDOR.md'), 'utf8'), 'mine\n');
 });
 
 test('what init generates validates, resolves, and passes the doctor', async t => {
@@ -80,11 +109,6 @@ test('what init generates validates, resolves, and passes the doctor', async t =
   // only the profile's gates are on.
   assert.equal(report.quality.find(gate => gate.stage === 'build')?.availability, 'available');
   assert.equal(report.quality.find(gate => gate.stage === 'lint')?.availability, 'disabled');
-  assert.match(await readFile(join(root, '.claude', 'CLAUDE.md'), 'utf8'), /Read the repository root/);
-  assert.match(await readFile(join(root, '.claude', 'settings.json'), 'utf8'), /git push --force/);
-  assert.match(await readFile(join(root, '.claude', 'skills', 'develop', 'SKILL.md'), 'utf8'), /smallest coherent edit/);
-  assert.match(await readFile(join(root, '.claude', 'rules', 'ui.md'), 'utf8'), /keyboard navigation/);
-  assert.match(await readFile(join(root, '.claude', 'skills', 'ui-review', 'SKILL.md'), 'utf8'), /responsive layout/);
 });
 
 test('an existing file is kept, and AGENTS.md gets a template beside it instead', async t => {
@@ -179,6 +203,8 @@ test('generated commands come from the project manifest, not only the profile', 
   const root = await project(t, {
     'package.json': JSON.stringify({
       name: 'ui', private: true,
+      // A dependency, because a package.json alone no longer selects a stack profile.
+      dependencies: { next: '16.3.4', react: '19.3.0' },
       scripts: { build: 'next build', test: 'vitest run', lint: 'eslint .', 'test:e2e': 'playwright test' },
     }),
   });
@@ -232,7 +258,8 @@ test('a project whose manifest declares nothing keeps the profile defaults alone
 test('a script name a shell would read is refused rather than declared', async t => {
   const root = await project(t, {
     'package.json': JSON.stringify({
-      name: 'x', private: true, scripts: { build: 'tsc', 'lint && rm -rf /': 'evil' },
+      name: 'x', private: true, dependencies: { next: '16.3.4' },
+      scripts: { build: 'tsc', 'lint && rm -rf /': 'evil' },
     }),
   });
   const plan = await planInit({ root });

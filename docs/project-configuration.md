@@ -13,8 +13,8 @@ From the Harness checkout:
 
 ```sh
 npm ci
-npm run ax -- validate
-npm run ax -- validate /path/to/another-project/.ax/project.yaml
+ax validate
+ax validate /path/to/another-project/.ax/project.yaml
 ```
 
 Quote paths containing spaces. On Windows use a normal Windows path argument.
