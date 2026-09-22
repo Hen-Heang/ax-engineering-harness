@@ -12,6 +12,14 @@ not a verbatim chat export. Read the referenced repository files for exact code.
 > foundation, and was deleted after merging, so `main` is where to start. The rest
 > of this document — the non-negotiable requirements, the positioning, and the
 > brief — still applies.
+>
+> **Paths have changed.** On 2026-09-22 the user explicitly approved relocating
+> the four preserved trees from the repository root into `projects/`. Read every
+> `AuthHub/`, `heang-api-center/`, `heang-dev-lab/` and `spring-boot-lab/` below
+> as `projects/…`. The preservation requirement itself is unchanged: the move
+> renamed no file and edited no build, and merging or deleting these projects
+> still requires separate approval. See
+> [the preserved project index](legacy-projects.md).
 
 ## Resume here
 

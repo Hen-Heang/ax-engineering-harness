@@ -1,5 +1,12 @@
 # Repository audit — 2026-09-11
 
+> **Paths have changed.** On 2026-09-22 the four preserved trees were relocated
+> from the repository root into `projects/` with the user's approval — a
+> container move only, with no file renamed or edited. This audit records the
+> layout as it was, so read every `AuthHub/`, `heang-api-center/`,
+> `heang-dev-lab/` and `spring-boot-lab/` below as `projects/…`. Current
+> per-project detail is in [the preserved project index](legacy-projects.md).
+
 Baseline commit: `541112b`. Existing origin is
 `https://github.com/Hen-Heang/ax-engineering-harness.git`. Working tree was clean.
 Architecture inspection covered the tracked inventory, manifests, source layout,

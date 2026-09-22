@@ -32,7 +32,7 @@ Changed areas: `harness/` (schemas, config, core, cli, profiles, tests),
 - Resolution writes only into `commands`; other sections are copied verbatim, so
   a profile structurally cannot relax permissions or enable a gate.
 - Detection never recurses. This repository contains nested unrelated projects,
-  and a recursive scan would produce wrong answers inside `spring-boot-lab`.
+  and a recursive scan would produce wrong answers inside `projects/spring-boot-lab`.
 - Ambiguous manifests fail. `project.build_system` is the explicit escape hatch.
 - `java-spring` supplies build and test only; lint, typecheck, security and
   integration-test defaults were omitted rather than guessed.

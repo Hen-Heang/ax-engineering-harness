@@ -11,10 +11,10 @@ My personal lab for practice projects and learning. Each folder is an independen
 
 | Project | Description | Stack |
 |---------|-------------|-------|
-| [heang-api-center](heang-api-center/) | API practice project | Spring Boot, Maven |
-| [heang-dev-lab](heang-dev-lab/) | Store admin system (Korean enterprise stack) | Spring Boot, MyBatis, PostgreSQL, Thymeleaf, Maven |
-| [spring-boot-lab](spring-boot-lab/) | Spring Boot learning path, organized by topic (web, data, security, messaging, testing, cloud, AI) | Spring Boot |
-| [AuthHub](AuthHub/) | Authentication hub — multi-module project (common-api, security-api, todoapi); legacy JWT practice lives under `AuthHub/legacy/spring-jwt-auth` | Spring Boot, Gradle |
+| [heang-api-center](projects/heang-api-center/) | API practice project | Spring Boot, Maven |
+| [heang-dev-lab](projects/heang-dev-lab/) | Store admin system (Korean enterprise stack) | Spring Boot, MyBatis, PostgreSQL, Thymeleaf, Maven |
+| [spring-boot-lab](projects/spring-boot-lab/) | Spring Boot learning path, organized by topic (web, data, security, messaging, testing, cloud, AI) | Spring Boot |
+| [AuthHub](projects/AuthHub/) | Authentication hub — multi-module project (common-api, security-api, todoapi); legacy JWT practice lives under `AuthHub/legacy/spring-jwt-auth` | Spring Boot, Gradle |
 
 ## Moved out
 
