@@ -13,6 +13,7 @@
   },
   "scripts": {
     "prepare": "npm run build --workspace @ax-harness/core",
+    "dev": "npm run build --workspace @ax-harness/core && npm run dev --workspace @ax-harness/web",
     "build": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run build --workspace @ax-harness/web",
     "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/web",
     "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/web",
