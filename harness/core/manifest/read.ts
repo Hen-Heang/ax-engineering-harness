@@ -59,6 +59,11 @@ export interface PackageManifest {
   scripts: Record<string, unknown>;
   /** Every package name declared across the dependency maps. */
   dependencies: Set<string>;
+  /**
+   * Whether the manifest declares npm workspaces. Evidence of a monorepo layout, and
+   * nothing more: no workspace path is read, resolved, or followed.
+   */
+  workspaces: boolean;
 }
 
 /** Parses a package manifest for names only. Returns null when it is absent or unparseable. */
@@ -75,5 +80,28 @@ export async function readPackageManifest(path: string): Promise<PackageManifest
   for (const field of DEPENDENCY_FIELDS) {
     for (const name of Object.keys(record(parsed, field))) dependencies.add(name);
   }
-  return { scripts: record(parsed, 'scripts'), dependencies };
+  return {
+    scripts: record(parsed, 'scripts'),
+    dependencies,
+    workspaces: declaresWorkspaces(parsed),
+  };
+}
+
+/**
+ * Whether a manifest declares at least one workspace.
+ *
+ * npm accepts an array of patterns, and Yarn and Bolt accept an object with a
+ * `packages` array. Both spellings mean the same thing here and neither is followed
+ * any further. What matters is that the field being *present* is not the question:
+ * `"workspaces": {"packages": []}` declares no workspaces, and reporting it as a
+ * monorepo would put a claim about a repository's shape on an empty list.
+ */
+function declaresWorkspaces(parsed: unknown): boolean {
+  const declared = parsed && typeof parsed === 'object'
+    ? (parsed as Record<string, unknown>).workspaces
+    : undefined;
+  if (Array.isArray(declared)) return declared.length > 0;
+  if (!declared || typeof declared !== 'object') return false;
+  const packages = (declared as Record<string, unknown>).packages;
+  return Array.isArray(packages) && packages.length > 0;
 }

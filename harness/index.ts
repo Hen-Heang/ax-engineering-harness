@@ -22,6 +22,28 @@ export {
   capabilityIds, deniedCapabilityIds, getCapability, policy, requiresHumanApproval,
 } from './core/permissions/policy.js';
 export type { Capability } from './core/permissions/policy.js';
+export {
+  capabilityForOperation, databasePolicy, DATABASE_ENVIRONMENTS, DATABASE_OPERATIONS,
+  getDatabaseRule, isDatabaseEnvironment, isDatabaseOperation,
+} from './core/database/policy.js';
+export type {
+  DatabaseDecisionKind, DatabaseEnvironment, DatabaseOperation, DatabaseRule,
+} from './core/database/policy.js';
+export {
+  databaseApprovalCovers, evaluateDatabaseOperation, isDatabaseOperationAllowed,
+} from './core/database/evaluate.js';
+export type {
+  DatabaseApproval, DatabaseApprovalGap, DatabaseDecision, DatabaseDenialReason,
+  DatabaseOperationRequest, DatabaseOutcome,
+} from './core/database/evaluate.js';
+export {
+  databaseBindings, decideDatabaseToolCall, isDatabaseToolCallAllowed, parseDatabaseToolCall,
+} from './core/database/tool-call.js';
+export type {
+  DatabaseToolCall, DatabaseToolCallDecision, DatabaseToolCallRefusal, DatabaseToolCallRequest,
+} from './core/database/tool-call.js';
+export type { DatabasePolicyDefinition } from './config/database-policy.generated.js';
+export type { DatabaseMcpServer, DatabaseMcpTool, DatabaseTarget } from './config/project.generated.js';
 export { can, capabilityMatrix, requiredTools } from './core/permissions/decide.js';
 export type { MatrixRow } from './core/permissions/decide.js';
 export { authorize, CLI_CAPABILITIES, isAllowed, toolEnabled } from './core/permissions/authorize.js';
@@ -66,6 +88,10 @@ export {
 export type {
   MigrationItem, MigrationOutcome, MigrationPlan, MigrationResult, MigrationStatus, SkillRename,
 } from './adapters/claude/legacy.js';
+export { inspectClaudeMcp, MCP_CONFIG_FILES } from './adapters/claude/mcp.js';
+export type {
+  McpFinding, McpFindingKind, McpInspection, McpServerState, McpServerStatus,
+} from './adapters/claude/mcp.js';
 export { GLOBAL_SKILL, GLOBAL_SKILL_PATH } from './adapters/claude/global-skill.js';
 export {
   claudeConfigDirectory, globalSkillFile, installGlobalSkill, planGlobalSkill,
@@ -76,12 +102,19 @@ export type {
 export { applyInit } from './core/init/apply.js';
 export type { ApplyResult, WriteOutcome, WriteResult } from './core/init/apply.js';
 export { detectCapabilities, MAX_MANIFEST_BYTES } from './core/capability/detect.js';
+export {
+  discoverInventory, DISCOVERABLE_PATHS, INVENTORY_AREAS, INVENTORY_BOUNDS, isDiscoverablePath,
+} from './core/inventory/discover.js';
+export type {
+  InventoryArea, InventoryAreaId, InventoryFinding, InventoryStatus, ProjectInventory,
+} from './core/inventory/discover.js';
 export { DEPENDENCY_FIELDS, readManifest, readPackageManifest } from './core/manifest/read.js';
 export type { PackageManifest } from './core/manifest/read.js';
 export type { CapabilityEvidence } from './core/capability/detect.js';
 export { inspectProject } from './core/doctor/inspect.js';
 export type {
-  CommandAvailability, ContextFinding, DoctorOptions, DoctorReport, QualityFinding, ToolFinding,
+  CommandAvailability, ContextFinding, ContextGap, DoctorOptions, DoctorReport, QualityFinding,
+  ToolFinding,
 } from './core/doctor/inspect.js';
 export { checkHandoffDocument, requiredHandoffSections, validateHandoffRecord } from './core/handoff/check.js';
 export type { HandoffValidation } from './core/handoff/check.js';

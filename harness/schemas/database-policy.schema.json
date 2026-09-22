@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Hen-Heang/ax-engineering-harness/schemas/database-policy/v1",
+  "title": "DatabasePolicyDefinition",
+  "description": "AX Harness v1 database safety matrix. Every operation category in every environment carries one decision and a stated reason. This is a contract, not an enforcement point: nothing evaluates it against a live database, because no executor for database operations exists.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "description", "rules"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/definitions/identifier" },
+    "description": { "$ref": "#/definitions/text" },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "description": "One rule per operation and environment. Exhaustiveness is not expressible here, so the loader refuses a matrix with a gap or a duplicate, and the evaluator denies an operation no rule covers.",
+      "items": { "$ref": "#/definitions/rule" }
+    }
+  },
+  "definitions": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "environment", "decision", "requiresDisposableTarget", "reason"],
+      "properties": {
+        "operation": { "$ref": "#/definitions/operation" },
+        "environment": { "$ref": "#/definitions/environment" },
+        "decision": { "$ref": "#/definitions/decision" },
+        "requiresDisposableTarget": { "type": "boolean", "description": "When true, the named target must be declared disposable before the decision applies at all. It is a precondition, never a grant: a disposable target does not turn require_approval into allow." },
+        "reason": { "$ref": "#/definitions/text" }
+      },
+      "not": {
+        "description": "The two shapes the matrix data may never take. Production data writes, schema changes and destructive actions are denied by the contract itself, and a destructive rule that is not an outright denial must require a target somebody declared disposable. Written as a refused shape rather than a pair of conditionals so the invariant is one keyword and the generated type stays one interface.",
+        "anyOf": [
+          {
+            "required": ["operation", "environment", "decision"],
+            "properties": {
+              "environment": { "const": "production" },
+              "operation": { "enum": ["data_write", "schema_change", "destructive"] },
+              "decision": { "not": { "const": "deny" } }
+            }
+          },
+          {
+            "required": ["operation", "decision", "requiresDisposableTarget"],
+            "properties": {
+              "operation": { "const": "destructive" },
+              "decision": { "not": { "const": "deny" } },
+              "requiresDisposableTarget": { "const": false }
+            }
+          }
+        ]
+      }
+    },
+    "operation": {
+      "enum": ["metadata_read", "data_read", "data_write", "schema_change", "destructive"],
+      "description": "metadata_read inspects structure only; data_read reads rows; data_write inserts, updates or deletes rows; schema_change migrates structure; destructive drops, truncates, or restores over data that exists."
+    },
+    "environment": { "enum": ["local", "test", "staging", "production"] },
+    "decision": {
+      "enum": ["allow", "require_approval", "deny"],
+      "description": "allow means the matrix raises no objection; require_approval means a human approval naming this exact operation, target and environment is needed first; deny means no approval exists that would change the answer."
+    },
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" }
+  }
+}

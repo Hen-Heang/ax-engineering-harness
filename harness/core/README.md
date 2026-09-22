@@ -23,6 +23,19 @@ Implemented:
   case it exists for. It produces no readiness score: a percentage would put a number
   on a judgement nobody made, and invite the number to be improved rather than the
   project.
+- `inventory/discover.ts` reports which parts of a project exist — architecture,
+  domain, frontend, backend, database, tests, operations — from known file and
+  manifest names alone, with the paths behind every finding. It looks up a fixed
+  list of names at the project root and at build roots one level under `apps/`,
+  `packages/`, `services/` or `modules/` that hold a manifest of their own, capped in
+  number. There is no glob, no walk, and no recursion; the only files opened are the
+  bounded manifests `manifest/read.ts` already reads; environment, key and credential
+  names are refused by a guard rather than by the table that lists what to look for;
+  and nothing is executed. An area with no signal is reported as unknown together
+  with everything looked for, because a bounded lookup cannot establish absence, and
+  silence would read as though it had. What it produces is evidence of layout: a
+  `next.config.ts` does not establish that Next is installed, that the build works,
+  or what the software is for.
 - `init/plan.ts` proposes an adoption for a project: it detects the build system,
   recommends a profile, and derives a declaration from two sources — what the profile
   can supply and what the project's own manifest says it can run — so the generated
@@ -31,7 +44,9 @@ Implemented:
   profile default. Where detection is ambiguous — two build systems, or two profiles
   serving one — it refuses and asks rather than picking one, and where a command
   cannot be constructed with confidence it declares nothing and lets the doctor
-  report the evidence instead.
+  report the evidence instead. It also proposes a context starter per project area,
+  carrying the inventory's findings and the paths behind them as something to verify,
+  and the questions discovery could not answer as prompts for a person.
 - `init/apply.ts` writes a plan that was already shown. Every file is opened `wx`, so
   refusing to overwrite is a property of the system call rather than of a check made
   earlier: a file that appears between planning and writing is still safe. An existing
@@ -55,6 +70,31 @@ Implemented:
   approval it did not obtain, and there is no arrangement of arguments that reaches
   a process without the answer being consulted. Every other capability is still a
   declaration: no tool layer consults them, so they must not be read as a boundary.
+- `database/policy.ts` holds the database safety matrix — five operation categories
+  across four environments — and refuses a built-in matrix with a gap or a duplicate
+  at import, so an incomplete one cannot ship.
+- `database/evaluate.ts` decides one proposed database operation. It is pure in the
+  same sense as `authorize`, and further: it opens no connection, reads no
+  credential, builds no statement and starts no process, which a test asserts against
+  the source rather than in a comment. It narrows `authorize` rather than sitting
+  beside it — `metadata_read` is spent against `database_metadata` and every other
+  operation against `database_write`, which v1 denies to every role — so no row added
+  to the matrix can widen what the capability policy already permits. An approval
+  binds to operation, target and environment together and cannot be reused after any
+  of them changes.
+
+  Nothing executes a database operation. There is no connector, driver, credential
+  handling or executor anywhere in the repository, so unlike `run_tests` this is a
+  contract waiting for a connector rather than one being enforced at one.
+- `database/tool-call.ts` is the point of access that decision attaches to. It takes
+  a tool call as `unknown`, recognises it only from the project's own MCP bindings —
+  server, tool and argument *names* — and denies everything else: a malformed value,
+  an unknown field, an undeclared server or tool, a duplicate binding, an argument
+  the binding does not list. No argument value is read, parsed, or classified; a
+  keyword SQL classifier was refused deliberately, because being wrong once about a
+  write is worse than having no access, and a test asserts no SQL verb appears in
+  the module. What it recognises is handed to `database/evaluate.ts`, so it can only
+  narrow. Nothing calls it from a running agent: the harness has no MCP client.
 - `agents/registry.ts` exposes roles, procedures, and vendor adapters, and refuses
   to load a set of definitions that contradict each other.
 - `quality/plan.ts` plans the gate pipeline for a resolved project and keeps

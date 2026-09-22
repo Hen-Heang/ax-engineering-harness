@@ -236,6 +236,54 @@ test('context findings separate a missing reference from an absent one', async t
   );
 });
 
+test('an area that exists with no document is reported with its evidence, as optional', async t => {
+  /*
+   * The same shape of finding as a gate switched off in a project that can run it:
+   * something is plainly here and the declaration says nothing about it. It is
+   * reported with the paths behind it and phrased as optional, because a context
+   * document is something a person maintains and nothing in the harness reads or
+   * enforces one.
+   */
+  const { file, root } = await fixture(
+    t,
+    { context: { architecture: 'docs/architecture.md' } },
+    {
+      'docs/architecture.md': '# Architecture\n',
+      'next.config.ts': 'export default {};\n',
+      'Dockerfile': 'FROM node:24\n',
+    },
+  );
+  const report = await inspectProject({ file, root, actor: HUMAN });
+
+  const frontend = report.contextGaps.find(gap => gap.key === 'frontend');
+  assert.ok(frontend, 'a next.config.ts with no frontend document is a gap');
+  assert.ok(frontend.evidence.includes('next.config.ts'), 'the gap must cite what was found');
+  assert.ok(report.contextGaps.some(gap => gap.key === 'operations'));
+  // Architecture is declared, so it is not a gap however much evidence there is.
+  assert.equal(report.contextGaps.some(gap => gap.key === 'architecture'), false);
+
+  assert.ok(report.recommendations.some(item => /^Optional: add frontend context\./.test(item)));
+  assert.ok(report.recommendations.some(item => /next\.config\.ts/.test(item)));
+});
+
+test('an area with nothing found is never recommended, so optional context stays optional', async t => {
+  const { file, root } = await fixture(
+    t,
+    { context: { architecture: 'a.md', domain: 'd.md', database: 'db.md' } },
+    { 'a.md': '#\n', 'd.md': '#\n', 'db.md': '#\n' },
+  );
+  const report = await inspectProject({ file, root, actor: HUMAN });
+
+  assert.deepEqual(report.contextGaps, []);
+  for (const key of ['frontend', 'backend', 'testing', 'operations']) {
+    assert.equal(
+      report.recommendations.some(item => item.includes(`add ${key} context`)),
+      false,
+      `${key} has no evidence here, so nothing may ask for it`,
+    );
+  }
+});
+
 test('a disabled codebase tool is reported as blocking execution, not as a passing gate', async t => {
   const { file, root } = await fixture(t, {
     commands: { build: 'node --version' },

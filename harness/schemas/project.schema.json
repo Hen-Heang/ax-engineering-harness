@@ -22,10 +22,15 @@
     "context": {
       "type": "object",
       "additionalProperties": false,
+      "description": "Project-relative Markdown a person maintains. Every key is optional; an absent key means no document is declared, not that the area is absent. References are checked for containment and existence only, never for contents, and declaring one grants no access.",
       "properties": {
         "architecture": { "$ref": "#/definitions/contextPath" },
         "domain": { "$ref": "#/definitions/contextPath" },
-        "database": { "$ref": "#/definitions/contextPath" }
+        "frontend": { "$ref": "#/definitions/contextPath" },
+        "backend": { "$ref": "#/definitions/contextPath" },
+        "database": { "$ref": "#/definitions/contextPath" },
+        "testing": { "$ref": "#/definitions/contextPath" },
+        "operations": { "$ref": "#/definitions/contextPath" }
       }
     },
     "commands": {
@@ -54,7 +59,19 @@
           "required": ["enabled", "mode"],
           "properties": {
             "enabled": { "type": "boolean" },
-            "mode": { "const": "metadata-only" }
+            "mode": { "const": "metadata-only" },
+            "targets": {
+              "type": "array",
+              "maxItems": 32,
+              "description": "Databases this project names, so a proposed operation refers to one instead of describing its own. Declaring a target opens no connection and grants no access; it is the only place an environment or a disposable claim may come from, and the database policy denies an operation against a target nothing here declares.",
+              "items": { "$ref": "#/definitions/databaseTarget" }
+            },
+            "mcp": {
+              "type": "array",
+              "maxItems": 32,
+              "description": "Database MCP servers this project knows about, named as the client configures them. A binding is a declaration, not a connection: it grants nothing and carries nothing that could start a server. It is the only place a tool call may be recognised from, so a call naming a server or a tool no binding lists is denied.",
+              "items": { "$ref": "#/definitions/databaseMcpServer" }
+            }
           }
         }
       }
@@ -117,6 +134,53 @@
       "additionalProperties": false,
       "required": ["enabled"],
       "properties": { "enabled": { "type": "boolean" } }
+    },
+    "databaseTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "environment", "disposable"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+        "environment": { "enum": ["local", "test", "staging", "production"] },
+        "disposable": { "type": "boolean", "description": "Stated outright because an absent claim must not read as either answer. True means losing this database entirely would cost nobody anything." }
+      },
+      "not": {
+        "description": "No production database is disposable, so a declaration cannot say one is.",
+        "required": ["environment", "disposable"],
+        "properties": { "environment": { "const": "production" }, "disposable": { "const": true } }
+      }
+    },
+    "databaseMcpServer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["server", "target", "tools"],
+      "description": "One database MCP server, the declared target it reaches, and the tools a call may name. Carries no command, argument vector, address, or credential, so nothing here could start a server or reach a database.",
+      "properties": {
+        "server": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "description": "The server name exactly as the client configures it, so an adapter can compare the two rather than guess which of a client's servers reaches a database." },
+        "target": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$", "description": "The tools.database.targets entry this server reaches. Environment and disposability are read from that declaration, never from the call." },
+        "tools": {
+          "type": "array",
+          "maxItems": 32,
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/databaseMcpTool" }
+        }
+      }
+    },
+    "databaseMcpTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "operation"],
+      "description": "One tool a call may name. Declaring it records what a person checked the tool does; AX validates the shape of that statement and never the server's behaviour.",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+        "operation": { "const": "metadata_read", "description": "Reading structure is the most a binding may claim, so no declaration can route a row read, a write, a migration, or a destructive operation through a tool call." },
+        "arguments": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "Argument names this tool may be called with. An absent list means none, so a call carrying an argument is denied. Only names are declared and only names are compared: no argument value is read, parsed, or classified.",
+          "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]{0,63}$" }
+        }
+      }
     }
   }
 }

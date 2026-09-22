@@ -220,6 +220,113 @@ test('CLI init plans without writing, and only writes when told to', t => {
   assert.match(again.stdout, /skipped-exists\s+\.ax\/project\.yaml/);
 });
 
+test('CLI init reports an inventory with its paths, its unknowns, and its bounds', t => {
+  const base = mkdtempSync(join(tmpdir(), 'ax-init-inventory-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const projectRoot = join(base, 'storefront');
+  mkdirSync(projectRoot);
+  writeFileSync(join(projectRoot, 'package.json'), JSON.stringify({
+    name: 'storefront', private: true,
+    dependencies: { next: '16.3.4', react: '19.3.0' },
+    scripts: { build: 'next build', test: 'vitest run' },
+  }));
+  writeFileSync(join(projectRoot, 'next.config.ts'), 'export default {};\n');
+  writeFileSync(join(projectRoot, 'Dockerfile'), 'FROM node:24\n');
+
+  const result = run('init', projectRoot);
+  assert.equal(result.status, 0, result.stderr);
+
+  assert.match(result.stdout, /Project inventory/);
+  assert.match(result.stdout, /Build roots searched: \./);
+  // A finding names what was observed and the path behind it, so it can be checked.
+  assert.match(result.stdout, /Next\.js configuration is present/);
+  assert.match(result.stdout, /next\.config\.ts/);
+  assert.match(result.stdout, /Dockerfile/);
+  // An area with nothing found says unknown, and says where it looked.
+  assert.match(result.stdout, /Database\s+unknown/);
+  assert.match(result.stdout, /looked for: /);
+  // And the report states what it did not do, so none of it can be read as more.
+  assert.match(result.stdout, /No directory was scanned recursively/);
+  assert.match(result.stdout, /No project command, build, test, or migration was run/);
+
+  // Starters follow the evidence: frontend and operations yes, backend no.
+  assert.match(result.stdout, /create\s+\.ax\/context\/frontend\.md/);
+  assert.match(result.stdout, /create\s+\.ax\/context\/operations\.md/);
+  assert.doesNotMatch(result.stdout, /\.ax\/context\/backend\.md/);
+  assert.deepEqual(
+    readdirSync(projectRoot).sort(),
+    ['Dockerfile', 'next.config.ts', 'package.json'],
+    'a preview creates nothing, inventory or not',
+  );
+});
+
+test('CLI doctor names an area that exists with no context document', t => {
+  const base = mkdtempSync(join(tmpdir(), 'ax-doctor-gap-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const projectRoot = join(base, 'gap-service');
+  mkdirSync(projectRoot);
+  writeFileSync(join(projectRoot, 'pom.xml'), '<project><modelVersion>4.0.0</modelVersion></project>\n');
+
+  assert.equal(run('init', '--write', projectRoot).status, 0);
+  // Something appears after the adoption, which is the ordinary way a gap opens.
+  writeFileSync(join(projectRoot, 'Dockerfile'), 'FROM eclipse-temurin:21\n');
+
+  const doctor = run('doctor', join(projectRoot, '.ax', 'project.yaml'));
+  assert.equal(doctor.status, 0, doctor.stderr);
+  assert.match(doctor.stdout, /operations\s+UNDECLARED\s+found Dockerfile/);
+  assert.match(doctor.stdout, /Optional: add operations context/);
+  assert.match(doctor.stdout, /no source was scanned or read/);
+});
+
+test('CLI doctor fails when a database MCP server contradicts the declaration', t => {
+  const base = mkdtempSync(join(tmpdir(), 'ax-doctor-mcp-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const projectRoot = join(base, 'mcp-service');
+  mkdirSync(projectRoot);
+  writeFileSync(join(projectRoot, 'pom.xml'), '<project><modelVersion>4.0.0</modelVersion></project>\n');
+
+  assert.equal(run('init', '--write', projectRoot).status, 0);
+  const declaration = join(projectRoot, '.ax', 'project.yaml');
+
+  // Adoption declares database access off, and no server is configured yet.
+  const clean = run('doctor', declaration);
+  assert.equal(clean.status, 0, clean.stderr);
+
+  /*
+   * A database server is then configured in the client — the ordinary way the two
+   * files drift apart. The declaration still says the tool is off.
+   */
+  writeFileSync(join(projectRoot, '.mcp.json'), JSON.stringify({
+    mcpServers: { 'local-postgres': { command: 'npx', args: ['-y', '@example/mcp-postgres'] } },
+  }));
+  writeFileSync(
+    declaration,
+    readFileSync(declaration, 'utf8').replace(
+      '  database:\n    enabled: false\n    mode: metadata-only',
+      [
+        '  database:',
+        '    enabled: false',
+        '    mode: metadata-only',
+        '    targets:',
+        '      - { id: local-dev, environment: local, disposable: true }',
+        '    mcp:',
+        '      - server: local-postgres',
+        '        target: local-dev',
+        '        tools:',
+        '          - { name: list_tables, operation: metadata_read, arguments: [schema] }',
+      ].join('\n'),
+    ),
+  );
+
+  const result = run('doctor', declaration);
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stdout, /Database MCP/);
+  assert.match(result.stdout, /\[MISMATCH\] local-postgres/);
+  assert.match(result.stdout, /Runtime enforcement of a database tool call is Planned/);
+  // The configuration itself is valid; the disagreement is with the client, not in it.
+  assert.match(result.stdout, /project\.yaml\s+PASS/);
+});
+
 test('CLI init defaults to the current directory', t => {
   const base = mkdtempSync(join(tmpdir(), 'ax-init-cwd-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));

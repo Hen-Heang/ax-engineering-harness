@@ -37,6 +37,51 @@ function contextIssues(config: ProjectConfig): ConfigIssue[] {
   return [];
 }
 
+/**
+ * Declaration-level checks on the database MCP bindings.
+ *
+ * A binding is what lets a tool call be recognised, so a binding that refers to
+ * nothing is worse than no binding: it would be read as coverage that does not
+ * exist. The evaluator denies an undeclared target at decision time as well — this
+ * is the earlier of the two checks, not the only one.
+ *
+ * Bindings are deliberately *not* refused when the database tool is switched off. A
+ * project that names its database servers while keeping access disabled is exactly
+ * the case an adapter needs in order to notice that one of them is configured in the
+ * client anyway, and refusing the declaration would take that away.
+ */
+function databaseIssues(config: ProjectConfig): ConfigIssue[] {
+  const bindings = config.tools.database.mcp ?? [];
+  if (bindings.length === 0) return [];
+
+  const issues: ConfigIssue[] = [];
+  const declared = new Set((config.tools.database.targets ?? []).map(target => target.id));
+  const seenServers = new Set<string>();
+
+  bindings.forEach((binding, index) => {
+    const path = `/tools/database/mcp/${index}`;
+    if (!declared.has(binding.target)) {
+      issues.push({ path: `${path}/target`, code: 'database.mcp_target_unknown',
+        message: 'A database MCP binding must name a target the project declares.' });
+    }
+    if (seenServers.has(binding.server)) {
+      issues.push({ path: `${path}/server`, code: 'database.mcp_server_duplicate',
+        message: 'A database MCP server may be bound once; two bindings make the applicable one unknowable.' });
+    }
+    seenServers.add(binding.server);
+
+    const seenTools = new Set<string>();
+    binding.tools.forEach((tool, position) => {
+      if (seenTools.has(tool.name)) {
+        issues.push({ path: `${path}/tools/${position}/name`, code: 'database.mcp_tool_duplicate',
+          message: 'A tool may be declared once per server; two declarations make what it does unknowable.' });
+      }
+      seenTools.add(tool.name);
+    });
+  });
+  return issues;
+}
+
 function commandIssues(config: ProjectConfig): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   for (const [gate, command] of Object.entries(gateCommands)) {
@@ -58,7 +103,7 @@ export function validateDeclaration(input: unknown): ValidationResult {
   const issues = schemaIssues(input);
   if (issues.length) return { valid: false, issues };
   const config = input as ProjectConfig;
-  const semantic = contextIssues(config);
+  const semantic = [...contextIssues(config), ...databaseIssues(config)];
   return semantic.length ? { valid: false, issues: semantic } : { valid: true, config };
 }
 

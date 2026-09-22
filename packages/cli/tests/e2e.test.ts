@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +89,40 @@ test('a Spring Boot Maven repository adopts, diagnoses, and validates', t => {
   ]) {
     assert.match(declaration, new RegExp(`^ {2}${denied}: false$`, 'm'));
   }
+});
+
+test('adoption writes context starters carrying the evidence it found', t => {
+  /*
+   * The documented flow: `ax init` to review the inventory, `ax init --write` to
+   * create the missing starters, then complete them with verified facts. What
+   * matters end-to-end is that a starter arrives pre-loaded with paths a person can
+   * open, and that it says plainly which parts discovery could not answer.
+   */
+  const root = checkout(t, 'spring-maven', 'orders-service');
+  adopt(root);
+
+  const backend = readFileSync(join(root, '.ax', 'context', 'backend.md'), 'utf8');
+  assert.match(backend, /# Backend and API — orders-service/);
+  assert.match(backend, /spring-boot-starter-web/);
+  assert.match(backend, /`pom\.xml`/);
+  assert.match(backend, /## What discovery could not answer/);
+  assert.match(backend, /Where authentication and authorization are decided\./);
+  // The evidence is offered as something to check, never as something established.
+  assert.match(backend, /evidence of layout/);
+
+  const testing = readFileSync(join(root, '.ax', 'context', 'testing.md'), 'utf8');
+  assert.match(testing, /maven-failsafe-plugin/);
+
+  // An area with no signal still gets the two documents every project needs, and
+  // says outright that nothing was found rather than implying an answer.
+  const domain = readFileSync(join(root, '.ax', 'context', 'domain.md'), 'utf8');
+  assert.match(domain, /Nothing was found for this area/);
+  assert.equal(existsSync(join(root, '.ax', 'context', 'frontend.md')), false);
+
+  // Every reference the declaration makes resolves, so the doctor stays clean.
+  const doctor = ax(root, 'doctor', '.ax/project.yaml');
+  assert.match(doctor.stdout, /backend\s+PRESENT/);
+  assert.doesNotMatch(doctor.stdout, /UNDECLARED/);
 });
 
 test('a Spring Boot Gradle repository adopts on its own manifests', t => {
