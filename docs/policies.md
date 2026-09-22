@@ -19,7 +19,7 @@ available to nobody.
 Print the live matrix from the definitions:
 
 ```sh
-npm run ax -- policy
+ax policy
 ```
 
 ## Capabilities

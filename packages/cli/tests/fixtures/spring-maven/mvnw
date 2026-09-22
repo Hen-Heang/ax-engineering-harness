@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in wrapper. Never executed by any test.
+exit 1

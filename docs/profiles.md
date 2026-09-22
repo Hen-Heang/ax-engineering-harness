@@ -101,6 +101,47 @@ absence disproves nothing: a Next.js project is perfectly valid with no config f
 at all. It exists so a reader can judge confidence for themselves rather than being
 told a `package.json` proves Next.js is installed.
 
+## Confirmation, and why it is not the same thing
+
+Evidence informs a reader. **Confirmation** decides whether `ax init` may recommend
+a profile at all, and it exists because a manifest is not always enough to identify
+one.
+
+For Maven and Gradle it is: a `pom.xml` means Maven, and one profile serves it. For
+Node it is not. Every Node repository has a `package.json`, so treating that alone
+as a Next.js signal would adopt an Express API, a CLI, and a library as Next.js
+applications — and hand each of them architecture assumptions about the App Router.
+Recommending a stack profile on no evidence is the detection equivalent of calling
+an unrun gate a pass.
+
+A build system may therefore declare what would confirm it:
+
+```json
+"confirm": {
+  "dependencies": ["next", "react"],
+  "files": ["next.config.js", "next.config.mjs", "next.config.ts"]
+}
+```
+
+`dependencies` are looked up by name across `dependencies`, `devDependencies`,
+`peerDependencies`, and `optionalDependencies`. No lockfile, registry, or installed
+tree is consulted, and no version is interpreted. `files` are looked up directly in
+the build root; detection never recurses.
+
+Three outcomes:
+
+| Outcome | Meaning | `ax init` |
+| --- | --- | --- |
+| `confirmed` | at least one signal is present | recommends the profile |
+| `unconfirmed` | signals were declared, none present | refuses, and names what it looked for |
+| `not-required` | the profile declared no signals | recommends on the manifest alone |
+
+Two limits are deliberate. A declared dependency is not an installed one, and its
+absence does not prove the stack is absent — so a project that vendors dependencies
+differently goes unconfirmed and has to be chosen explicitly. And confirmation only
+ever *recommends*: `--profile` is a decision a person made, so a missing signal is
+reported to them rather than used to overrule them.
+
 ## Runner selection
 
 If the platform's wrapper file exists in the root, its invocation form is used

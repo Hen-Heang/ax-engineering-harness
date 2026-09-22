@@ -6,8 +6,8 @@ scoring, and the run record contract. Review, eval, and approval remain manual o
 unrun; no agent evaluation is fabricated.
 
 ```sh
-npm run ax -- quality
-npm run ax -- quality --execute
+ax quality
+ax quality --execute
 ```
 
 ## The outcome model

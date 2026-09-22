@@ -99,6 +99,7 @@
             "fallback": { "$ref": "#/definitions/argument", "description": "Used when no wrapper is present. Its availability on PATH is never verified." }
           }
         },
+        "confirm": { "$ref": "#/definitions/confirmation" },
         "commands": {
           "type": "object",
           "additionalProperties": false,
@@ -129,6 +130,37 @@
       "maxLength": 64,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
       "description": "Single path segment. Directory separators and traversal are forbidden."
+    },
+    "confirmation": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Signals that tell this profile apart from another serving the same build system. Adoption requires one of them before recommending the profile, and never overrides an explicitly chosen one. Absence of a signal is not proof the stack is absent.",
+      "properties": {
+        "dependencies": { "$ref": "#/definitions/packageNames" },
+        "files": { "$ref": "#/definitions/confirmingFiles" }
+      }
+    },
+    "packageNames": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "$ref": "#/definitions/packageName" },
+      "description": "Package names looked up in the manifest's declared dependency maps. No lockfile, registry, or installed tree is consulted, and no version is interpreted."
+    },
+    "confirmingFiles": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "$ref": "#/definitions/fileName" },
+      "description": "Files whose presence in the build root confirms a profile. Looked up directly; detection never recurses."
+    },
+    "packageName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$",
+      "description": "npm package name, optionally scoped. Used only as a lookup key in a manifest."
     },
     "dirPath": {
       "type": "string",

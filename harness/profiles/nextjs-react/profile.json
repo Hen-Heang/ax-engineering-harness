@@ -7,6 +7,10 @@
     "node": {
       "manifests": ["package.json"],
       "runner": { "fallback": "npm" },
+      "confirm": {
+        "dependencies": ["next", "react"],
+        "files": ["next.config.js", "next.config.mjs", "next.config.ts"]
+      },
       "commands": {
         "build": ["run", "build"],
         "security": ["audit", "--omit=dev"]
@@ -24,6 +28,7 @@
   ],
   "limitations": [
     "A package.json proves a Node layout only. It does not prove that Next.js, React, or TypeScript are installed.",
+    "Confirmation reads declared dependency names and looks for a Next.js config file. A declared dependency is not an installed one, and a project that vendors its dependencies differently will go unconfirmed and must be chosen explicitly.",
     "No lint default is supplied, because a Next.js project may use ESLint, Biome, or no linter at all.",
     "No typecheck default is supplied, because create-next-app scaffolds no typecheck script. Projects that type-check in CI usually need next typegen before tsc --noEmit, since route types are otherwise only generated during dev or build.",
     "No test or integration-test default is supplied. No test runner is scaffolded, and Playwright is never assumed to be present.",

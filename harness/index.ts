@@ -5,6 +5,8 @@ export { checkContextFiles } from './core/context/resolve.js';
 export { getProfile, isComposed, profileIds } from './core/profiles/registry.js';
 export { analyzeImpact } from './core/profiles/areas.js';
 export type { AreaImpact } from './core/profiles/areas.js';
+export { confirmProfile } from './core/profiles/confirm.js';
+export type { ConfirmationReport, ConfirmationStatus } from './core/profiles/confirm.js';
 export { resolveProject } from './core/profiles/resolve.js';
 export type {
   CommandSource, ResolutionResult, ResolvedArea, ResolvedCommand, ResolvedProject, ResolveOptions,
@@ -53,10 +55,23 @@ export type { RunRecordInputs, RunValidation } from './core/observability/run.js
 export { loadRunRecord, MAX_RUN_RECORD_BYTES, persistRunRecord } from './core/observability/storage.js';
 export type { LoadRunResult, PersistRunResult } from './core/observability/storage.js';
 export { detectStack, planInit, toProjectName } from './core/init/plan.js';
-export type { Detection, InitOptions, InitPlan, PlannedFile, PlannedFileStatus } from './core/init/plan.js';
+export type {
+  AdapterPack, Detection, InitOptions, InitPlan, PlannedFile, PlannedFileStatus,
+} from './core/init/plan.js';
+export { claudePack } from './adapters/claude/pack.js';
+export type { ClaudePackFile } from './adapters/claude/pack.js';
+export { GLOBAL_SKILL, GLOBAL_SKILL_PATH } from './adapters/claude/global-skill.js';
+export {
+  claudeConfigDirectory, globalSkillFile, installGlobalSkill, planGlobalSkill,
+} from './adapters/claude/install.js';
+export type {
+  InstallOptions, InstallOutcome, InstallResult, SkillPlan, SkillState,
+} from './adapters/claude/install.js';
 export { applyInit } from './core/init/apply.js';
 export type { ApplyResult, WriteOutcome, WriteResult } from './core/init/apply.js';
 export { detectCapabilities, MAX_MANIFEST_BYTES } from './core/capability/detect.js';
+export { DEPENDENCY_FIELDS, readManifest, readPackageManifest } from './core/manifest/read.js';
+export type { PackageManifest } from './core/manifest/read.js';
 export type { CapabilityEvidence } from './core/capability/detect.js';
 export { inspectProject } from './core/doctor/inspect.js';
 export type {

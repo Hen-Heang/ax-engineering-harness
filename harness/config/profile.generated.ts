@@ -10,6 +10,239 @@
  */
 export type FileName = string;
 /**
+ * Package names looked up in the manifest's declared dependency maps. No lockfile, registry, or installed tree is consulted, and no version is interpreted.
+ *
+ * @minItems 1
+ * @maxItems 16
+ */
+export type PackageNames =
+  | [PackageName]
+  | [PackageName, PackageName]
+  | [PackageName, PackageName, PackageName]
+  | [PackageName, PackageName, PackageName, PackageName]
+  | [PackageName, PackageName, PackageName, PackageName, PackageName]
+  | [PackageName, PackageName, PackageName, PackageName, PackageName, PackageName]
+  | [PackageName, PackageName, PackageName, PackageName, PackageName, PackageName, PackageName]
+  | [PackageName, PackageName, PackageName, PackageName, PackageName, PackageName, PackageName, PackageName]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ]
+  | [
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName,
+      PackageName
+    ];
+/**
+ * npm package name, optionally scoped. Used only as a lookup key in a manifest.
+ */
+export type PackageName = string;
+/**
+ * Files whose presence in the build root confirms a profile. Looked up directly; detection never recurses.
+ *
+ * @minItems 1
+ * @maxItems 16
+ */
+export type ConfirmingFiles =
+  | [FileName]
+  | [FileName, FileName]
+  | [FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName]
+  | [FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName, FileName]
+  | [
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName
+    ]
+  | [
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName
+    ]
+  | [
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName
+    ]
+  | [
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName
+    ]
+  | [
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName,
+      FileName
+    ];
+/**
  * @minItems 1
  * @maxItems 16
  */
@@ -283,6 +516,7 @@ export interface BuildSystem {
      */
     fallback: string;
   };
+  confirm?: Confirmation;
   /**
    * Gate command defaults. Omit a gate the profile cannot honestly supply.
    */
@@ -304,6 +538,13 @@ export interface RunnerForm {
    * Platform invocation form for that wrapper.
    */
   command: string;
+}
+/**
+ * Signals that tell this profile apart from another serving the same build system. Adoption requires one of them before recommending the profile, and never overrides an explicitly chosen one. Absence of a signal is not proof the stack is absent.
+ */
+export interface Confirmation {
+  dependencies?: PackageNames;
+  files?: ConfirmingFiles;
 }
 export interface Area {
   id: string;

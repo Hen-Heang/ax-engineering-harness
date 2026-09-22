@@ -1,10 +1,10 @@
 import { stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { getProfile, profileIds } from '../profiles/registry.js';
+import { confirmProfile, type ConfirmationReport } from '../profiles/confirm.js';
 import { currentPlatform, resolveRunner, type BuildSystemId } from '../buildsystem/detect.js';
 import { detectCommands } from '../capability/detect.js';
 import type { ProfileDefinition } from '../../config/profile.generated.js';
-import { claudePack } from './claude-pack.js';
 
 /**
  * Proposing an adoption, without performing one.
@@ -74,7 +74,11 @@ export interface InitPlan {
   profile: { id: string; source: 'detected' | 'chosen' } | null;
   /** Candidate profiles when detection could not settle on one. */
   candidates: string[];
+  /** What was looked for to tell candidate profiles apart, and what was found. */
+  confirmations: ConfirmationReport[];
   files: PlannedFile[];
+  /** Observations worth stating that do not prevent an adoption. */
+  notes: string[];
   /** Reasons nothing can be proposed. A non-empty list means files is empty. */
   blockers: string[];
 }
@@ -261,12 +265,28 @@ const AGENTS_TEMPLATE = (name: string, profileId: string) => `# ${name} — repo
 - Name anything that requires human approval, and anything denied outright.
 `;
 
+/**
+ * A vendor surface an adoption may also write, such as a client's own workspace.
+ *
+ * Core takes these as an argument rather than importing one, because core owns the
+ * declaration and a particular assistant's workspace is an adapter's business. The
+ * files it returns go through the same planning and the same refusal to overwrite as
+ * everything else; an adapter gets no privileged write path.
+ */
+export type AdapterPack = (name: string, profile: string) => {
+  path: string;
+  contents: string;
+  note: string;
+}[];
+
 export interface InitOptions {
   root: string;
   /** Explicit profile, which overrides detection. */
   profile?: string;
   /** Explicit project name, for a directory whose name cannot be used. */
   name?: string;
+  /** Vendor workspaces to generate alongside the declaration. */
+  packs?: readonly AdapterPack[];
 }
 
 /** Produces the plan `ax init` would apply. Reads only; creates nothing. */
@@ -281,7 +301,9 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
     detection,
     profile: null,
     candidates: [],
+    confirmations: [],
     files: [],
+    notes: [],
     blockers: [],
   };
 
@@ -298,6 +320,22 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
       plan.blockers.push(`Unknown profile "${options.profile}". Known profiles: ${profileIds.join(', ')}.`);
     } else {
       plan.profile = { id: profile.id, source: 'chosen' };
+      /*
+       * A chosen profile is a decision somebody made, so a missing signal is
+       * reported rather than acted on. Saying nothing would hide the one case where
+       * the choice is probably a typo.
+       */
+      const [only] = detection.buildSystems;
+      if (only && detection.buildSystems.length === 1) {
+        const report = await confirmProfile(profile, only, root);
+        plan.confirmations.push(report);
+        if (report.status === 'unconfirmed') {
+          plan.notes.push(
+            `Nothing at this root confirms "${profile.id}" (looked for ${report.looked.join(', ')}). ` +
+            'It was chosen explicitly, so it is being used anyway.',
+          );
+        }
+      }
     }
   } else if (detection.buildSystems.length === 0) {
     plan.blockers.push('No build manifest was found at this root, so no profile can be recommended.');
@@ -311,14 +349,38 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
     const [buildSystem] = detection.buildSystems;
     const candidates = buildSystem ? candidatesFor(buildSystem) : [];
     plan.candidates = candidates;
-    if (candidates.length === 1 && candidates[0]) {
-      profile = getProfile(candidates[0]);
-      if (profile) plan.profile = { id: profile.id, source: 'detected' };
-    } else if (candidates.length === 0) {
+
+    /*
+     * A manifest says which build system a project uses, and for Maven or Gradle that
+     * settles it. For Node it does not: every Node repository has a package.json, so
+     * a profile that serves Node must show something that actually distinguishes it
+     * before being recommended. What counts as a signal is profile data, so this
+     * stays free of any particular stack.
+     */
+    if (buildSystem) {
+      for (const id of candidates) {
+        const candidate = getProfile(id);
+        if (candidate) plan.confirmations.push(await confirmProfile(candidate, buildSystem, root));
+      }
+    }
+    const viable = plan.confirmations.filter(report => report.status !== 'unconfirmed');
+
+    if (candidates.length === 0) {
       plan.blockers.push(`No profile serves ${buildSystem}.`);
+    } else if (viable.length === 1 && viable[0]) {
+      profile = getProfile(viable[0].profile);
+      if (profile) plan.profile = { id: profile.id, source: 'detected' };
+    } else if (viable.length === 0) {
+      const looked = [...new Set(plan.confirmations.flatMap(report => report.looked))];
+      plan.blockers.push(
+        `A ${buildSystem} manifest is present, but nothing here identifies which profile serves it. ` +
+        `Looked for: ${looked.join(', ') || 'nothing'}. ` +
+        `Choose one with --profile (candidates: ${candidates.join(', ')}).`,
+      );
     } else {
       plan.blockers.push(
-        `More than one profile serves ${buildSystem} (${candidates.join(', ')}). Choose one with --profile.`,
+        `More than one profile serves ${buildSystem} (${viable.map(report => report.profile).join(', ')}). ` +
+        'Choose one with --profile.',
       );
     }
   }
@@ -383,7 +445,12 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
       contents: AGENTS_TEMPLATE(name, profile.id),
       note: 'repository instructions',
     },
-    ...claudePack(name, profile.id),
+    /*
+     * Core supplies no default. Which assistant's workspace to generate is a
+     * composition decision, and making it here would put a vendor import inside the
+     * module that owns the vendor-neutral declaration.
+     */
+    ...(options.packs ?? []).flatMap(pack => pack(name, profile.id)),
   ];
 
   for (const file of proposed) {

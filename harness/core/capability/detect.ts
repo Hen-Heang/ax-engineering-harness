@@ -1,6 +1,9 @@
-import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { directoryExists, type BuildSystemId } from '../buildsystem/detect.js';
+import { MAX_MANIFEST_BYTES, readManifest, readPackageManifest } from '../manifest/read.js';
+
+/** Re-exported so a caller keeps one import for the bound it relies on. */
+export { MAX_MANIFEST_BYTES };
 
 /**
  * Noticing what a project appears able to do but has not declared.
@@ -17,36 +20,11 @@ import { directoryExists, type BuildSystemId } from '../buildsystem/detect.js';
  * are phrased so a person can judge the evidence rather than trust a verdict.
  */
 
-/** Manifests are read whole, so the read is bounded. */
-export const MAX_MANIFEST_BYTES = 1024 * 1024;
-
 export interface CapabilityEvidence {
   /** Pipeline stage the evidence relates to. */
   stage: string;
   /** What was observed, in a form a person can check. */
   evidence: string;
-}
-
-/** Reads a manifest under a byte ceiling. Returns null when absent or too large. */
-async function readManifest(path: string): Promise<string | null> {
-  let handle;
-  try {
-    handle = await open(path, 'r');
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > MAX_MANIFEST_BYTES) return null;
-    const buffer = Buffer.alloc(stat.size);
-    let total = 0;
-    while (total < buffer.length) {
-      const { bytesRead } = await handle.read(buffer, total, buffer.length - total, null);
-      if (!bytesRead) break;
-      total += bytesRead;
-    }
-    return new TextDecoder('utf-8', { fatal: false }).decode(buffer.subarray(0, total));
-  } catch {
-    return null;
-  } finally {
-    await handle?.close();
-  }
 }
 
 /**
@@ -64,18 +42,9 @@ const NODE_SCRIPTS: { stage: string; names: string[] }[] = [
 ];
 
 async function nodeEvidence(root: string): Promise<CapabilityEvidence[]> {
-  const source = await readManifest(join(root, 'package.json'));
-  if (source === null) return [];
-  let scripts: Record<string, unknown> = {};
-  try {
-    const parsed: unknown = JSON.parse(source);
-    if (parsed && typeof parsed === 'object' && 'scripts' in parsed) {
-      const found = (parsed as { scripts?: unknown }).scripts;
-      if (found && typeof found === 'object') scripts = found as Record<string, unknown>;
-    }
-  } catch {
-    return [];
-  }
+  const manifest = await readPackageManifest(join(root, 'package.json'));
+  if (manifest === null) return [];
+  const { scripts } = manifest;
 
   const evidence: CapabilityEvidence[] = [];
   for (const entry of NODE_SCRIPTS) {
@@ -150,21 +119,6 @@ const NODE_SLOTS: { slot: CommandSlot; names: string[] }[] = [
   { slot: 'integration_test', names: ['e2e', 'test:e2e', 'integration', 'test:integration'] },
 ];
 
-async function nodeScripts(root: string): Promise<Record<string, unknown>> {
-  const source = await readManifest(join(root, 'package.json'));
-  if (source === null) return {};
-  try {
-    const parsed: unknown = JSON.parse(source);
-    if (parsed && typeof parsed === 'object' && 'scripts' in parsed) {
-      const found = (parsed as { scripts?: unknown }).scripts;
-      if (found && typeof found === 'object') return found as Record<string, unknown>;
-    }
-  } catch {
-    return {};
-  }
-  return {};
-}
-
 export interface DetectCommandsOptions {
   root: string;
   buildSystem: BuildSystemId | undefined;
@@ -178,7 +132,7 @@ export async function detectCommands(
   const commands: Partial<Record<CommandSlot, string>> = {};
 
   if (options.buildSystem === 'node') {
-    const scripts = await nodeScripts(options.root);
+    const scripts = (await readPackageManifest(join(options.root, 'package.json')))?.scripts ?? {};
     for (const entry of NODE_SLOTS) {
       const name = entry.names.find(
         candidate => typeof scripts[candidate] === 'string' && SAFE_SCRIPT.test(candidate),

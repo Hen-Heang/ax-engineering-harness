@@ -4,6 +4,15 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "description": "Vendor-neutral core of the AX Engineering Harness: schemas, profiles, policies, quality, workflow, evals, and runs.",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24 <27"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
