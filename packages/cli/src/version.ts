@@ -16,4 +16,3 @@ function text(value: unknown, fallback: string): string {
 }
 
 export const CLI_VERSION = text(manifest.version, '0.0.0-unknown');
-
