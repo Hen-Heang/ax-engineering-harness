@@ -194,11 +194,17 @@ docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface
 HISTORY.md            Original dev-lab README
-AuthHub/              Preserved independent Gradle projects
-heang-api-center/     Preserved Maven project
-heang-dev-lab/        Preserved Maven project
-spring-boot-lab/      Preserved labs, including divergent AuthHub
+projects/             Preserved pre-harness projects, unchanged
+  AuthHub/            Independent Gradle projects
+  heang-api-center/   Maven project
+  heang-dev-lab/      Maven project
+  spring-boot-lab/    Labs, including the divergent AuthHub copy
 ```
+
+The four trees under `projects/` predate the harness and are kept exactly as
+they were. They share one parent directory and nothing else: each keeps its own
+build, wrapper, and instructions, and none is part of the npm workspaces. See
+[the preserved project index](docs/legacy-projects.md).
 
 Integrations and additional core capabilities arrive in their implementation
 phases. All existing project trees remain in place.
@@ -227,7 +233,8 @@ The [implementation plan](docs/implementation-plan.md) tracks twelve phases.
 Every planned phase is implemented. What remains is execution: gate running, MCP
 connections, real runs and policy enforcement, none of which exist yet.
 
-See [architecture](docs/architecture.md), [audit](docs/repository-audit.md), and
+See [architecture](docs/architecture.md), [audit](docs/repository-audit.md),
+[the preserved project index](docs/legacy-projects.md), and
 [history](HISTORY.md). This is an evolving learning project, not an expertise or
 production-adoption claim.
 
@@ -237,8 +244,9 @@ MIT — see [LICENSE](LICENSE).
 
 That covers the work written for this project: `harness/`, `apps/web/`, `docs/`,
 `.ax/` and the root tooling. It does not extend to the preserved learning projects
-in `AuthHub/`, `heang-api-center/`, `heang-dev-lab/` and `spring-boot-lab/`, which
-predate the harness and contain material derived from tutorials and framework
-documentation. Those directories keep whatever terms their original sources carry;
+under `projects/` — `AuthHub/`, `heang-api-center/`, `heang-dev-lab/` and
+`spring-boot-lab/` — which predate the harness and contain material derived from
+tutorials and framework documentation. Those keep whatever terms their original
+sources carry;
 [NOTICE](NOTICE) explains the boundary, and nothing from them is published by the
 console.

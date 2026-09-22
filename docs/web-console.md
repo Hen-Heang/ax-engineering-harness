@@ -77,8 +77,8 @@ definitions because that is how many the registries hold.
 - It reads no repository file at build time or request time.
 - It runs no command and records no execution.
 - It exposes no server action that accepts a path.
-- It publishes nothing from `AuthHub/`, `heang-api-center/`, `heang-dev-lab/`, or
-  `spring-boot-lab/`, and nothing from `.ax/runs/`.
+- It publishes nothing from `projects/` — `AuthHub/`, `heang-api-center/`,
+  `heang-dev-lab/`, `spring-boot-lab/` — and nothing from `.ax/runs/`.
 - It shows no metric that was not measured. The single run record it can display is
   labelled an example, and a test asserts every displayed run is one.
 

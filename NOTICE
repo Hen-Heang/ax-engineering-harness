@@ -15,10 +15,10 @@ It does not extend to material this project did not author.
 Preserved learning projects
 ---------------------------
 
-  AuthHub/
-  heang-api-center/
-  heang-dev-lab/
-  spring-boot-lab/
+  projects/AuthHub/
+  projects/heang-api-center/
+  projects/heang-dev-lab/
+  projects/spring-boot-lab/
 
 These predate the harness and are kept for historical reference. They were
 written while following tutorials, courses and framework documentation, so
