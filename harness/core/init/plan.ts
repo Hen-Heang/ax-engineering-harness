@@ -4,6 +4,7 @@ import { getProfile, profileIds } from '../profiles/registry.js';
 import { confirmProfile, type ConfirmationReport } from '../profiles/confirm.js';
 import { currentPlatform, resolveRunner, type BuildSystemId } from '../buildsystem/detect.js';
 import { detectCommands } from '../capability/detect.js';
+import { discoverInventory, type InventoryArea, type ProjectInventory } from '../inventory/discover.js';
 import type { ProfileDefinition } from '../../config/profile.generated.js';
 
 /**
@@ -20,6 +21,14 @@ import type { ProfileDefinition } from '../../config/profile.generated.js';
  * declaration built from the profile alone would switch off tests in a repository
  * that plainly has them, leaving the doctor to report an omission this generator had
  * just created. A generated file must describe the project, not only the profile.
+ *
+ * It also inventories the project's areas — frontend, backend, database, tests,
+ * operations, and the shape of the repository itself — and proposes a context
+ * starter for each area something was actually found for. The starter carries the
+ * evidence and the paths behind it, so the person filling it in begins from what is
+ * there rather than from a blank page. Discovery establishes layout and nothing
+ * else; what the software is *for* stays a question for a person to answer, and the
+ * starters say so.
  *
  * Everything proposed validates and resolves on the first try, because a template
  * that fails validation would make a schema error somebody's first experience of the
@@ -76,6 +85,12 @@ export interface InitPlan {
   candidates: string[];
   /** What was looked for to tell candidate profiles apart, and what was found. */
   confirmations: ConfirmationReport[];
+  /**
+   * The project's areas, with the evidence behind each one. Present even when the
+   * adoption is blocked, because a person deciding how to unblock it benefits from
+   * seeing what is actually here.
+   */
+  inventory: ProjectInventory;
   files: PlannedFile[];
   /** Observations worth stating that do not prevent an adoption. */
   notes: string[];
@@ -175,6 +190,11 @@ function declaration(
 # it. Commands listed below were read from this project's own manifest and always
 # win over the profile's defaults. Enable another gate by declaring its command here
 # too; a gate with no command is refused by validation rather than silently skipped.
+#
+# Every context reference is optional, and every one listed below points at a
+# starter this adoption also proposed. Nothing reads these documents automatically
+# and nothing enforces them; they are there for whoever, or whatever, works on this
+# next. Remove a key you do not want, and add one for an area discovery missed.
 schemaVersion: 1
 project:
   name: ${name}
@@ -211,34 +231,46 @@ limits:
 `;
 }
 
-function contextTemplate(key: string, name: string): string {
-  const prompts: Record<string, string[]> = {
-    architecture: [
-      'What the system is, and the one or two decisions that shape everything else.',
-      'The layers or modules, and what each one owns.',
-      'What must not change without discussion, and why.',
-    ],
-    domain: [
-      'The main entities and what they mean in this business, not in the database.',
-      'The rules that are easy to get wrong.',
-      'Vocabulary the code uses that an outsider would misread.',
-    ],
-    database: [
-      'The engine, and where migrations live.',
-      'Tables that matter most, and the relationships between them.',
-      'Anything destructive, irreversible, or expensive to get wrong.',
-    ],
-  };
-  const lines = prompts[key] ?? ['Describe this aspect of the project.'];
-  return `# ${key[0]?.toUpperCase()}${key.slice(1)} — ${name}
+/**
+ * A context starter for one area, carrying the evidence discovery found.
+ *
+ * The evidence is written down as something to verify rather than as something
+ * established, and every line of it names a path the reader can open. An area
+ * nothing was found for says so, and lists what was looked for, because "unknown,
+ * and here is where I looked" is a fact while an empty section is not.
+ */
+function contextTemplate(area: InventoryArea, name: string): string {
+  const evidence = area.findings.length > 0
+    ? area.findings
+      .map(finding => `- ${finding.summary} — \`${finding.paths.join('`, `')}\``)
+      .join('\n')
+    : `- Nothing was found for this area. Looked for: ${area.looked.join(', ') || 'nothing'}.`;
+
+  return `# ${area.title} — ${name}
 
 <!--
-  Written for whoever, or whatever, works on this next. Replace these prompts with
-  real content: an unanswered template is worse than no context, because it reads
-  as though the question was considered.
+  Started by ax init. ${area.scope}
+
+  Everything under "What discovery found" is evidence of layout, gathered from file
+  and manifest names alone. None of it was verified by running anything, and none of
+  it establishes what this software is for. Check each line, correct what is wrong,
+  and delete what turns out not to matter.
+
+  Then answer the questions below from the repository itself. An unanswered prompt
+  left in place is worse than an empty file, because it reads as though the question
+  was considered. Where something matters but you could not establish it, write it
+  down as unknown rather than guessing:
+
+      - Retention policy: **unknown** — not found in code or docs; ask the team.
 -->
 
-${lines.map(line => `- ${line}`).join('\n')}
+## What discovery found
+
+${evidence}
+
+## What discovery could not answer
+
+${area.asks.map(line => `- ${line}`).join('\n')}
 `;
 }
 
@@ -294,6 +326,12 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
   const { root } = options;
   const detection = await detectStack(root);
   const name = options.name ?? toProjectName(root);
+  /*
+   * Inventoried before anything can block, so a preview that cannot propose an
+   * adoption still tells the person what is actually in their repository. That is
+   * usually what they need in order to resolve the blocker.
+   */
+  const inventory = await discoverInventory(root);
 
   const plan: InitPlan = {
     root,
@@ -302,6 +340,7 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
     profile: null,
     candidates: [],
     confirmations: [],
+    inventory,
     files: [],
     notes: [],
     blockers: [],
@@ -415,7 +454,20 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
     if (gate) gates.add(gate);
   }
 
-  const contextKeys = ['architecture', 'domain', 'database'];
+  /*
+   * A starter is proposed for every area discovery found something for, plus the
+   * three every adoption has always written.
+   *
+   * Architecture, domain and database stay unconditional because they are the
+   * questions no file layout answers and every reader eventually needs: what this
+   * system is, what its words mean, and what it keeps. The other four are
+   * evidence-led — generating a frontend starter for a project with no frontend
+   * would produce a document whose only honest content is that it does not apply,
+   * and seven such files would teach a person to skip the directory.
+   */
+  const always = new Set(['architecture', 'domain', 'database']);
+  const areas = inventory.areas.filter(area => area.status === 'found' || always.has(area.id));
+  const contextKeys = areas.map(area => area.id);
   const fromProject = Object.values(detected).filter(Boolean).length;
 
   const proposed: { path: string; contents: string; note?: string }[] = [
@@ -435,10 +487,12 @@ export async function planInit(options: InitOptions): Promise<InitPlan> {
       contents: '# Run records are local evidence, not repository content.\nruns/\n',
       note: 'keeps recorded runs out of the project history',
     },
-    ...contextKeys.map(key => ({
-      path: `.ax/context/${key}.md`,
-      contents: contextTemplate(key, name),
-      note: 'template; replace the prompts with real content',
+    ...areas.map(area => ({
+      path: `.ax/context/${area.id}.md`,
+      contents: contextTemplate(area, name),
+      note: area.status === 'found'
+        ? `starter; ${area.findings.length} finding(s) to verify`
+        : 'starter; discovery found nothing, so this is yours to answer',
     })),
     {
       path: 'AGENTS.md',

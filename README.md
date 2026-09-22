@@ -239,6 +239,15 @@ ax init --write /path/to/your-project
 The directory is optional; without one it adopts the current directory, which is the
 normal use: `cd my-project && ax init`.
 
+`ax init` first inventories the project: which areas it has — frontend, backend,
+database, tests, deployment, and the shape of the repository itself — with the paths
+behind every finding, and an explicit `unknown` plus what it looked for where it
+found nothing. Discovery is bounded to known manifest and configuration names at the
+build roots it lists. It scans nothing recursively, reads no source file, excludes
+environment and credential files outright, and runs nothing. What it reports is
+evidence of layout, never a claim to have understood the codebase or what it is for.
+See [the project inventory](docs/project-inventory.md).
+
 The generated adoption includes the Harness declaration and context under `.ax/`,
 the vendor-neutral `AGENTS.md`, and a conservative Claude Code starter pack under
 `.claude/`: an entrypoint, settings, project metadata, four rules, seven `ax-`
@@ -253,6 +262,14 @@ validates immediately. A command read from the project — an npm script, a Mave
 wrapper goal — is declared explicitly and wins over the profile default. Existing
 files are never replaced: an `AGENTS.md` already present is left exactly as it is
 and a template is written beside it for you to merge by hand.
+
+Context starters follow the same evidence. `architecture`, `domain` and `database`
+are always proposed; the other areas only where something was found, because a
+frontend document for a project with no frontend is a file people learn to skip.
+Each starter arrives carrying what discovery found and the paths behind it, then
+the questions it could not answer — which you complete with verified project facts.
+Every reference is optional, nothing reads them automatically, and `--write`
+creates only the files that are missing.
 
 It refuses rather than guesses in three cases. Two build systems in one root need
 `--profile`. A directory name that cannot be a project name needs `--name`. And a
@@ -321,7 +338,8 @@ a repository before you trust it.
 declaration omits; commands you declare always win. Set `project.build_system`
 when several build manifests sit in one root. See the
 [configuration documentation](docs/project-configuration.md) for fields and limits,
-and [profiles](docs/profiles.md) for the profile contract.
+[the project inventory](docs/project-inventory.md) for what discovery does and does
+not do, and [profiles](docs/profiles.md) for the profile contract.
 
 ## Target profiles
 

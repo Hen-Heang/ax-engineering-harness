@@ -39,6 +39,7 @@ The `claude` adapter owns three things beyond its entrypoint definition, all und
 | `global-skill.ts` | `~/.claude/skills/ax-init/SKILL.md` | `ax claude-skill --write` |
 | `install.ts` | — | resolves the configuration directory and writes without replacing |
 | `legacy.ts` | a project's `.claude/` | `ax migrate --write` |
+| `mcp.ts` | — | reads `.mcp.json` and `.claude/settings*.json` for `ax doctor` |
 
 The project pack is an entrypoint, conservative settings, four rules, seven commands
 (`/ax-task`, `/ax-plan`, `/ax-dev`, `/ax-debug`, `/ax-review`, `/ax-ui-review`,
@@ -100,6 +101,26 @@ Two boundaries hold this together:
 The global skill directory is `$CLAUDE_CONFIG_DIR` when set, and `~/.claude`
 otherwise. A file already there whose contents differ is reported and kept; `--force`
 is what replaces it.
+
+## What this adapter can see about MCP
+
+`mcp.ts` reads this repository's `.mcp.json` and `.claude/settings*.json` and
+compares the servers configured there with the database bindings in
+`.ax/project.yaml`. `ax doctor` prints the comparison and exits non-zero when a
+bound database server is configured here while the declaration switches database
+access off — including one still waiting for its first approval, because that is a
+click away rather than a safeguard.
+
+It reads **names and switches only**. A server entry routinely carries a connection
+string or an API key in `env` or `args`, so the entry itself is never looked at, and
+a test asserts that no fixture credential reaches the output. A configured server no
+binding names is reported as unclassified: AX cannot tell from a name what a server
+reaches, and a guess would be worse than the report.
+
+This is the honest limit of an adapter that is not in the client's call path. It can
+fail a check; it cannot stop a tool call. **Runtime enforcement is Planned**, and
+`decideDatabaseToolCall` in `harness/core/database/tool-call.ts` is the
+vendor-neutral boundary it would be built on — see [policies](policies.md).
 
 ## Rules
 

@@ -330,6 +330,88 @@ which of them answered.
   preserved and reported for a person to migrate.
 - The version moved to 0.2.0, because the commands a developer types changed.
 
+## Phase 15 — the database safety contract
+
+Every other tool the harness names has a decision function; the database had a single
+capability switch and a denial. That is enough to refuse a write and not enough to
+describe what a read of production rows is, what a migration is, or which database is
+being talked about. This phase writes the contract before the capability, so there is
+something for a connector to be measured against on the day one exists.
+
+- `harness/schemas/database-policy.schema.json` declares five operation categories
+  (`metadata_read`, `data_read`, `data_write`, `schema_change`, `destructive`) across
+  four environments (`local`, `test`, `staging`, `production`), each combination
+  carrying one decision — `allow`, `require_approval`, `deny` — and a stated reason.
+- Three invariants are schema-enforced rather than left to the data: production data
+  writes, schema changes and destruction must be `deny`; a destructive rule that is
+  not an outright denial must require a disposable target; and no production target
+  may be declared disposable.
+- `tools.database.targets` in a project declaration is the only place a database's
+  environment or disposability may come from. A request names a target; it cannot
+  describe one, so a generated plan cannot assert that what it wants to drop is a
+  disposable test database. Targets carry no connection details.
+- `harness/core/database/evaluate.ts` is a deterministic, pure evaluator. It opens no
+  connection, reads no credential, builds no statement and starts no process, and a
+  test asserts against the source that it imports nothing that could.
+- It narrows the existing capability model rather than sitting beside it:
+  `metadata_read` is spent against `database_metadata` and every other operation
+  against `database_write`, which v1 denies to every role. With the project's
+  `mode: metadata-only` ceiling on top, reading structure is the only database
+  operation any role can reach, and no matrix row can widen that. A test fails if
+  either ceiling moves.
+- Every gap fails closed: an unknown operation, an undeclared target, a target
+  declared twice, an unknown environment, and an uncovered combination are each
+  denied with the reason stated. The loader refuses an incomplete matrix at import.
+- Approval binds to operation, target and environment together, so one cannot be
+  reused after any of them changes.
+
+Not implemented, and not claimed anywhere: database access itself. There is no
+connector, driver, credential handling, statement builder or executor; no backup
+creation or restore verification; and no MCP-mediated database execution. The only
+execution boundary in the repository remains `executeQualityPlan`, which runs
+declared quality commands. Binding a database decision to a point of access was the
+next piece of work, and is phase 16.
+
+## Phase 16 — the database tool-call boundary
+
+Phase 15 wrote the decision; nothing yet asked it about anything. A decision reached
+only by a caller that already knows which operation it is proposing is a decision
+about a classification somebody else made — so this phase attaches it to a call, and
+compares the declaration against the MCP configuration a client actually has.
+
+- `tools.database.mcp` in a project declaration binds an MCP server, by the name the
+  client configures, to a declared target and to the tools a call may name. It
+  carries no command, address, or credential. `operation` is pinned to
+  `metadata_read` by the schema, so metadata reading is the maximum a binding can
+  claim and no declaration can route a row read, a write, a migration, or a
+  destructive operation through a tool call.
+- `harness/core/database/tool-call.ts` decides one call. It takes it as `unknown`,
+  because a call arrives from outside; a malformed value, an unknown field, an
+  undeclared server, an undeclared tool, a duplicate binding, and an argument name
+  the binding does not list are each denied with the reason stated.
+- **No argument value is read, parsed, matched, or classified.** A keyword or
+  regular-expression SQL classifier was explicitly refused: it cannot tell a read
+  from a write reliably, and being wrong once is worse than having no access. A test
+  asserts against the source that no SQL verb appears in the boundary.
+- What recognition produces is handed to the phase 15 evaluator rather than decided
+  locally, so the matrix, the metadata-only ceiling and the capability policy all
+  still apply. Nothing in the boundary can approve anything.
+- Approval binding is unchanged and inherited: a future write approval must name the
+  exact operation, target and environment, and must be supplied per request.
+- `harness/adapters/claude/mcp.ts` reads `.mcp.json` and `.claude/settings*.json`
+  and reports where they disagree with the declaration. `ax doctor` exits non-zero
+  when a bound database server is configured here while database access is declared
+  off — including one still awaiting approval, since approval is a click away.
+  Names and switches only are read; a test asserts no fixture credential escapes.
+  A configured server no binding names is reported as unclassified, never guessed at.
+
+Implemented: the binding schema, the boundary, the adapter comparison, and the
+doctor's exit code. **Planned: runtime enforcement.** The harness has no MCP client
+and sits in no client's call path, so the boundary constrains a caller that asks it
+and the adapter check fails a command rather than stopping a call. Connectors,
+drivers, credentials, statement building, SQL execution, backup and restore
+verification remain unbuilt and are claimed nowhere.
+
 ## Verification
 
 Run `npm run check`, the CLI, and generated-type drift verification. Legacy

@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "id": "default",
+  "description": "Default AX Harness database safety matrix. Metadata is readable everywhere, rows are readable where nobody else depends on them, and everything that changes data is reviewed or refused outright.",
+  "rules": [
+    {
+      "operation": "metadata_read",
+      "environment": "local",
+      "decision": "allow",
+      "requiresDisposableTarget": false,
+      "reason": "Schema shape on a developer's own machine reveals nothing anybody else depends on."
+    },
+    {
+      "operation": "data_read",
+      "environment": "local",
+      "decision": "allow",
+      "requiresDisposableTarget": false,
+      "reason": "Rows in a local database are the developer's own working data."
+    },
+    {
+      "operation": "data_write",
+      "environment": "local",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "Even locally, a write nobody asked for is work a person has to notice and undo."
+    },
+    {
+      "operation": "schema_change",
+      "environment": "local",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "A migration is a design decision, and a local run is usually the rehearsal for a shared one."
+    },
+    {
+      "operation": "destructive",
+      "environment": "local",
+      "decision": "require_approval",
+      "requiresDisposableTarget": true,
+      "reason": "A drop or truncate is unrecoverable, so it needs both a disposable target and a person who said so."
+    },
+    {
+      "operation": "metadata_read",
+      "environment": "test",
+      "decision": "allow",
+      "requiresDisposableTarget": false,
+      "reason": "Reading the structure of a test database is what a test database is for."
+    },
+    {
+      "operation": "data_read",
+      "environment": "test",
+      "decision": "allow",
+      "requiresDisposableTarget": false,
+      "reason": "Test fixtures are written to be read."
+    },
+    {
+      "operation": "data_write",
+      "environment": "test",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "A test database is still shared by a suite, and a stray write makes another run fail for reasons nobody can see."
+    },
+    {
+      "operation": "schema_change",
+      "environment": "test",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "A schema that drifts from the migration set turns a passing suite into a false result."
+    },
+    {
+      "operation": "destructive",
+      "environment": "test",
+      "decision": "require_approval",
+      "requiresDisposableTarget": true,
+      "reason": "Permitted only against a target a person declared disposable, and only then with an approval naming it."
+    },
+    {
+      "operation": "metadata_read",
+      "environment": "staging",
+      "decision": "allow",
+      "requiresDisposableTarget": false,
+      "reason": "Column and index names are the part of staging that carries no customer data."
+    },
+    {
+      "operation": "data_read",
+      "environment": "staging",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "Staging rows are frequently a copy of real ones, so reading them is a disclosure decision."
+    },
+    {
+      "operation": "data_write",
+      "environment": "staging",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "Other people are testing against this data and did not agree to it changing underneath them."
+    },
+    {
+      "operation": "schema_change",
+      "environment": "staging",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "Staging is where a migration is rehearsed, which is exactly why it is rehearsed deliberately."
+    },
+    {
+      "operation": "destructive",
+      "environment": "staging",
+      "decision": "deny",
+      "requiresDisposableTarget": false,
+      "reason": "A shared pre-production environment is not disposable, whatever a configuration claims about it."
+    },
+    {
+      "operation": "metadata_read",
+      "environment": "production",
+      "decision": "allow",
+      "requiresDisposableTarget": false,
+      "reason": "Structure without rows is the one thing that can be inspected without exposing anybody."
+    },
+    {
+      "operation": "data_read",
+      "environment": "production",
+      "decision": "require_approval",
+      "requiresDisposableTarget": false,
+      "reason": "Production rows are real people's data, so reading them is a decision a person takes, not a default."
+    },
+    {
+      "operation": "data_write",
+      "environment": "production",
+      "decision": "deny",
+      "requiresDisposableTarget": false,
+      "reason": "Denied by the contract. There is no approval that makes an automated production write acceptable in v1."
+    },
+    {
+      "operation": "schema_change",
+      "environment": "production",
+      "decision": "deny",
+      "requiresDisposableTarget": false,
+      "reason": "Denied by the contract. Production migrations run through a release process, not through an agent."
+    },
+    {
+      "operation": "destructive",
+      "environment": "production",
+      "decision": "deny",
+      "requiresDisposableTarget": false,
+      "reason": "Denied by the contract, and by the schema that describes it, because the loss would be permanent."
+    }
+  ]
+}

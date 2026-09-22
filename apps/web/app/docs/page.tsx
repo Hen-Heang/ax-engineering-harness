@@ -22,6 +22,7 @@ const topics = [
   { title: 'Architecture', href: '/architecture', document: 'docs/visualizations.md', detail: 'How a request moves from a person to a reviewed change.' },
   { title: 'Workflow and handoff', href: '/workflow', document: 'docs/workflow.md', detail: 'Lifecycle states, permitted transitions, bounded retries, and what a handoff must record.' },
   { title: 'Project configuration', href: '/config', document: 'docs/project-configuration.md', detail: 'The declaration contract: fields, limits, and what validation does not authorise.' },
+  { title: 'Project inventory', href: '/config', document: 'docs/project-inventory.md', detail: 'Which areas a project has, from known file names only, and the bounds that keeps discovery safe.' },
   { title: 'Profiles', href: '/profiles', document: 'docs/profiles.md', detail: 'Stack assumptions, build detection, and what each profile refuses to assume.' },
   { title: 'Agents and skills', href: '/agents', document: 'docs/agents-and-skills.md', detail: 'Roles and procedures, and why an agent is not a skill.' },
   { title: 'MCP and tools', href: '/tools', document: 'docs/adapters.md', detail: 'The interface layer, and the vendor entrypoints that reach the shared instructions.' },

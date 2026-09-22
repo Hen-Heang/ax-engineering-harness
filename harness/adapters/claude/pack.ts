@@ -34,6 +34,13 @@ Read the repository root [AGENTS.md](../AGENTS.md) first. It is the vendor-neutr
 contract for this project. Then load only the task-relevant context from
 \`.ax/context/\` and inspect the source before editing.
 
+\`.ax/context/\` holds one optional document per project area — architecture, domain,
+frontend, backend, database, testing, operations — with whichever of them this
+project has written. They are starting points maintained by people, not a substitute
+for reading the code: a document may be incomplete, may be out of date, and may say
+\`unknown\` outright. Treat what it says as a claim to check against the repository,
+and correct it when a task proves it wrong.
+
 Profile: \`${profile}\` (Experimental)
 
 ## Session flow

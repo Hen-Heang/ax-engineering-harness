@@ -268,6 +268,112 @@ test('a script name a shell would read is refused rather than declared', async t
   assert.match(declaration, /^ {2}lint: false$/m);
 });
 
+test('a starter is proposed for each area discovery found, and carries its evidence', async t => {
+  const root = await project(t, {
+    'package.json': JSON.stringify({
+      name: 'ui', private: true,
+      dependencies: { next: '16.3.4', react: '19.3.0' },
+      scripts: { build: 'next build', test: 'vitest run' },
+    }),
+    'next.config.ts': 'export default {};\n',
+    'Dockerfile': 'FROM node:24\n',
+  });
+  const plan = await planInit({ root });
+
+  // Architecture, domain and database always; frontend, testing and operations
+  // because something was actually found for each of them.
+  assert.deepEqual(
+    plan.files.filter(file => file.path.startsWith('.ax/context/')).map(file => file.path),
+    [
+      '.ax/context/architecture.md', '.ax/context/domain.md', '.ax/context/frontend.md',
+      '.ax/context/database.md', '.ax/context/testing.md', '.ax/context/operations.md',
+    ],
+  );
+  // Nothing was found for the backend, so no starter claims there is one.
+  assert.equal(plan.files.some(file => file.path === '.ax/context/backend.md'), false);
+
+  const declaration = plan.files.find(file => file.path === '.ax/project.yaml')?.contents ?? '';
+  assert.match(declaration, /^ {2}frontend: \.ax\/context\/frontend\.md$/m);
+  assert.match(declaration, /^ {2}operations: \.ax\/context\/operations\.md$/m);
+  assert.doesNotMatch(declaration, /^ {2}backend:/m);
+
+  const frontend = plan.files.find(file => file.path === '.ax/context/frontend.md')?.contents ?? '';
+  assert.match(frontend, /Next\.js configuration is present — `next\.config\.ts`/);
+  assert.match(frontend, /## What discovery could not answer/);
+
+  // An area with no evidence says so, rather than presenting an empty section as if
+  // the question had been considered.
+  const domain = plan.files.find(file => file.path === '.ax/context/domain.md')?.contents ?? '';
+  assert.match(domain, /Nothing was found for this area\. Looked for: /);
+});
+
+test('the inventory is reported even when no adoption can be proposed', async t => {
+  /*
+   * A blocked preview is exactly when a person most needs to see what is in their
+   * repository, because that is what tells them which profile to choose.
+   */
+  const root = await project(t, {
+    'pom.xml': '<project><modelVersion>4.0.0</modelVersion></project>\n',
+    'package.json': '{"name":"x","private":true}\n',
+  });
+  const plan = await planInit({ root });
+
+  assert.notDeepEqual(plan.blockers, []);
+  assert.deepEqual(plan.files, []);
+  assert.deepEqual(plan.inventory.areas.map(area => area.id).slice(0, 2), ['architecture', 'domain']);
+  assert.ok(plan.inventory.bounds.some(bound => /No directory was scanned recursively/.test(bound)));
+});
+
+test('a context file that already exists is kept, and its content is untouched', async t => {
+  const root = await project(t, { 'pom.xml': POM });
+  const { mkdir } = await import('node:fs/promises');
+  await mkdir(join(root, '.ax', 'context'), { recursive: true });
+  await writeFile(join(root, '.ax', 'context', 'architecture.md'), '# Architecture\n\nWritten by a person, months ago.\n');
+
+  const plan = await planInit({ root });
+  assert.equal(
+    plan.files.find(file => file.path === '.ax/context/architecture.md')?.status,
+    'exists',
+  );
+
+  await applyInit(plan);
+  assert.equal(
+    await readFile(join(root, '.ax', 'context', 'architecture.md'), 'utf8'),
+    '# Architecture\n\nWritten by a person, months ago.\n',
+    'a starter must never replace a document somebody wrote',
+  );
+  // The rest of the adoption still happened around it.
+  assert.ok((await readFile(join(root, '.ax', 'context', 'domain.md'), 'utf8')).length > 0);
+});
+
+test('what init generates for a multi-area project still passes the doctor', async t => {
+  /*
+   * The declaration now references up to seven documents, so the check that every
+   * generated reference resolves matters more than it did with three.
+   */
+  const root = await project(t, {
+    'package.json': JSON.stringify({
+      name: 'ui', private: true,
+      dependencies: { next: '16.3.4', react: '19.3.0' },
+      scripts: { build: 'next build', test: 'vitest run', lint: 'eslint .' },
+    }),
+    'next.config.ts': 'export default {};\n',
+    'Dockerfile': 'FROM node:24\n',
+  });
+  const applied = await applyInit(await planInit({ root }));
+  assert.equal(applied.complete, true);
+
+  const report = await inspectProject({ file: join(root, '.ax', 'project.yaml'), root, actor: HUMAN });
+  assert.equal(report.configuration.status, 'pass', JSON.stringify(report.configuration.issues));
+  assert.ok(report.context.length >= 6);
+  assert.ok(
+    report.context.every(entry => entry.status === 'present'),
+    'every generated context reference must resolve to the file init wrote',
+  );
+  // Adoption wrote a document for every area it found, so nothing is left undeclared.
+  assert.deepEqual(report.contextGaps, []);
+});
+
 test('adoption keeps recorded runs out of the project history', async t => {
   /*
    * Executing gates writes a run record under .ax/runs/. That is local evidence about

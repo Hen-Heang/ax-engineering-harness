@@ -27,7 +27,7 @@ slashes, even on Windows. Only Markdown references are supported initially.
 | Section | Contract |
 | --- | --- |
 | project | Name, `single-repo` mode, profile identifier, optional `build_system` |
-| context | Optional architecture, domain, database Markdown references |
+| context | Optional Markdown references, one per project area (see below) |
 | commands | Build, lint, typecheck, test, integration_test, security declarations |
 | tools | Explicit codebase, docs, GitHub, metadata-only database switches |
 | permissions | Main push, force push, production deployment, DB writes, secrets access must be false |
@@ -40,6 +40,105 @@ must end up with a command: either declared here, or supplied by the profile
 during resolution. A gate that neither source supplies fails. Disabled gates are
 not reported as passed. Review, evaluation, and approval evidence is not
 implemented or checked by configuration validation.
+
+### Context
+
+`context` accepts one optional Markdown reference per project area:
+
+| Key | Covers |
+| --- | --- |
+| `architecture` | How the repository is laid out, and the decisions that constrain it |
+| `domain` | The business the software serves, and the vocabulary its code uses |
+| `frontend` | The user interface: framework, where views live, how it is styled |
+| `backend` | Server-side code and the interface it exposes |
+| `database` | The engine, the schema, and how it changes |
+| `testing` | What the project checks about itself, and where those checks live |
+| `operations` | How the project is built, shipped, and run outside a developer machine |
+
+Every key is optional and the block may be empty. An absent key means no document
+is declared — not that the area is absent. `frontend`, `backend`, `testing` and
+`operations` were added after v1 shipped; a declaration written before they existed
+stays valid, because adding optional keys cannot invalidate one.
+
+Nothing reads these documents automatically and no gate depends on one. Validation
+checks that a reference is project-relative, resolves within the project root, and
+points at a regular file — metadata only, never contents — and declaring a
+reference grants no access to anything. `ax doctor` reports a declared reference
+that does not resolve, and separately reports an area
+[discovery](project-inventory.md) found evidence for that no reference covers. The
+second is an observation with its evidence attached, not a failure.
+
+`ax init` proposes a starter for `architecture`, `domain` and `database`, plus every
+other area discovery found something for, and writes them under `.ax/context/` when
+run with `--write`. A starter that already exists is kept byte-for-byte.
+
+### Database targets
+
+`tools.database` stays a switch plus a `metadata-only` mode, and may additionally
+name the databases the project has:
+
+```yaml
+tools:
+  database:
+    enabled: true
+    mode: metadata-only
+    targets:
+      - { id: local-dev, environment: local, disposable: true }
+      - { id: ci-scratch, environment: test, disposable: true }
+      - { id: staging-replica, environment: staging, disposable: false }
+      - { id: primary, environment: production, disposable: false }
+```
+
+`targets` is optional; a declaration written before it existed stays valid. Each
+entry states an `environment` (`local`, `test`, `staging`, `production`) and whether
+losing that database entirely would cost nobody anything. Both are stated outright
+because an absent claim must not read as either answer, and the schema refuses a
+production target described as disposable.
+
+This list is the **only** place a database's environment or disposability may come
+from. A proposed operation names a target; it cannot describe one. That is the point:
+a generated plan or a prompt cannot assert that the database it wants to drop happens
+to be a disposable test one, because it is not the thing being asked. A target no
+declaration names is denied, and a target named twice is ambiguous and also denied.
+
+A target contains no host, port, user, password, or connection string, and nothing
+reads one. Declaring a target opens no connection and grants no access; see
+[policies](policies.md) for what a declared target is then measured against.
+
+### Database MCP bindings
+
+A project may additionally name the database MCP servers it knows about, and the
+tools a call may name on each:
+
+```yaml
+tools:
+  database:
+    enabled: false
+    mode: metadata-only
+    targets:
+      - { id: local-dev, environment: local, disposable: true }
+    mcp:
+      - server: local-postgres      # the name the client configures
+        target: local-dev           # a target declared above
+        tools:
+          - { name: list_tables, operation: metadata_read, arguments: [schema] }
+          - { name: describe_table, operation: metadata_read, arguments: [schema, table] }
+```
+
+`mcp` is optional, and an absent list means no tool call can be recognised at all —
+which is the default, and is a denial rather than an omission. Each binding is an
+**allowlist**: a call naming a server, a tool, or an argument the list does not carry
+is denied, and `operation` may only be `metadata_read`, so no binding can route a
+row read, a write, a migration, or a destruction through a tool call.
+
+Only argument *names* are declared and only names are compared. No argument value is
+read, parsed, or classified — see [policies](policies.md) for why guessing at a
+statement is refused outright.
+
+A binding carries no command, argument vector, address, or credential, so nothing in
+it could start a server or reach a database. Declaring one while `enabled` is
+`false` is deliberately valid: that is what lets `ax doctor` notice the server is
+configured in this repository anyway and fail on the disagreement.
 
 `project.profile` must name a built-in profile; unknown identifiers fail.
 `project.build_system` is optional and only needed when several build manifests

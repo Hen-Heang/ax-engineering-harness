@@ -34,10 +34,17 @@ export interface ProjectConfig {
      */
     build_system?: "maven" | "gradle" | "node";
   };
+  /**
+   * Project-relative Markdown a person maintains. Every key is optional; an absent key means no document is declared, not that the area is absent. References are checked for containment and existence only, never for contents, and declaring one grants no access.
+   */
   context: {
     architecture?: ContextPath;
     domain?: ContextPath;
+    frontend?: ContextPath;
+    backend?: ContextPath;
     database?: ContextPath;
+    testing?: ContextPath;
+    operations?: ContextPath;
   };
   commands: {
     build?: Command;
@@ -54,6 +61,18 @@ export interface ProjectConfig {
     database: {
       enabled: boolean;
       mode: "metadata-only";
+      /**
+       * Databases this project names, so a proposed operation refers to one instead of describing its own. Declaring a target opens no connection and grants no access; it is the only place an environment or a disposable claim may come from, and the database policy denies an operation against a target nothing here declares.
+       *
+       * @maxItems 32
+       */
+      targets?: DatabaseTarget[];
+      /**
+       * Database MCP servers this project knows about, named as the client configures them. A binding is a declaration, not a connection: it grants nothing and carries nothing that could start a server. It is the only place a tool call may be recognised from, so a call naming a server or a tool no binding lists is denied.
+       *
+       * @maxItems 32
+       */
+      mcp?: DatabaseMcpServer[];
     };
   };
   permissions: {
@@ -81,4 +100,46 @@ export interface ProjectConfig {
 }
 export interface Tool {
   enabled: boolean;
+}
+export interface DatabaseTarget {
+  id: string;
+  environment: "local" | "test" | "staging" | "production";
+  /**
+   * Stated outright because an absent claim must not read as either answer. True means losing this database entirely would cost nobody anything.
+   */
+  disposable: boolean;
+}
+/**
+ * One database MCP server, the declared target it reaches, and the tools a call may name. Carries no command, argument vector, address, or credential, so nothing here could start a server or reach a database.
+ */
+export interface DatabaseMcpServer {
+  /**
+   * The server name exactly as the client configures it, so an adapter can compare the two rather than guess which of a client's servers reaches a database.
+   */
+  server: string;
+  /**
+   * The tools.database.targets entry this server reaches. Environment and disposability are read from that declaration, never from the call.
+   */
+  target: string;
+  /**
+   * @minItems 1
+   * @maxItems 32
+   */
+  tools: [DatabaseMcpTool, ...DatabaseMcpTool[]];
+}
+/**
+ * One tool a call may name. Declaring it records what a person checked the tool does; AX validates the shape of that statement and never the server's behaviour.
+ */
+export interface DatabaseMcpTool {
+  name: string;
+  /**
+   * Reading structure is the most a binding may claim, so no declaration can route a row read, a write, a migration, or a destructive operation through a tool call.
+   */
+  operation: "metadata_read";
+  /**
+   * Argument names this tool may be called with. An absent list means none, so a call carrying an argument is denied. Only names are declared and only names are compared: no argument value is read, parsed, or classified.
+   *
+   * @maxItems 32
+   */
+  arguments?: string[];
 }

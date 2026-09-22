@@ -3,6 +3,7 @@ import { checkContextFiles } from '../context/resolve.js';
 import { resolveProject } from '../profiles/resolve.js';
 import { evalIds } from '../evals/registry.js';
 import { detectCapabilities } from '../capability/detect.js';
+import { discoverInventory, INVENTORY_AREAS } from '../inventory/discover.js';
 import { parseCommand } from '../execution/command-parser.js';
 import { resolveExecutable } from '../execution/executable.js';
 import { authorize } from '../permissions/authorize.js';
@@ -75,6 +76,20 @@ export interface ToolFinding {
   mode?: string;
 }
 
+/**
+ * An area discovery found evidence for that no context reference covers.
+ *
+ * Reported rather than recommended in the imperative, because context is optional
+ * throughout: a project with a frontend and no frontend document is a project that
+ * has not written one, which may be a perfectly deliberate choice.
+ */
+export interface ContextGap {
+  key: string;
+  title: string;
+  /** Paths supporting the observation, so the gap can be checked rather than trusted. */
+  evidence: string[];
+}
+
 export interface DoctorReport {
   /** Absolute root the declaration was read against. */
   root: string;
@@ -83,6 +98,8 @@ export interface DoctorReport {
   project?: string;
   profile?: { id: string; status: string };
   context: ContextFinding[];
+  /** Undeclared areas something was found for. Optional context, never a failure. */
+  contextGaps: ContextGap[];
   buildSystem?: { id: string; selection: 'declared' | 'detected'; runner?: string; wrapper: boolean };
   /** Named build roots, for a composed profile that has more than one. */
   areas: { id: string; path: string; buildSystem: string }[];
@@ -100,7 +117,19 @@ export interface DoctorReport {
   recommendations: string[];
 }
 
-const CONTEXT_KEYS = ['architecture', 'domain', 'database'] as const;
+/** Every context key the schema accepts, reported in the order an inventory uses. */
+const CONTEXT_KEYS = INVENTORY_AREAS;
+
+/**
+ * The three keys whose absence is worth mentioning on its own.
+ *
+ * What a system is, what its words mean, and what it persists are questions every
+ * project has an answer to, so a missing document is worth raising whether or not a
+ * file name happens to prove it. The other four are raised only where something was
+ * actually found, because recommending a frontend document to a project with no
+ * frontend would turn an optional document into a chore.
+ */
+const CORE_CONTEXT_KEYS = ['architecture', 'domain', 'database'] as const;
 
 function toolFindings(config: ProjectConfig): ToolFinding[] {
   return [
@@ -133,6 +162,7 @@ export async function inspectProject(options: DoctorOptions): Promise<DoctorRepo
     root: options.root,
     configuration: { status: 'pass', issues: [] },
     context: [],
+    contextGaps: [],
     areas: [],
     quality: [],
     tools: [],
@@ -169,6 +199,21 @@ export async function inspectProject(options: DoctorOptions): Promise<DoctorRepo
 
   const resolved = resolution.resolved;
   const context = await contextFindings(config, options.root);
+
+  /*
+   * Which parts of the project exist, from names alone. The doctor uses this only to
+   * notice a context document nobody has written for an area that plainly exists —
+   * the same shape of finding as a gate switched off in a project that can run it,
+   * and reported the same way: with the evidence, so the reader can disagree.
+   */
+  const inventory = await discoverInventory(options.root);
+  const contextGaps: ContextGap[] = inventory.areas
+    .filter(area => area.status === 'found' && config.context[area.id] === undefined)
+    .map(area => ({
+      key: area.id,
+      title: area.title,
+      evidence: [...new Set(area.findings.flatMap(finding => finding.paths))],
+    }));
 
   /*
    * What the project looks able to run, regardless of what it declared. A gate that
@@ -221,6 +266,7 @@ export async function inspectProject(options: DoctorOptions): Promise<DoctorRepo
     project: config.project.name,
     profile: { id: resolved.profile.id, status: resolved.profile.status },
     context,
+    contextGaps,
     areas: resolved.areas.map(area => ({ id: area.id, path: area.path, buildSystem: area.buildSystem })),
     quality,
     tools: toolFindings(config),
@@ -268,11 +314,26 @@ async function contextFindings(config: ProjectConfig, root: string): Promise<Con
  */
 function recommend(report: DoctorReport, context: ContextFinding[]): string[] {
   const recommendations: string[] = [];
+  const gaps = new Map(report.contextGaps.map(gap => [gap.key, gap]));
 
-  for (const key of CONTEXT_KEYS) {
-    if (!context.some(entry => entry.key === key)) {
-      recommendations.push(`Add ${key} context, which no declaration references.`);
-    }
+  for (const key of CORE_CONTEXT_KEYS) {
+    if (context.some(entry => entry.key === key)) continue;
+    const gap = gaps.get(key);
+    recommendations.push(
+      gap
+        ? `Add ${key} context, which no declaration references; ${gap.evidence.join(', ')} suggest there is something to say.`
+        : `Add ${key} context, which no declaration references.`,
+    );
+  }
+  /*
+   * Stated as optional, and only where something was found. Context is a document a
+   * person maintains, not a gate, and nothing in the harness enforces one.
+   */
+  for (const gap of report.contextGaps) {
+    if ((CORE_CONTEXT_KEYS as readonly string[]).includes(gap.key)) continue;
+    recommendations.push(
+      `Optional: add ${gap.key} context. Discovery found ${gap.evidence.join(', ')}; no declaration covers it.`,
+    );
   }
   for (const entry of context.filter(item => item.status === 'missing')) {
     recommendations.push(`Fix the ${entry.key} context reference; ${entry.path} does not resolve to a file.`);

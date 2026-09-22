@@ -75,6 +75,35 @@ test('context paths reject traversal and absolute paths on either platform', () 
   assert.equal(validateProject(config).valid, true);
 });
 
+test('every area context key is accepted, and an unknown one is still refused', () => {
+  const config = fixture();
+  for (const key of ['architecture', 'domain', 'frontend', 'backend', 'database', 'testing', 'operations']) {
+    Object.assign(config.context, { [key]: `.ax/context/${key}.md` });
+  }
+  assert.equal(validateProject(config).valid, true);
+
+  // The context block stays closed: a new key is a schema change, not a free field.
+  Object.assign(config.context, { deployment: '.ax/context/deployment.md' });
+  assert.equal(validateProject(config).valid, false);
+});
+
+test('a declaration written before the area keys existed is still valid', () => {
+  /*
+   * The compatibility this phase owed. Adding optional keys must not turn a
+   * declaration somebody already wrote into a configuration error, and an empty
+   * context block must stay legal rather than becoming an omission.
+   */
+  const config = fixture();
+  config.context = { architecture: 'docs/architecture.md' };
+  assert.equal(validateProject(config).valid, true);
+
+  config.context = { architecture: 'a.md', domain: 'd.md', database: 'db.md' };
+  assert.equal(validateProject(config).valid, true);
+
+  config.context = {};
+  assert.equal(validateProject(config).valid, true);
+});
+
 test('declared context requires docs capability', () => {
   const config = fixture();
   config.tools.docs.enabled = false;

@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path';
 import { applyInit, claudePack, planInit, type AdapterPack } from '@ax-harness/core';
 import { EXIT, type ExitCode, type Io } from '../io.js';
 import { invocation } from '../invocation.js';
+import { wrap } from '../text.js';
 import type { ParsedArgs } from '../args.js';
 
 /**
@@ -55,6 +56,43 @@ export async function init(io: Io, args: ParsedArgs): Promise<ExitCode> {
   if (plan.notes.length > 0) {
     io.out('');
     for (const note of plan.notes) io.out(`Note: ${note}`);
+  }
+
+  /*
+   * The inventory is printed before any blocker, because a person deciding how to
+   * unblock an adoption usually needs to see what is actually in the repository. It
+   * is printed with the paths behind every line, so nothing here has to be taken on
+   * trust, and with the bounds, so nothing here can be read as more than it is.
+   */
+  io.out('');
+  io.out('Project inventory');
+  io.out(`  Build roots searched: ${plan.inventory.scopes.join(', ')}`);
+  if (plan.inventory.truncated) {
+    io.out('  More build roots exist than were searched; the rest were not looked at.');
+  }
+  io.out('');
+  for (const area of plan.inventory.areas) {
+    if (area.status === 'unknown') {
+      io.out(`  ${area.title.padEnd(26)}unknown`);
+      // What was looked for, so an `unknown` can be judged rather than trusted. It
+      // is a long list by design, so it is wrapped rather than run off the terminal.
+      for (const line of wrap(`looked for: ${area.looked.join(', ') || 'nothing'}`, 68)) {
+        io.out(`    ${line}`);
+      }
+      continue;
+    }
+    io.out(`  ${area.title.padEnd(26)}${area.findings.length} finding(s)`);
+    for (const finding of area.findings) {
+      io.out(`    ${finding.summary}`);
+      for (const line of wrap(finding.paths.join(', '), 66)) io.out(`      ${line}`);
+    }
+  }
+  io.out('');
+  io.out('  Bounds');
+  for (const bound of plan.inventory.bounds) {
+    const [first, ...rest] = wrap(bound, 72);
+    io.out(`    - ${first ?? ''}`);
+    for (const line of rest) io.out(`      ${line}`);
   }
 
   if (plan.blockers.length > 0) {

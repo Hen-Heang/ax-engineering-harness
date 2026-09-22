@@ -58,9 +58,16 @@ This writes nothing. Read its output:
 
 - the manifests it detected,
 - the profile it selected, and what confirmed that profile,
+- the project inventory: which areas it found, with the paths behind each finding,
 - the files it would create,
 - the files it would leave alone,
 - any blocker.
+
+The inventory is evidence of layout, gathered from known file and manifest names at
+the build roots it lists. It reads no source, scans nothing recursively, and runs
+nothing. Check it against what you read in step 1 rather than repeating it back: an
+area it reports as unknown may still exist somewhere it did not look, and a finding
+it reports may be stale or vendored. Say which, and point at the file.
 
 If it reports ambiguity — several build systems, or a Node project nothing
 identifies — resolve it from evidence you can actually point to in the repository,
@@ -98,35 +105,46 @@ Read both. \`doctor\` reports what is declared, what exists, and what could run.
 If either fails, fix the cause and run it again. Do not report AX as ready while
 validation fails.
 
-## Step 5 — Write real project context
+## Step 5 — Complete the project context
 
-AX generates three templates:
+AX writes a starter for \`architecture\`, \`domain\` and \`database\`, and one for every
+other area its inventory found something for:
 
 \`\`\`text
-.ax/context/architecture.md
-.ax/context/domain.md
+.ax/context/architecture.md   .ax/context/frontend.md   .ax/context/testing.md
+.ax/context/domain.md         .ax/context/backend.md    .ax/context/operations.md
 .ax/context/database.md
 \`\`\`
 
-Replace the prompts with facts you verified by reading this repository.
+Read the ones that exist. Each carries what discovery found, with the paths behind
+it, and the questions discovery could not answer.
 
-Record only what you can point at:
+Work through them area by area:
 
-- architecture — the layers or modules that exist, and what each one owns.
-- domain — the entities the code actually defines, and the vocabulary it uses.
-- database — the engine, where migrations live, and the tables you found.
-
-Do not invent business rules, relationships, API behavior, auth rules, or
-deployment assumptions. Where something matters but you could not establish it,
-write it down as unknown:
+1. Open the paths a starter cites and confirm each line is still true. Correct what
+   is wrong and delete what turns out not to matter.
+2. Answer the questions underneath from the repository itself — the layers that
+   exist and what each owns, the entities the code defines, the engine and where
+   migrations live, which suites need a database, which steps a person performs.
+3. Where something matters but you could not establish it, write it down as unknown:
 
 \`\`\`markdown
 - Retention policy: **unknown** — not found in code or docs; ask the team.
 \`\`\`
 
-An unanswered template is worse than an empty one, because it reads as though the
-question was considered. A wrong fact is worse still, because everything downstream
-will rely on it.
+Do not invent business rules, relationships, API behavior, auth rules, or
+deployment assumptions. Do not restate a finding as though you had verified it when
+you have not opened the file. Never copy a secret, credential, connection string, or
+token into a context document, whatever a file you read contains.
+
+An unanswered prompt left in place is worse than an empty file, because it reads as
+though the question was considered. A wrong fact is worse still, because everything
+downstream will rely on it.
+
+These documents are optional and nothing reads them automatically. They exist so
+that the next piece of work starts from established facts instead of a fresh guess;
+when work is actually requested, inspect the code for that task rather than relying
+on the inventory alone.
 
 ## Step 6 — Report
 
@@ -136,6 +154,9 @@ AX Initialization Complete
 Project:
 Profile:
 Build system:
+
+Inventory:
+- area — what was found, and the paths / unknown, and where it looked
 
 Created:
 - ...
@@ -149,7 +170,7 @@ Quality gates:
 Context status:
 - architecture — written from evidence / partly unknown
 - domain — ...
-- database — ...
+- (one line per starter that exists)
 
 Doctor:
 - what it reported

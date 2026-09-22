@@ -1,10 +1,12 @@
 import { dirname, resolve } from 'node:path';
 import {
-  inspectProject, legacyCommands, planClaudeMigration, type DoctorReport, type MigrationPlan,
+  inspectClaudeMcp, inspectProject, legacyCommands, loadProject, planClaudeMigration,
+  type DoctorReport, type McpInspection, type MigrationPlan,
 } from '@ax-harness/core';
 import { EXIT, type ExitCode, type Io } from '../io.js';
 import { invocation } from '../invocation.js';
 import { DEFAULT_DECLARATION } from '../project.js';
+import { wrap } from '../text.js';
 import { CLI_ACTOR } from './quality.js';
 import type { ParsedArgs } from '../args.js';
 
@@ -43,9 +45,22 @@ function render(io: Io, report: DoctorReport): void {
   }
 
   section('Context');
-  if (report.context.length === 0) io.out('  none declared');
+  // "none declared" answers the whole section, so it may only be printed when the
+  // section is genuinely empty — an UNDECLARED row underneath it would contradict it.
+  if (report.context.length === 0 && report.contextGaps.length === 0) io.out('  none declared');
   for (const entry of report.context) {
     row(entry.key, `${entry.status === 'present' ? 'PRESENT' : 'MISSING'}  ${entry.path}`);
+  }
+  /*
+   * An area that exists with no document written for it. Printed as an observation
+   * with its evidence rather than as a fault, because every context reference is
+   * optional and nothing in the harness reads or enforces one. The evidence is what
+   * makes the observation checkable, so it is wrapped rather than run off the edge.
+   */
+  for (const gap of report.contextGaps) {
+    const [first, ...rest] = wrap(`UNDECLARED  found ${gap.evidence.join(', ')}`, 54);
+    row(gap.key, first ?? 'UNDECLARED');
+    for (const line of rest) io.out(`  ${''.padEnd(22)}${line}`);
   }
 
   section('Build system');
@@ -85,7 +100,8 @@ function render(io: Io, report: DoctorReport): void {
   for (const item of report.recommendations) io.out(`  - ${item}`);
   io.out('');
   io.out('No project command was executed. Availability is a filesystem lookup, not a run,');
-  io.out('and a manifest was read but never interpreted.');
+  io.out('and a manifest was read but never interpreted. Undeclared areas above rest on');
+  io.out('known file and manifest names at this root; no source was scanned or read.');
 }
 
 /**
@@ -116,11 +132,54 @@ function renderWorkspace(io: Io, plan: MigrationPlan): void {
   io.out('  This is a client-adapter matter, not a fault in the declaration above.');
 }
 
+/**
+ * What this client is configured to connect to, beside what the project declared.
+ *
+ * A database MCP server configured in a repository whose declaration switches
+ * database access off is a disagreement between two files, and the command exits
+ * non-zero on it. That is reporting with consequences rather than enforcement: AX is
+ * not in the client's call path, so it can fail a check and cannot stop a call.
+ * Server names only are printed — a server entry carries connection strings and keys,
+ * and none of them is read.
+ */
+function renderMcp(io: Io, inspection: McpInspection): void {
+  if (inspection.sources.length === 0 && inspection.findings.length === 0) return;
+  const row = (label: string, value: string) => io.out(`  ${label.padEnd(22)}${value}`);
+
+  io.out('');
+  io.out('Database MCP');
+  if (inspection.servers.length === 0) {
+    io.out('  no MCP server configured in this repository');
+  }
+  for (const status of inspection.servers) {
+    row(status.server, `${status.state.toUpperCase()}${status.declared ? '  bound' : '  not bound'}`);
+  }
+  for (const finding of inspection.findings) {
+    io.out(`    [${finding.severity === 'error' ? 'MISMATCH' : 'note'}] ${finding.server}: ${finding.message}`);
+  }
+  if (inspection.mismatch) {
+    io.out('');
+    io.out('  The declaration and the client configuration disagree, so this check fails.');
+    io.out('  Runtime enforcement of a database tool call is Planned; switching the server');
+    io.out('  off, or enabling the tool deliberately, is what actually resolves it.');
+  }
+}
+
 export async function doctor(io: Io, args: ParsedArgs): Promise<ExitCode> {
   const file = resolve(args.positionals[0] ?? DEFAULT_DECLARATION);
   const root = resolve(dirname(file), '..');
   const report = await inspectProject({ file, root, actor: CLI_ACTOR });
   render(io, report);
+
+  /*
+   * Loaded again rather than carried out of the report: the declaration belongs to
+   * the vendor-neutral diagnostic, and comparing it against one client's
+   * configuration is this CLI composing an adapter with it — the same way the
+   * workspace below is composed rather than returned.
+   */
+  const loaded = await loadProject(file);
+  const mcp = loaded.valid ? await inspectClaudeMcp(root, loaded.config) : null;
+  if (mcp) renderMcp(io, mcp);
   renderWorkspace(io, await planClaudeMigration(root));
-  return report.configuration.status === 'fail' ? EXIT.failure : EXIT.ok;
+  return report.configuration.status === 'fail' || mcp?.mismatch ? EXIT.failure : EXIT.ok;
 }
