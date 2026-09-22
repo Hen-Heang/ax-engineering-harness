@@ -4,6 +4,7 @@ import { EXIT, type ExitCode, type Io } from './io.js';
 import { claudeSkill } from './commands/claude-skill.js';
 import { doctor } from './commands/doctor.js';
 import { init } from './commands/init.js';
+import { migrate } from './commands/migrate.js';
 import { policy } from './commands/policy.js';
 import { quality } from './commands/quality.js';
 import { validate } from './commands/validate.js';
@@ -32,6 +33,10 @@ const COMMANDS: Record<string, Command> = {
     handler: init,
   },
   doctor: { spec: DECLARATION_ARG, handler: doctor },
+  migrate: {
+    spec: { booleans: ['--write'], maxPositionals: 1 },
+    handler: migrate,
+  },
   validate: { spec: DECLARATION_ARG, handler: validate },
   quality: {
     spec: { booleans: ['--execute'], maxPositionals: 1 },

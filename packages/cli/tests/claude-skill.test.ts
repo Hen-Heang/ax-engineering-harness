@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,8 +96,22 @@ test('adoption writes the full Claude workspace, and re-adoption replaces none o
   );
   assert.deepEqual(
     readdirSync(join(claude, 'skills')).sort(),
-    ['ax-task', 'code-review', 'debug', 'dev-plan', 'develop', 'ui-review', 'verify'],
+    ['ax-debug', 'ax-dev', 'ax-plan', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify'],
   );
+
+  // A new adoption generates the namespaced commands and none of the old names.
+  for (const legacy of ['dev-plan', 'develop', 'debug', 'code-review', 'ui-review', 'verify']) {
+    assert.equal(
+      existsSync(join(claude, 'skills', legacy)),
+      false,
+      `a new adoption should not generate ${legacy}`,
+    );
+  }
+  for (const command of readdirSync(join(claude, 'skills'))) {
+    const contents = readFileSync(join(claude, 'skills', command, 'SKILL.md'), 'utf8');
+    assert.match(contents, new RegExp(`^---\\nname: ${command}\\n`), `${command} frontmatter`);
+    assert.match(contents, /^description: \S.*$/m, `${command} description`);
+  }
 
   // Byte-for-byte preservation of whatever the person put there afterwards.
   const mine = '# my notes\n';

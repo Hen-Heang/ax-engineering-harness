@@ -38,11 +38,54 @@ The `claude` adapter owns three things beyond its entrypoint definition, all und
 | `pack.ts`, `rules.ts`, `skills.ts`, `agents.ts` | a project's `.claude/` | `ax init --write` |
 | `global-skill.ts` | `~/.claude/skills/ax-init/SKILL.md` | `ax claude-skill --write` |
 | `install.ts` | — | resolves the configuration directory and writes without replacing |
+| `legacy.ts` | a project's `.claude/` | `ax migrate --write` |
 
-The project pack is an entrypoint, conservative settings, four rules, seven skills
-(`/ax-task`, `/dev-plan`, `/develop`, `/debug`, `/code-review`, `/ui-review`,
-`/verify`), seven role prompts, and a documentation index. The roles mirror the
+The project pack is an entrypoint, conservative settings, four rules, seven commands
+(`/ax-task`, `/ax-plan`, `/ax-dev`, `/ax-debug`, `/ax-review`, `/ax-ui-review`,
+`/ax-verify`), seven role prompts, and a documentation index. The roles mirror the
 vendor-neutral ones in `harness/agents/` rather than introducing a second set.
+
+## The command namespace
+
+Every command this adapter generates is named `ax-<purpose>`, and any future one
+must be too. Slash commands share one flat namespace with the client's own commands
+and with anything else a developer has installed, so a generic name is a name AX
+does not own: it can collide, and where it does not, a developer still cannot tell
+whether AX or the client answered. The prefix puts the answer in the name.
+
+`adapter.json` declares the commands, their purposes, the scope each is installed at
+and the name each replaced. That is catalog data the console reads; `skills.ts`
+remains the source of the text, and a test asserts the two lists agree rather than
+trusting that whoever adds a command remembers both.
+
+## Migrating a workspace generated before 0.2.0
+
+0.1.0 generated `/dev-plan`, `/develop`, `/debug`, `/code-review`, `/ui-review` and
+`/verify`. `ax migrate` renames them, and `ax doctor` reports them when it finds
+them — an old command name is a client-adapter matter, so it never fails a project's
+declaration.
+
+The rule the migration exists to enforce is that **a matching filename is not proof
+of authorship**. `.claude/skills/debug/SKILL.md` may be the file AX wrote, or a
+procedure somebody wrote at the path AX once used. So a file moves only when its
+contents hash to a version this project generated; `legacy.ts` holds those digests,
+one list per command, appended to rather than replaced so a project that skipped a
+release is still recognised. Anything unrecognised is preserved and reported as
+`legacy skill customized; manual migration required`.
+
+Line endings are normalised before hashing. A workspace that was committed and
+cloned again on Windows comes back with `\r\n` and is byte-for-byte a different
+file; refusing to recognise it would be safe and useless, because every command
+would then read as customized on exactly the machines where this happens. What is
+being proved is authorship of the content.
+
+The same test applies to `/ax-task`, whose name did not change but whose body
+referenced the commands that did, and to `.claude/CLAUDE.md`, which is recognised by
+re-rendering the old template from the name and profile in the file itself.
+
+Migration is the one AX command that removes a file. It previews by default, names
+every removal before performing it, removes only a file it proved it wrote, and
+leaves a legacy directory in place if anything else is inside it.
 
 Two boundaries hold this together:
 

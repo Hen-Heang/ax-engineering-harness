@@ -297,12 +297,38 @@ checkout into something installed once and used anywhere. See
   stack profile on its own and an unconfirmed root says what it looked for.
 - The generated Claude workspace moved into `harness/adapters/claude/` and grew to
   seven skills and seven roles. `harness/core/**` imports nothing from
-  `harness/adapters/**`; a pack reaches `planInit` as an argument.
+  `harness/adapters/**`; a pack reaches `planInit` as an argument. Phase 14 renamed
+  those seven commands into the `ax-` namespace.
 - `ax claude-skill --write` installs the global `/ax-init` skill, and `install.ps1`
   and `install.sh` call it rather than carrying a second copy of the text.
 
 Distribution itself is still unfinished: nothing is published, both packages remain
 `private`, and the installers build from source and say so.
+
+## Phase 14 — the command namespace
+
+Phase 13's seven generated commands were named for what they do: `/dev-plan`,
+`/develop`, `/debug`, `/code-review`, `/ui-review`, `/verify`, and `/ax-task`. Six of
+those names are generic, and slash commands share one flat namespace with the
+client's own and with anything else installed. A generic name is therefore a name AX
+does not own: it can collide, and where it does not, a developer still cannot tell
+which of them answered.
+
+- Every generated command is now `ax-<purpose>`: `/ax-plan`, `/ax-dev`, `/ax-debug`,
+  `/ax-review`, `/ax-ui-review`, `/ax-verify`, alongside the unchanged `/ax-task`.
+  `/ax-init`, installed into a person's own configuration rather than into a project,
+  already followed the rule. This is a product rule for future commands too.
+- `adapter.json` declares the commands, their scope, and the names they replaced, so
+  the console renders them from a validated definition rather than a second list. A
+  test asserts the declaration and the generator agree.
+- `ax migrate` renames a workspace an earlier version generated, and `ax doctor`
+  reports legacy names without failing the declaration — a stale client command is an
+  adapter matter, not a defect in a project's configuration.
+- Migration treats a filename as no evidence of authorship. A file moves only when
+  its bytes hash to a version AX generated; `harness/adapters/claude/legacy.ts` holds
+  those digests and a frozen copy of the old entrypoint template. Anything else is
+  preserved and reported for a person to migrate.
+- The version moved to 0.2.0, because the commands a developer types changed.
 
 ## Verification
 

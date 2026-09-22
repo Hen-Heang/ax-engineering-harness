@@ -58,8 +58,14 @@ export { detectStack, planInit, toProjectName } from './core/init/plan.js';
 export type {
   AdapterPack, Detection, InitOptions, InitPlan, PlannedFile, PlannedFileStatus,
 } from './core/init/plan.js';
-export { claudePack } from './adapters/claude/pack.js';
+export { claudeEntrypoint, claudePack } from './adapters/claude/pack.js';
 export type { ClaudePackFile } from './adapters/claude/pack.js';
+export {
+  applyClaudeMigration, CLAUDE_SKILL_RENAMES, legacyCommands, migrationSettled, planClaudeMigration,
+} from './adapters/claude/legacy.js';
+export type {
+  MigrationItem, MigrationOutcome, MigrationPlan, MigrationResult, MigrationStatus, SkillRename,
+} from './adapters/claude/legacy.js';
 export { GLOBAL_SKILL, GLOBAL_SKILL_PATH } from './adapters/claude/global-skill.js';
 export {
   claudeConfigDirectory, globalSkillFile, installGlobalSkill, planGlobalSkill,
