@@ -67,6 +67,36 @@ test('an unmeasured run value is described as unmeasured rather than shown as ze
   assert.match(measurements.items.join(' '), /unmeasured, never zero/);
 });
 
+test('an adapter shows the commands it generates, from its own definition', () => {
+  const claude = detailFor('adapter', 'claude');
+  assert.ok(claude);
+
+  const project = claude.sections.find(section => section.label === 'Commands in a project');
+  assert.ok(project, 'the console does not render the adapter commands');
+  const names = project.items.map(item => item.split(' ')[0]);
+  assert.deepEqual(names.sort(), [
+    '/ax-debug', '/ax-dev', '/ax-plan', '/ax-review', '/ax-task', '/ax-ui-review', '/ax-verify',
+  ]);
+  // A renamed command says what it used to be, so a reader of an older project can
+  // recognise it.
+  assert.ok(project.items.some(item => item.includes('(was /develop)')));
+
+  const global = claude.sections.find(section => section.label === 'Installed for the person');
+  assert.deepEqual(global?.items.map(item => item.split(' ')[0]), ['/ax-init']);
+  assert.deepEqual(
+    claude.sections.find(section => section.label === 'Command namespace')?.items,
+    ['ax-<purpose>'],
+  );
+});
+
+test('an adapter that declares no commands renders no command headings', () => {
+  const codex = detailFor('adapter', 'codex');
+  assert.ok(codex);
+  for (const label of ['Commands in a project', 'Installed for the person', 'Command namespace']) {
+    assert.equal(codex.sections.some(section => section.label === label), false, label);
+  }
+});
+
 test('an unknown kind or identifier reaches no detail', () => {
   assert.equal(detailFor('agent', 'nobody'), undefined);
   assert.equal(detailFor('not-a-kind', 'planner'), undefined);

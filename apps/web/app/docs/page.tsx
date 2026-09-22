@@ -11,6 +11,7 @@ const quickStart = [
   { command: 'ax init', detail: 'Propose an adoption for the current directory. Writes nothing.' },
   { command: 'ax init --write', detail: 'Create the files it listed. An existing file is never replaced.' },
   { command: 'ax doctor', detail: 'Report what is declared, what exists on disk, and what could run.' },
+  { command: 'ax migrate', detail: 'Rename a Claude workspace generated before the commands carried the ax- prefix. Writes nothing without --write.' },
   { command: 'ax validate', detail: 'Resolve a project declaration and check its context references.' },
   { command: 'ax quality', detail: 'Plan the gates for a project. Runs none of them.' },
   { command: 'ax policy', detail: 'Print the capability matrix from the definitions.' },

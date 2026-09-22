@@ -49,8 +49,10 @@ share one root, which would otherwise be rejected as ambiguous. See
 
 `init --write` also creates a Claude Code starter surface under `.claude/`: an
 entrypoint, conservative settings, project metadata, base/security/verification
-rules (including UI and accessibility), plan/develop/review/UI-review skills,
-planner/developer/frontend/reviewer/QA role prompts, and a documentation index.
+rules (including UI and accessibility), the `ax-` prefixed commands
+(`/ax-task`, `/ax-plan`, `/ax-dev`, `/ax-debug`, `/ax-review`, `/ax-ui-review`,
+`/ax-verify`), planner/developer/frontend/reviewer/QA role prompts, and a
+documentation index.
 This is a generic foundation modelled on a mature team
 workspace. It does not copy private team files, invent domain rules, connect MCP
 servers, start agents, read secrets, or write databases. Existing files are kept

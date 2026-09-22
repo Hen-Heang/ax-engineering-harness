@@ -5,9 +5,22 @@
   "status": "implemented",
   "entrypoint": "CLAUDE.md",
   "sharedInstructions": ["AGENTS.md"],
+  "commandPrefix": "ax-",
+  "commands": [
+    { "name": "ax-init", "purpose": "Initialize or adopt AX in a repository", "scope": "global" },
+    { "name": "ax-task", "purpose": "Complete AX development cycle", "scope": "project" },
+    { "name": "ax-plan", "purpose": "Create a bounded implementation plan", "scope": "project", "replaces": ["dev-plan"] },
+    { "name": "ax-dev", "purpose": "Implement a requested change", "scope": "project", "replaces": ["develop"] },
+    { "name": "ax-debug", "purpose": "Diagnose and fix a bug", "scope": "project", "replaces": ["debug"] },
+    { "name": "ax-review", "purpose": "Review a code diff", "scope": "project", "replaces": ["code-review"] },
+    { "name": "ax-ui-review", "purpose": "Review frontend/UI changes", "scope": "project", "replaces": ["ui-review"] },
+    { "name": "ax-verify", "purpose": "Run AX quality verification", "scope": "project", "replaces": ["verify"] }
+  ],
   "notes": [
     "CLAUDE.md is a thin surface that defers to AGENTS.md rather than restating it.",
     "It additionally imports docs/claude-handoff.md, a session handoff rather than durable instruction.",
+    "Every command carries the ax- prefix, so an AX command is distinguishable from the client's own or a third party's.",
+    "Commands generated before 0.2.0 used generic names. `ax migrate` renames them and preserves any that were edited.",
     "Renaming this repository into a Claude-specific harness is explicitly out of scope."
   ]
 }

@@ -39,6 +39,24 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
       'No project command is executed. Availability is a filesystem lookup, not a run.',
     ],
   },
+  migrate: {
+    summary: 'Rename an older Claude workspace onto the ax- commands, and apply it with --write',
+    detail: [
+      'Usage: ax migrate [--write] [directory]',
+      '',
+      '  directory            Project root. Defaults to the current directory.',
+      '',
+      'Options:',
+      '  --write              Apply the plan. Without it, nothing is written or removed.',
+      '',
+      'Commands generated before 0.2.0 were named /dev-plan, /develop, /debug,',
+      '/code-review, /ui-review and /verify. They are now /ax-plan, /ax-dev, /ax-debug,',
+      '/ax-review, /ax-ui-review and /ax-verify.',
+      '',
+      'A skill moves only when its contents are a version AX generated. One that was',
+      'edited is preserved, reported, and left for you to migrate by hand.',
+    ],
+  },
   validate: {
     summary: 'Validate a declaration, resolve its profile, and check context references',
     detail: [

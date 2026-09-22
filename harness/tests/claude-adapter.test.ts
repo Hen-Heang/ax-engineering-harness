@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import {
-  claudeConfigDirectory, claudePack, globalSkillFile, GLOBAL_SKILL, GLOBAL_SKILL_PATH,
-  installGlobalSkill, planGlobalSkill,
+  claudeConfigDirectory, claudePack, CLAUDE_SKILL_RENAMES, getAdapter, globalSkillFile, GLOBAL_SKILL,
+  GLOBAL_SKILL_PATH, installGlobalSkill, planGlobalSkill,
 } from '../index.js';
 
 /**
@@ -43,9 +43,9 @@ test('every generated skill can actually be invoked as one', () => {
   assert.deepEqual(
     skills.map(file => file.path),
     [
-      '.claude/skills/dev-plan/SKILL.md', '.claude/skills/develop/SKILL.md',
-      '.claude/skills/debug/SKILL.md', '.claude/skills/code-review/SKILL.md',
-      '.claude/skills/ui-review/SKILL.md', '.claude/skills/verify/SKILL.md',
+      '.claude/skills/ax-plan/SKILL.md', '.claude/skills/ax-dev/SKILL.md',
+      '.claude/skills/ax-debug/SKILL.md', '.claude/skills/ax-review/SKILL.md',
+      '.claude/skills/ax-ui-review/SKILL.md', '.claude/skills/ax-verify/SKILL.md',
       '.claude/skills/ax-task/SKILL.md',
     ],
   );
@@ -60,12 +60,100 @@ test('every generated skill can actually be invoked as one', () => {
   }
 });
 
+test('every AX command carries the ax- namespace, and none of the old names survives', () => {
+  const files = claudePack('demo', 'java-spring');
+  const skills = files.filter(file => file.path.endsWith('SKILL.md'));
+
+  for (const file of skills) {
+    const directoryName = file.path.split('/').at(-2) ?? '';
+    assert.ok(
+      directoryName.startsWith('ax-'),
+      `${file.path} is a generated command outside the ax- namespace`,
+    );
+  }
+
+  /*
+   * A generic name is a name AX does not own. It can collide with the client's own
+   * command or a third party's, and where it does not, a developer still cannot tell
+   * which of them answered.
+   */
+  const stale = ['dev-plan', 'develop', 'debug', 'code-review', 'ui-review', 'verify'];
+  for (const file of files) {
+    for (const command of stale) {
+      // Bounded on both sides: `agents/developer.md` is a link, not a command, and
+      // `/ax-debug` must not read as `/debug`.
+      const reference = new RegExp(String.raw`(^|[^\w/-])/${command}(?![\w-])`, 'm');
+      assert.doesNotMatch(file.contents, reference, `${file.path} still refers to /${command}`);
+    }
+  }
+});
+
+test('the full cycle points at the stages that exist', () => {
+  const task = claudePack('demo', 'java-spring')
+    .find(file => file.path === '.claude/skills/ax-task/SKILL.md')?.contents ?? '';
+
+  for (const command of ['/ax-plan', '/ax-dev', '/ax-verify', '/ax-review', '/ax-ui-review']) {
+    assert.ok(task.includes(command), `/ax-task does not reference ${command}`);
+  }
+  // It stays a staged procedure; namespacing the stages must not turn it into a loop.
+  assert.match(task, /not an autonomous loop/);
+});
+
+test('the catalog lists exactly the commands the generator writes', () => {
+  const definition = getAdapter('claude');
+  assert.ok(definition, 'the claude adapter should be registered');
+
+  /*
+   * The definition is catalog data the console reads; the generator owns the text.
+   * Two lists of the same names is exactly the duplication worth guarding, so this
+   * asserts they agree rather than trusting that whoever adds a command updates both.
+   */
+  const declared = (definition.commands ?? []).filter(command => command.scope === 'project');
+  const generated = claudePack('demo', 'java-spring')
+    .filter(file => file.path.endsWith('SKILL.md'))
+    .map(file => file.path.split('/')[2]);
+
+  assert.deepEqual([...declared.map(command => command.name)].sort(), [...generated].sort());
+  assert.ok(
+    (definition.commands ?? []).every(command => command.name.startsWith(definition.commandPrefix ?? '')),
+    'a declared command falls outside the adapter\'s own namespace',
+  );
+
+  // The global skill is declared too, and it is not something adoption writes.
+  const global = (definition.commands ?? []).filter(command => command.scope === 'global');
+  assert.deepEqual(global.map(command => command.name), ['ax-init']);
+  assert.equal(generated.includes('ax-init'), false, 'ax-init is installed, not generated');
+});
+
+test('every rename the migration performs is recorded in the catalog', () => {
+  const definition = getAdapter('claude');
+  const declared = new Map(
+    (definition?.commands ?? []).flatMap(command => (command.replaces ?? []).map(old => [old, command.name])),
+  );
+  for (const { from, to } of CLAUDE_SKILL_RENAMES) {
+    assert.equal(declared.get(from), to, `the catalog does not record /${from} → /${to}`);
+  }
+  assert.equal(declared.size, CLAUDE_SKILL_RENAMES.length, 'the catalog records a rename migration does not');
+});
+
+test('the generated entrypoint documents the namespaced commands', () => {
+  const entry = claudePack('demo', 'java-spring')
+    .find(file => file.path === '.claude/CLAUDE.md')?.contents ?? '';
+
+  for (const command of [
+    '/ax-task', '/ax-plan', '/ax-dev', '/ax-debug', '/ax-review', '/ax-ui-review', '/ax-verify',
+  ]) {
+    assert.ok(entry.includes(`\`${command}\``), `the entrypoint does not list ${command}`);
+  }
+  assert.match(entry, /\/ax-task\` is the default/);
+});
+
 test('the generated workspace says its rules are not a sandbox', () => {
   const files = claudePack('demo', 'java-spring');
   const security = files.find(file => file.path === '.claude/rules/security.md')?.contents ?? '';
   assert.match(security, /not isolation|not a sandbox/);
 
-  const verify = files.find(file => file.path === '.claude/skills/verify/SKILL.md')?.contents ?? '';
+  const verify = files.find(file => file.path === '.claude/skills/ax-verify/SKILL.md')?.contents ?? '';
   assert.match(verify, /unrun/i);
   assert.match(verify, /Never report unrun or unavailable as passed/);
 });
@@ -92,6 +180,13 @@ test('the global skill is a valid skill that describes the AX workflow', () => {
   assert.match(GLOBAL_SKILL, /^description: \S/m);
   for (const command of ['ax --version', 'ax init', 'ax init --write', 'ax doctor', 'ax validate']) {
     assert.ok(GLOBAL_SKILL.includes(command), `${command} is missing from the skill`);
+  }
+  // It hands the person the commands adoption just gave them, in the namespace they
+  // are actually generated under.
+  for (const command of [
+    '/ax-task', '/ax-plan', '/ax-dev', '/ax-debug', '/ax-review', '/ax-ui-review', '/ax-verify',
+  ]) {
+    assert.ok(GLOBAL_SKILL.includes(command), `the global skill does not mention ${command}`);
   }
   // The steps that keep it safe in a repository it has never seen.
   assert.match(GLOBAL_SKILL, /Never overwrite/);

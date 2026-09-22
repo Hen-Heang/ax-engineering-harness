@@ -30,8 +30,10 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   anything it does not recognise, published from its own package so the library the
   console consumes carries no CLI code.
 - `ax init` creates a complete starter surface for Claude Code: entrypoint,
-  conservative settings, project metadata, rules, seven skills, seven role prompts,
-  and a documentation index, while preserving existing files.
+  conservative settings, project metadata, rules, seven `ax-` prefixed commands,
+  seven role prompts, and a documentation index, while preserving existing files.
+- `ax migrate` renames a workspace generated before the commands were namespaced,
+  moving only files it can prove it wrote and preserving any that were edited.
 - A global `/ax-init` skill for Claude Code, installed by `ax claude-skill --write`
   from a single repository-owned source, so no copy of it can drift.
 - Profile confirmation for build systems that more than one profile could serve: a
@@ -136,6 +138,18 @@ The skill walks Claude through inspecting the repository, previewing the adoptio
 initializing it, running `doctor` and `validate`, and writing project context from
 evidence it can actually point at.
 
+Once a project is initialized it has its own commands, all under the `ax-` prefix:
+
+```text
+/ax-task        Complete AX development cycle
+/ax-plan        Create a bounded implementation plan
+/ax-dev         Implement a requested change
+/ax-debug       Diagnose and fix a bug
+/ax-review      Review a code diff
+/ax-ui-review   Review frontend/UI changes
+/ax-verify      Run AX quality verification
+```
+
 ### Every command
 
 ```sh
@@ -143,6 +157,7 @@ ax --help                 # the command list
 ax --version              # from the package manifest
 ax init [--write] [--profile <id>] [--name <name>] [directory]
 ax doctor [path/to/.ax/project.yaml]
+ax migrate [--write] [directory]
 ax validate [path/to/.ax/project.yaml]
 ax quality [path/to/.ax/project.yaml]
 ax quality --execute      # the only command that runs a project's own commands
@@ -226,8 +241,8 @@ normal use: `cd my-project && ax init`.
 
 The generated adoption includes the Harness declaration and context under `.ax/`,
 the vendor-neutral `AGENTS.md`, and a conservative Claude Code starter pack under
-`.claude/`: an entrypoint, settings, project metadata, four rules, seven skills,
-seven role prompts, and a documentation index. These are generic foundations
+`.claude/`: an entrypoint, settings, project metadata, four rules, seven `ax-`
+prefixed commands, seven role prompts, and a documentation index. These are generic foundations
 modelled on a mature team workspace; they do not invent the project's domain rules,
 connect tools, start agents, or grant database access. Existing files are never
 replaced, so an established `.claude/` workspace is preserved file by file.
@@ -249,18 +264,45 @@ nothing confirms it, that is reported rather than acted on.
 
 ### Generated Claude Code commands
 
-| Command | Use it for |
-| --- | --- |
-| `/ax-task` | One complete cycle: investigate → plan → implement → verify → review → QA → handoff |
-| `/dev-plan` | Turning a request into a bounded plan, changing nothing |
-| `/develop` | Implementing a change |
-| `/debug` | Diagnosing a failure before editing |
-| `/code-review` | Reviewing a diff, correctness and authorization first |
-| `/ui-review` | Reviewing an interface change |
-| `/verify` | Running this project's declared quality gates through `ax quality` |
+Every AX command carries the `ax-` prefix. Slash commands share one flat namespace
+with the client's own and with anything else installed, so a generic name is a name
+AX does not own: it can collide, and where it does not, a developer still cannot tell
+which of them answered. `/ax-something` says where the behaviour came from.
 
-`/ax-task` is a staged procedure, not an autonomous loop: each stage finishes before
-the next begins, and none of them runs in parallel with another.
+| Command | Purpose |
+| --- | --- |
+| `/ax-task` | Complete AX development cycle |
+| `/ax-plan` | Create a bounded implementation plan |
+| `/ax-dev` | Implement a requested change |
+| `/ax-debug` | Diagnose and fix a bug |
+| `/ax-review` | Review a code diff |
+| `/ax-ui-review` | Review frontend/UI changes |
+| `/ax-verify` | Run AX quality verification |
+
+`/ax-task` is the default; it runs the whole cycle in order for one complete piece of
+work, and the others are single stages of it for when that is all you want. It is a
+staged procedure, not an autonomous loop: each stage finishes before the next begins,
+and none of them runs in parallel with another.
+
+Future AX commands follow the same convention — `ax-<purpose>`.
+
+### Migrating a project adopted before 0.2.0
+
+Adoptions written by 0.1.0 carry the generic names `/dev-plan`, `/develop`,
+`/debug`, `/code-review`, `/ui-review` and `/verify`.
+
+```sh
+cd my-project
+ax migrate            # what would move; writes and removes nothing
+ax migrate --write    # apply it
+```
+
+A skill moves only when its contents are a version AX generated, which is checked by
+hashing the file rather than by trusting its name. One you edited is preserved
+exactly as it is and reported as needing a person; nothing is replaced or removed on
+the strength of living at a path AX once used. `ax doctor` mentions legacy commands
+when it finds them, and does not fail the project over them — the declaration is
+fine, and the client workspace is what is out of date.
 
 To write the declaration yourself instead, use the
 [current declaration](.ax/project.yaml) as a structural example, replacing commands
@@ -341,7 +383,8 @@ harness/agents/       Role definitions
 harness/skills/       Procedure definitions
 harness/policies/     Capability vocabulary
 harness/adapters/     Vendor entrypoint definitions, the generated `.claude/`
-                      workspace, and the global /ax-init skill source
+                      workspace, the global /ax-init skill source, and the
+                      migration from the command names 0.1.0 generated
 harness/quality/      Quality pipeline definition
 harness/workflow/     Lifecycle definition
 harness/architecture/ Architecture map definition

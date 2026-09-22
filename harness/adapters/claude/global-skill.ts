@@ -164,6 +164,28 @@ Recommended next step:
 Report what the commands actually printed. If a step did not run, say it did not
 run rather than leaving it out.
 
+Then tell the person which commands this repository now has. Every AX command is
+prefixed \`ax-\`, so one belonging to this harness is distinguishable from one
+belonging to the client:
+
+\`\`\`text
+/ax-task        Complete AX development cycle
+/ax-plan        Create a bounded implementation plan
+/ax-dev         Implement a requested change
+/ax-debug       Diagnose and fix a bug
+/ax-review      Review a code diff
+/ax-ui-review   Review frontend/UI changes
+/ax-verify      Run AX quality verification
+\`\`\`
+
+\`/ax-task\` is the one to reach for by default; the others are single stages of it.
+They are project commands, so they appear once this repository has been initialized.
+
+If the adoption preserved a \`.claude/skills/\` directory written by an older version
+of AX — \`develop\`, \`verify\`, \`debug\`, \`dev-plan\`, \`code-review\`, \`ui-review\` —
+say so and point at \`ax migrate\`, which previews the rename. Do not move or delete
+any of those files yourself.
+
 ## Boundaries
 
 - Never overwrite \`AGENTS.md\`, \`CLAUDE.md\`, or anything under \`.claude/\`.

@@ -79,9 +79,22 @@ function skillSections(definition: SkillDefinition): DetailSection[] {
 }
 
 function adapterSections(definition: AdapterDefinition): DetailSection[] {
+  const commands = definition.commands ?? [];
+  const scope = (kind: 'project' | 'global') => commands
+    .filter(command => command.scope === kind)
+    .map(command => {
+      const replaced = command.replaces?.length
+        ? ` (was ${command.replaces.map(name => `/${name}`).join(', ')})`
+        : '';
+      return `/${command.name} — ${command.purpose}${replaced}`;
+    });
+
   return [
     ...part('Entrypoint', [definition.entrypoint]),
     ...part('Shared instructions', definition.sharedInstructions),
+    ...part('Commands in a project', scope('project')),
+    ...part('Installed for the person', scope('global')),
+    ...part('Command namespace', definition.commandPrefix ? [`${definition.commandPrefix}<purpose>`] : []),
     ...part('Notes', definition.notes),
   ];
 }

@@ -21,7 +21,14 @@ export interface ClaudePackFile {
   note: string;
 }
 
-const claude = (name: string, profile: string) => `# ${name} — Claude Code workspace
+/**
+ * The generated `.claude/CLAUDE.md`.
+ *
+ * Exported because migration has to recognise this exact text: a file it can
+ * reproduce from the project's own name and profile is one AX wrote, and anything
+ * else is somebody's own work and is left alone.
+ */
+export const claudeEntrypoint = (name: string, profile: string) => `# ${name} — Claude Code workspace
 
 Read the repository root [AGENTS.md](../AGENTS.md) first. It is the vendor-neutral
 contract for this project. Then load only the task-relevant context from
@@ -42,17 +49,21 @@ migrations, deployments, or database work merely because they are described here
 
 ## Commands
 
-For one complete piece of work, \`/ax-task\` runs the whole cycle in order.
-The individual stages are available on their own:
+Every AX command is prefixed \`ax-\`, so a command that belongs to this harness is
+distinguishable from one belonging to the client or to anything else installed.
 
-| Command | Use it for |
+\`/ax-task\` is the default: it runs the whole cycle in order for one complete piece
+of work. Reach for a single stage when that is all you want.
+
+| Command | Purpose |
 | --- | --- |
-| \`/dev-plan\` | Turning a request into a bounded plan, changing nothing |
-| \`/develop\` | Implementing a change |
-| \`/debug\` | Diagnosing a failure before editing |
-| \`/code-review\` | Reviewing a diff |
-| \`/ui-review\` | Reviewing an interface change |
-| \`/verify\` | Running this project's declared quality gates |
+| \`/ax-task\` | Complete AX development cycle |
+| \`/ax-plan\` | Create a bounded implementation plan |
+| \`/ax-dev\` | Implement a requested change |
+| \`/ax-debug\` | Diagnose and fix a bug |
+| \`/ax-review\` | Review a code diff |
+| \`/ax-ui-review\` | Review frontend/UI changes |
+| \`/ax-verify\` | Run AX quality verification |
 
 ## Useful surfaces
 
@@ -122,7 +133,7 @@ Do not copy secrets, credentials, or generated run output into this directory.
 /** Every file `ax init` proposes for the Claude workspace, in write order. */
 export function claudePack(name: string, profile: string): ClaudePackFile[] {
   return [
-    { path: '.claude/CLAUDE.md', contents: claude(name, profile), note: 'Claude entrypoint' },
+    { path: '.claude/CLAUDE.md', contents: claudeEntrypoint(name, profile), note: 'Claude entrypoint' },
     { path: '.claude/settings.json', contents: settings, note: 'conservative Claude permissions' },
     { path: '.claude/config/project.yaml', contents: projectConfig(name, profile), note: 'workspace metadata' },
     { path: '.claude/rules/base-rule.md', contents: baseRule, note: 'shared engineering rules' },

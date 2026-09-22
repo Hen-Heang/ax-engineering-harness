@@ -1,6 +1,9 @@
 import { dirname, resolve } from 'node:path';
-import { inspectProject, type DoctorReport } from '@ax-harness/core';
+import {
+  inspectProject, legacyCommands, planClaudeMigration, type DoctorReport, type MigrationPlan,
+} from '@ax-harness/core';
 import { EXIT, type ExitCode, type Io } from '../io.js';
+import { invocation } from '../invocation.js';
 import { DEFAULT_DECLARATION } from '../project.js';
 import { CLI_ACTOR } from './quality.js';
 import type { ParsedArgs } from '../args.js';
@@ -85,13 +88,39 @@ function render(io: Io, report: DoctorReport): void {
   io.out('and a manifest was read but never interpreted.');
 }
 
+/**
+ * The Claude workspace, reported beside the project but never mixed into it.
+ *
+ * This is rendered here rather than returned by `inspectProject` for the same reason
+ * the packs reach adoption as an argument: the diagnostic owns the vendor-neutral
+ * declaration, and which assistant a project keeps a workspace for is the CLI's
+ * composition. An old command name is a client-adapter matter, so it is reported and
+ * never counted as a configuration failure.
+ */
+function renderWorkspace(io: Io, plan: MigrationPlan): void {
+  const legacy = legacyCommands(plan);
+  if (!plan.adopted || legacy.length === 0) return;
+
+  const width = Math.max(...legacy.map(rename => rename.from.length)) + 5;
+  io.out('');
+  io.out('Claude workspace');
+  // A count of what is on disk, not a claim that AX skills are "available": this
+  // looked in one directory and that is all it may report.
+  io.out(`  ${'ax- commands'.padEnd(22)}${plan.present.length} present`);
+  io.out('');
+  io.out('  Legacy commands detected:');
+  for (const rename of legacy) io.out(`    /${`${rename.from}`.padEnd(width)}→  /${rename.to}`);
+  io.out('');
+  io.out(`  Recommended: \`${invocation()} migrate\` previews the rename. It writes nothing,`);
+  io.out('  and a skill you have edited is preserved rather than moved.');
+  io.out('  This is a client-adapter matter, not a fault in the declaration above.');
+}
+
 export async function doctor(io: Io, args: ParsedArgs): Promise<ExitCode> {
   const file = resolve(args.positionals[0] ?? DEFAULT_DECLARATION);
-  const report = await inspectProject({
-    file,
-    root: resolve(dirname(file), '..'),
-    actor: CLI_ACTOR,
-  });
+  const root = resolve(dirname(file), '..');
+  const report = await inspectProject({ file, root, actor: CLI_ACTOR });
   render(io, report);
+  renderWorkspace(io, await planClaudeMigration(root));
   return report.configuration.status === 'fail' ? EXIT.failure : EXIT.ok;
 }

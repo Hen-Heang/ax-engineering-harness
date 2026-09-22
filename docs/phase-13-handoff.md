@@ -1,5 +1,13 @@
 # Phase 13 handoff
 
+> **The command names below are historical.** This records phase 13 as it stood,
+> when the generated Claude commands were `/dev-plan`, `/develop`, `/debug`,
+> `/code-review`, `/ui-review` and `/verify`. Phase 14 renamed them to `/ax-plan`,
+> `/ax-dev`, `/ax-debug`, `/ax-review`, `/ax-ui-review` and `/ax-verify`; `/ax-task`
+> and `/ax-init` were already namespaced and did not change. Everything else here
+> still holds. For the current names see [adapters](adapters.md) and the README, and
+> for a project adopted before 0.2.0 see `ax migrate`.
+
 Goal: turn the harness from something you operate inside its own checkout into
 something you install once and use from any repository — a real `ax` command, a
 global `/ax-init` skill for Claude Code, and installers for both platforms.

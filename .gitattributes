@@ -1,0 +1,4 @@
+# Frozen artifacts of an earlier release. Migration recognises a generated file by
+# hashing its bytes, so a line-ending conversion on checkout would make every
+# fixture unrecognisable and the tests pass or fail by platform.
+harness/tests/fixtures/legacy-claude/** -text

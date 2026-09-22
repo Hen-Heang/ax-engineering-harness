@@ -9,6 +9,13 @@
  * Each file carries frontmatter, because that is what makes it invocable as a slash
  * command in the client. Writing the body without it would produce documentation
  * that looks like a skill and never runs as one.
+ *
+ * Every command here is named `ax-<purpose>`, and any future one must be too. The
+ * client's own commands and a third party's occupy the same flat namespace, so a
+ * generated `/verify` is a name AX does not own: it can collide, and when it does
+ * not, a developer still cannot tell whether it came from AX or from the client.
+ * The prefix makes the answer visible in the name. `/ax-init`, which is installed
+ * into a person's own configuration rather than into a project, already followed it.
  */
 
 interface SkillSource {
@@ -22,10 +29,10 @@ function skill({ name, description, body }: SkillSource): string {
   return `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}`;
 }
 
-const devPlan = skill({
-  name: 'dev-plan',
+const axPlan = skill({
+  name: 'ax-plan',
   description: 'Turn a request into a bounded implementation plan. Inspects code and writes no changes.',
-  body: `# Dev plan
+  body: `# AX plan
 
 Produce a plan. Change nothing.
 
@@ -49,10 +56,10 @@ tool access, and producing one does not begin the work.
 `,
 });
 
-const develop = skill({
-  name: 'develop',
+const axDev = skill({
+  name: 'ax-dev',
   description: 'Implement a requested change: investigate, plan, edit, verify, and report honestly.',
-  body: `# Develop
+  body: `# AX dev
 
 Investigate → plan → implement → verify → inspect the diff → hand off.
 
@@ -79,10 +86,10 @@ left unverified or undecided.
 `,
 });
 
-const debug = skill({
-  name: 'debug',
+const axDebug = skill({
+  name: 'ax-debug',
   description: 'Diagnose a bug before changing anything, then make the smallest fix that is justified.',
-  body: `# Debug
+  body: `# AX debug
 
 Understand the failure before editing. A fix applied to a guess is a second bug.
 
@@ -107,10 +114,10 @@ Symptom, evidence, cause, fix, and the check that now covers it.
 `,
 });
 
-const codeReview = skill({
-  name: 'code-review',
+const axReview = skill({
+  name: 'ax-review',
   description: 'Review a diff for correctness, authorization, security, and data integrity first.',
-  body: `# Code review
+  body: `# AX review
 
 Review the diff. Read the surrounding code that the diff depends on.
 
@@ -138,10 +145,10 @@ look thorough. "No findings above maintainability" is a valid review.
 `,
 });
 
-const uiReview = skill({
-  name: 'ui-review',
+const axUiReview = skill({
+  name: 'ax-ui-review',
   description: 'Review a frontend change for states, responsiveness, accessibility, and reuse.',
-  body: `# UI review
+  body: `# AX UI review
 
 1. Confirm the requested flow, and inspect the page and its direct components.
 2. Check hierarchy, spacing, typography, and reuse of existing primitives.
@@ -160,10 +167,10 @@ screenshot of the one state that was easy to reach.
 `,
 });
 
-const verify = skill({
-  name: 'verify',
+const axVerify = skill({
+  name: 'ax-verify',
   description: 'Run this project\'s declared quality pipeline through the AX CLI and report the real outcomes.',
-  body: `# Verify
+  body: `# AX verify
 
 Use the project's declared pipeline rather than commands you remember.
 
@@ -232,20 +239,20 @@ documentation. This decides which reviews matter at stage 7.
 
 ## 4. Plan
 
-Follow \`/dev-plan\`. Produce the plan before editing. If the plan turns out larger
+Follow \`/ax-plan\`. Produce the plan before editing. If the plan turns out larger
 than the request implied, say so and let the human decide the scope.
 
 ## 5. Implement
 
-Follow \`/develop\`. Smallest compatible change. No unrelated refactors.
+Follow \`/ax-dev\`. Smallest compatible change. No unrelated refactors.
 
 ## 6. Verify
 
-Follow \`/verify\`. Run the gates this project declares. Record real outcomes.
+Follow \`/ax-verify\`. Run the gates this project declares. Record real outcomes.
 
 ## 7. Review
 
-Follow \`/code-review\` on the diff you produced, and \`/ui-review\` as well if the
+Follow \`/ax-review\` on the diff you produced, and \`/ax-ui-review\` as well if the
 change touched the interface. Review your own diff as if someone else wrote it.
 
 ## 8. QA
@@ -294,11 +301,22 @@ export interface ClaudeSkillFile {
 }
 
 export const projectSkills: ClaudeSkillFile[] = [
-  { path: '.claude/skills/dev-plan/SKILL.md', contents: devPlan, note: 'planning procedure' },
-  { path: '.claude/skills/develop/SKILL.md', contents: develop, note: 'implementation procedure' },
-  { path: '.claude/skills/debug/SKILL.md', contents: debug, note: 'diagnosis procedure' },
-  { path: '.claude/skills/code-review/SKILL.md', contents: codeReview, note: 'review procedure' },
-  { path: '.claude/skills/ui-review/SKILL.md', contents: uiReview, note: 'frontend review procedure' },
-  { path: '.claude/skills/verify/SKILL.md', contents: verify, note: 'verification procedure' },
+  { path: '.claude/skills/ax-plan/SKILL.md', contents: axPlan, note: 'planning procedure' },
+  { path: '.claude/skills/ax-dev/SKILL.md', contents: axDev, note: 'implementation procedure' },
+  { path: '.claude/skills/ax-debug/SKILL.md', contents: axDebug, note: 'diagnosis procedure' },
+  { path: '.claude/skills/ax-review/SKILL.md', contents: axReview, note: 'review procedure' },
+  { path: '.claude/skills/ax-ui-review/SKILL.md', contents: axUiReview, note: 'frontend review procedure' },
+  { path: '.claude/skills/ax-verify/SKILL.md', contents: axVerify, note: 'verification procedure' },
   { path: '.claude/skills/ax-task/SKILL.md', contents: axTask, note: 'end-to-end development cycle' },
 ];
+
+/**
+ * The text this version generates for each command, keyed by its directory name.
+ *
+ * Migration needs to compare a file on disk against what AX would write there, and
+ * reading it out of the list by path in three places would be three chances to look
+ * at the wrong one.
+ */
+export const projectSkillContents: ReadonlyMap<string, string> = new Map(
+  projectSkills.map(file => [file.path.split('/')[2] as string, file.contents]),
+);
