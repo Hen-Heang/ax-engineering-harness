@@ -1,6 +1,6 @@
 import {
-  authorizeExecution, buildRunRecord, EXECUTION_CAPABILITY, executeQualityPlan, initialStatuses,
-  persistRunRecord, pipelinePassed, planQuality, summarize,
+  authorizeExecution, buildRunRecord, commitSnapshot, EXECUTION_CAPABILITY, executeQualityPlan, gitClient,
+  initialStatuses, persistRunRecord, pipelinePassed, planQuality, summarize,
   type QualityActor, type QualityGateResult,
 } from '@ax-harness/core';
 import { EXIT, type ExitCode, type Io } from '../io.js';
@@ -90,6 +90,14 @@ export async function quality(io: Io, args: ParsedArgs): Promise<ExitCode> {
   }
   io.out('');
 
+  /*
+   * Read before the gates run, so the record names the commit that was verified. A
+   * gate that edits the tree makes the run describe no commit, which is checked
+   * again afterwards rather than assumed.
+   */
+  const git = gitClient(outcome.root);
+  const before = await commitSnapshot(git);
+
   const result = await executeQualityPlan(plan, {
     root: outcome.root,
     timeoutSeconds: config.limits.max_duration_seconds,
@@ -109,11 +117,21 @@ export async function quality(io: Io, args: ParsedArgs): Promise<ExitCode> {
   io.out('FINAL RESULT');
   io.out(result.finalStatus.toUpperCase());
 
+  const after = before === null ? null : await commitSnapshot(git);
+  const repository = before === null ? undefined : {
+    ...before,
+    clean: before.clean && after !== null && after.clean && after.commit === before.commit,
+  };
+  if (repository) {
+    io.out(`Commit: ${repository.commit.slice(0, 12)}${repository.clean ? '' : ' (working tree differed from it; this run verifies no commit)'}`);
+  }
+
   const record = buildRunRecord({
     project: config.project.name,
     profile: profile.id,
     actor: CLI_ACTOR,
     execution: result,
+    ...(repository === undefined ? {} : { repository }),
   });
   if (!record.valid) return reportIssues(io, record.issues);
 
