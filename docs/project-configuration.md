@@ -31,6 +31,7 @@ slashes, even on Windows. Only Markdown references are supported initially.
 | commands | Build, lint, typecheck, test, integration_test, security declarations |
 | tools | Explicit codebase, docs, GitHub, metadata-only database switches |
 | permissions | Main push, force push, production deployment, DB writes, secrets access must be false |
+| delivery | Optional. `git.remote`, `git.default_branch`, and `deployment.targets` (id, environment, provider, workflow). No credential, URL or host; see below |
 | quality | Explicit gates; review and human approval must stay true |
 | limits | 0–5 retries; 1–3600 seconds declared maximum duration |
 
@@ -156,6 +157,32 @@ This is a generic foundation modelled on a mature team
 workspace. It does not copy private team files, invent domain rules, connect MCP
 servers, start agents, read secrets, or write databases. Existing files are kept
 byte-for-byte and can be filled in or replaced deliberately by the project team.
+
+## Delivery
+
+```yaml
+delivery:
+  git:
+    remote: origin            # the remote ax git pushes to; default origin
+    default_branch: develop   # only when the remote records no HEAD
+  deployment:
+    targets:
+      - id: web-preview
+        environment: preview  # preview | development | staging | production
+        provider: github-actions
+        workflow: deploy-preview.yml
+      - id: production
+        environment: production
+        provider: vercel
+```
+
+The whole section is optional and grants nothing. A declared `default_branch` that
+disagrees with the remote's recorded HEAD makes Git delivery refuse rather than
+choose. Target identifiers must be unique. A `github-actions` target must name its
+workflow file. A production target can be declared, so a plan can say what it is,
+and `ax deploy` denies it in every case. A provider without an AX adapter is denied
+at plan time; only `github-actions` has one. Unknown fields are rejected, so a token
+has nowhere to go. See [delivery](delivery.md).
 
 ## Safety and limitations
 

@@ -13,15 +13,29 @@ ax quality         # the declared quality pipeline
 ```
 
 `ax quality --execute` is the only command that runs a project's own commands.
-Everything else reads.
+
+Delivery, each previewing by default and acting only on the plan the preview named:
+
+```sh
+ax git --branch feat/x --message "feat: x" --file src/x.ts   # branch, commit, push
+ax pr --title "feat: x"                                        # pull request, with approval
+ax ci                                                          # checks for one exact commit
+ax deploy --target web-preview                                 # declared target; production denied
+```
+
+`--execute --plan <id>` carries out exactly the previewed plan; `ax pr` and a staging
+deployment also need `--approved-by <person>`. There is no force push, no
+default-branch push, no merge, and no production deployment. GitHub authentication
+is the GitHub CLI's own; AX stores no token.
 
 `ax claude-skill --write` installs the global `/ax-init` skill into your Claude Code
 configuration, so you can adopt the harness from inside any repository.
 
 Adoption generates Claude Code commands under the `ax-` prefix — `/ax-task`,
-`/ax-plan`, `/ax-dev`, `/ax-debug`, `/ax-review`, `/ax-ui-review`, `/ax-verify` — so
-an AX command is distinguishable from the client's own. A project adopted before
-0.2.0 carries the earlier generic names:
+`/ax-plan`, `/ax-dev`, `/ax-debug`, `/ax-review`, `/ax-ui-review`, `/ax-verify`,
+`/ax-git`, `/ax-pr`, `/ax-deploy` — so an AX command is distinguishable from the
+client's own. `ax migrate` adds the three delivery commands to an older workspace.
+A project adopted before 0.2.0 carries the earlier generic names:
 
 ```sh
 ax migrate         # what would be renamed; writes and removes nothing

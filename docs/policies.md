@@ -1,14 +1,18 @@
 # Policies and capabilities (v1)
 
-Implemented: the capability vocabulary, the role-to-capability matrix, and the
-checks that keep it consistent with the project schema. **Not implemented: any
-enforcement.**
+Implemented: the capability vocabulary, the role-to-capability matrix, the checks
+that keep it consistent with the project schema, and enforcement at the AX
+commands that act: `ax quality --execute` (`run_tests`), `ax git` (`create_branch`,
+`commit_worktree`, `push_working_branch`), `ax pr` (`github_read`,
+`create_pull_request`), `ax ci` (`read_ci`) and `ax deploy` (`preview_deploy`,
+`staging_deploy`, and the denial of `production_deploy`).
 
-This distinction matters more than anything else on this page. Asking whether a
-role may do something tells you what the definitions say. It does not open a
-connection, grant access, or constrain a tool. A future tool layer must enforce
-policy at the point of access; until then these declarations describe intent, and
-must never be mistaken for a security boundary.
+This distinction matters more than anything else on this page. "Enforced" means an
+AX command asks `authorize` before acting and refuses when the answer is not
+`allowed`. It does not reach a tool used outside AX: `git push` or `gh pr merge`
+typed into a shell is unaffected. Every other row is a declaration of intent and
+must never be mistaken for a security boundary. `ax policy` prints, for every row,
+which command enforces it or that nothing does.
 
 ## The point
 
@@ -32,9 +36,14 @@ ax policy
 | `database_metadata` | database | medium | Investigator, Backend Engineer, Database Reviewer |
 | `run_tests` | codebase | medium | Investigator, both engineers, QA Reviewer |
 | `edit_worktree` | codebase | medium | both engineers only |
-| `create_branch` | github | medium | both engineers only |
+| `create_branch` | codebase | medium | both engineers, the CLI |
+| `commit_worktree` | codebase | medium | both engineers, the CLI |
+| `push_working_branch` | codebase | medium | both engineers, the CLI |
+| `read_ci` | github | low | both engineers, QA Reviewer, the CLI |
 | `comment_issue_or_pr` | github | medium | engineers and reviewers |
-| `create_pull_request` | github | high | both engineers — **human approval required** |
+| `create_pull_request` | github | high | both engineers, the CLI — **human approval required** |
+| `preview_deploy` | none | medium | the CLI only |
+| `staging_deploy` | none | high | the CLI only — **human approval required** |
 | `database_write` | database | high | **denied to every role** |
 | `direct_main_push` | github | high | **denied to every role** |
 | `force_push` | github | high | **denied to every role** |
@@ -42,9 +51,28 @@ ax policy
 | `secrets_access` | none | high | **denied to every role** |
 
 Two of eight roles can change a file. None can write a database, push to the
-default branch, force push, deploy, or read a secret. Opening a pull request is
-permitted but marked as requiring human approval, because it asks other people to
-act.
+default branch, force push, deploy to production, or read a secret. Opening a pull
+request and deploying to staging are permitted but require human approval, because
+they ask other people to act or change a shared environment.
+
+"The CLI" is the `human-cli` actor: a person running `ax` in their own checkout.
+`create_branch` no longer means "branch and push": creating, committing and pushing
+are three capabilities decided separately, and none of them implies a pull request.
+
+## Approvals are bound to one plan
+
+An approval names its capability, the person, an instant, and a **binding**: the
+digest of the plan the person was shown. For `create_pull_request` the digest covers
+repository, head, base, commit, title and body; for `staging_deploy`, target,
+environment, provider, branch, commit and repository. `authorize` accepts an
+approval only when its binding equals the digest of the request being decided, so an
+approval cannot be replayed against another branch, commit, base or target. No
+approval is stored. An approval never lifts a denial: `direct_main_push`,
+`force_push` and `production_deploy` stay denied whatever is approved.
+
+Limitation: `--approved-by` is a statement typed at the CLI. AX binds it and records
+it, but cannot prove that a person rather than an assistant typed it. See
+[delivery](delivery.md#trust-boundary-what-this-does-not-do).
 
 ## How the layers agree
 

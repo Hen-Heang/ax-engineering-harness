@@ -64,12 +64,27 @@ Implemented:
   global state, names the capability it covers, and only ever converts
   `requires-approval` into `allowed` — it can never lift a denial.
 
-  `quality/execute.ts` consults it before running anything, which makes `run_tests`
-  the one capability actually enforced today. The decision is taken *inside* the
+  `quality/execute.ts` consults it before running anything, which enforces
+  `run_tests`; the delivery planners below enforce the delivery capabilities the same
+  way. A delivery approval also carries a binding — the digest of the plan a person
+  saw — and covers only a request with that same digest. The decision is taken *inside* the
   executor rather than accepted as an argument, so a caller cannot hand in an
   approval it did not obtain, and there is no arrangement of arguments that reaches
-  a process without the answer being consulted. Every other capability is still a
-  declaration: no tool layer consults them, so they must not be read as a boundary.
+  a process without the answer being consulted. Capabilities no AX command checks
+  are still declarations, and `permissions/enforcement.ts` states which are which.
+- `execution/program.ts` starts `git` or `gh` — no other program — with an argument
+  vector and `shell: false`, output bounded, stdin optional, and a Windows batch
+  shim refused rather than routed through cmd.exe.
+- `git/argv.ts` is the closed set of git operations, each mapped to an exact vector;
+  values are validated again there. `git/client.ts` is the only caller of the
+  runner for git. `git/state.ts` reads repository state and resolves the default
+  branch from evidence, never assuming one. `git/delivery.ts` plans and executes a
+  branch, exact-file commit and non-forced push, re-verifying after every step.
+- `delivery/` holds validation and plan digests, the `CodeHost` and
+  `DeploymentAdapter` interfaces, CI normalisation, pull request and deployment
+  planning and execution, quality evidence for one commit, delivery records, and
+  the doctor's readiness report. Adapters reach it as arguments; see
+  [delivery](../../docs/delivery.md).
 - `database/policy.ts` holds the database safety matrix — five operation categories
   across four environments — and refuses a built-in matrix with a gap or a duplicate
   at import, so an incomplete one cannot ship.

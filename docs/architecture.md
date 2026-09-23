@@ -81,7 +81,16 @@ This is the boundary most easily overstated, so it is stated exactly.
 
 - **Quality gates run.** `executeQualityPlan` spawns the commands a project declares,
   after `authorizeExecution` spends the `run_tests` capability. It is reached only
-  through `ax quality --execute`. Nothing else in the repository starts a process.
+  through `ax quality --execute`.
+- **Delivery runs, through two process boundaries only.** `core/execution/program.ts`
+  starts `git` or `gh`, and nothing else, with an argument vector and never a shell.
+  Git operations come from a closed union in `core/git/argv.ts`, which has no
+  force, delete, reset, rebase or amend. `ax git`, `ax pr`, `ax ci` and `ax deploy`
+  each rebuild their plan at execution time, compare its digest with the one the
+  preview printed, and decide every action with `authorize`. The GitHub host and the
+  GitHub Actions deployment provider are adapters under `harness/adapters/github/`,
+  which core defines interfaces for and never imports. Production deployment is
+  denied and has no execution path. See [delivery](delivery.md).
 - **Validation is not authorization.** Validating a declaration is not resolving a
   profile, passing a gate, authorizing a tool, executing an agent, or approving a
   deployment. `ax validate`, `ax doctor` and `ax init` execute nothing; detection
@@ -94,8 +103,10 @@ This is the boundary most easily overstated, so it is stated exactly.
   asserts against the source that they import nothing that could. The harness has no
   MCP client and sits in no client's call path, so the boundary constrains a caller
   that asks it, and the adapter check fails a command rather than stopping a call.
-- **Policy is not a security boundary.** The capability matrix describes intent.
-  Enforcement at the point of access is planned and does not exist.
+- **Policy is a boundary only inside AX.** The capability matrix is enforced where
+  an AX command acts: `ax quality --execute` and the delivery commands. It does not
+  reach a tool used outside AX; `git push` in a shell is unaffected. Every other row
+  describes intent, and enforcement for those is planned.
 
 A gate that is unavailable, disabled, or unrun is reported as such, never as passed.
 
