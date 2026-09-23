@@ -88,7 +88,7 @@ test('applying the migration produces exactly the commands this version generate
 
   assert.deepEqual(
     (await skills(root)).sort(),
-    ['ax-debug', 'ax-dev', 'ax-plan', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify'],
+    ['ax-debug', 'ax-deploy', 'ax-dev', 'ax-git', 'ax-plan', 'ax-pr', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify'],
   );
 
   // Byte-for-byte what a new adoption would have written.
@@ -230,7 +230,7 @@ test('a workspace checked out with Windows line endings is still recognised', as
   await applyClaudeMigration(plan);
   assert.deepEqual(
     (await skills(root)).sort(),
-    ['ax-debug', 'ax-dev', 'ax-plan', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify'],
+    ['ax-debug', 'ax-deploy', 'ax-dev', 'ax-git', 'ax-plan', 'ax-pr', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify'],
   );
 });
 
@@ -253,7 +253,7 @@ test('the plan counts the namespaced commands it actually found', async t => {
 
   await applyClaudeMigration(await planClaudeMigration(root));
   assert.deepEqual((await planClaudeMigration(root)).present, [
-    'ax-debug', 'ax-dev', 'ax-plan', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify',
+    'ax-debug', 'ax-deploy', 'ax-dev', 'ax-git', 'ax-plan', 'ax-pr', 'ax-review', 'ax-task', 'ax-ui-review', 'ax-verify',
   ]);
 
   // A directory with no SKILL.md is not a command, whatever it is called.
@@ -294,4 +294,52 @@ test('the legacy commands a diagnostic would report are the ones actually presen
 
   const reported = legacyCommands(await planClaudeMigration(root)).map(rename => rename.from);
   assert.deepEqual(reported, ['develop', 'debug', 'code-review', 'verify']);
+});
+
+/** A project as 0.2.0 left it: namespaced commands, no delivery commands. */
+const FIXTURE_0_2_0 = fileURLToPath(new URL('./fixtures/claude-0.2.0/', import.meta.url));
+
+test('a 0.2.0 workspace gains the delivery commands without anything else being replaced', async t => {
+  const root = await project(t);
+  await cp(FIXTURE_0_2_0, join(root, '.claude'), { recursive: true });
+  // Somebody's own command at one of the new paths must survive untouched.
+  const theirs = '---\nname: ax-pr\ndescription: ours\n---\n\nOur own pull request procedure.\n';
+  await mkdir(join(root, '.claude', 'skills', 'ax-pr'), { recursive: true });
+  await writeFile(join(root, '.claude', 'skills', 'ax-pr', 'SKILL.md'), theirs);
+
+  const plan = await planClaudeMigration(root);
+  const status = (label: string) => plan.items.find(item => item.label === label)?.status;
+  assert.equal(status('/ax-git'), 'add');
+  assert.equal(status('/ax-deploy'), 'add');
+  assert.equal(status('/ax-pr'), 'customized');
+  assert.equal(status('/ax-task'), 'rewrite', 'the 0.2.0 /ax-task is recognised by its digest');
+  assert.equal(status('.claude/CLAUDE.md'), 'rewrite', 'the 0.2.0 entrypoint is recognised');
+  assert.equal(await read(root, '.claude/skills/ax-git/SKILL.md'), null, 'the preview writes nothing');
+
+  const results = await applyClaudeMigration(plan);
+  assert.ok(results.every(result => result.outcome !== 'failed'));
+  assert.equal(await read(root, '.claude/skills/ax-pr/SKILL.md'), theirs);
+  assert.match(await read(root, '.claude/skills/ax-git/SKILL.md') ?? '', /^---\nname: ax-git\n/);
+  assert.match(await read(root, '.claude/skills/ax-deploy/SKILL.md') ?? '', /Production is denied/);
+  assert.match(await read(root, '.claude/CLAUDE.md') ?? '', /\/ax-git/);
+  assert.match(await read(root, '.claude/skills/ax-task/SKILL.md') ?? '', /run \/ax-git when you want to branch/);
+
+  // Running it again finds nothing left to do except the file a person owns.
+  const again = await planClaudeMigration(root);
+  assert.ok(migrationSettled(again));
+  assert.deepEqual(again.items.filter(item => item.status !== 'current').map(item => item.label), ['/ax-pr']);
+});
+
+test('an edited 0.2.0 entrypoint is left for a person, and a missing command is still added', async t => {
+  const root = await project(t);
+  await cp(FIXTURE_0_2_0, join(root, '.claude'), { recursive: true });
+  const entry = join(root, '.claude', 'CLAUDE.md');
+  const edited = `${await readFile(entry, 'utf8')}\nOur own note.\n`;
+  await writeFile(entry, edited);
+
+  const plan = await planClaudeMigration(root);
+  assert.equal(plan.items.find(item => item.label === '.claude/CLAUDE.md')?.status, 'customized');
+  await applyClaudeMigration(plan);
+  assert.equal(await readFile(entry, 'utf8'), edited);
+  assert.notEqual(await read(root, '.claude/skills/ax-git/SKILL.md'), null);
 });
