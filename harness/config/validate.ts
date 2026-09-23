@@ -82,6 +82,33 @@ function databaseIssues(config: ProjectConfig): ConfigIssue[] {
   return issues;
 }
 
+/**
+ * Declaration-level checks on deployment targets.
+ *
+ * `ax deploy` looks a target up by identifier, so two targets sharing one would make
+ * which of them a person approved unknowable. A workflow provider without a workflow
+ * names nothing that could be dispatched, which is a declaration that only looks
+ * complete. Both are refused here, and the deployment planner refuses them again.
+ */
+function deliveryIssues(config: ProjectConfig): ConfigIssue[] {
+  const targets = config.delivery?.deployment?.targets ?? [];
+  const issues: ConfigIssue[] = [];
+  const seen = new Set<string>();
+  targets.forEach((target, index) => {
+    const path = `/delivery/deployment/targets/${index}`;
+    if (seen.has(target.id)) {
+      issues.push({ path: `${path}/id`, code: 'delivery.target_duplicate',
+        message: 'A deployment target identifier may be declared once.' });
+    }
+    seen.add(target.id);
+    if (target.provider === 'github-actions' && target.workflow === undefined) {
+      issues.push({ path: `${path}/workflow`, code: 'delivery.workflow_required',
+        message: 'A github-actions target must name the workflow file it dispatches.' });
+    }
+  });
+  return issues;
+}
+
 function commandIssues(config: ProjectConfig): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   for (const [gate, command] of Object.entries(gateCommands)) {
@@ -103,7 +130,7 @@ export function validateDeclaration(input: unknown): ValidationResult {
   const issues = schemaIssues(input);
   if (issues.length) return { valid: false, issues };
   const config = input as ProjectConfig;
-  const semantic = [...contextIssues(config), ...databaseIssues(config)];
+  const semantic = [...contextIssues(config), ...databaseIssues(config), ...deliveryIssues(config)];
   return semantic.length ? { valid: false, issues: semantic } : { valid: true, config };
 }
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  executeQualityPlan, parseProject, planQuality, resolveExecutable, resolveProject, toArgv,
+  executeQualityPlan, parseProject, planQuality, resolveExecutable, resolveProject, runProgram, toArgv,
   type ProjectConfig, type QualityActor, type QualityExecutionResult, type QualityGateResult,
   type ResolvedProject,
 } from '../index.js';
@@ -141,6 +141,54 @@ test('a bare name resolves from the project directory on Windows, but never on P
     null,
     'a bare name must not be taken from the working directory on POSIX',
   );
+});
+
+test('a fixed program name is never taken from the repository, even on Windows', async t => {
+  /*
+   * The rule above is safe only for a name a project declared. A name this harness
+   * chose — `git`, `gh` — must come from PATH alone, because the working directory
+   * is a repository AX was pointed at and may be one it did not write. A `git.exe`
+   * committed to a checkout would otherwise be started by every delivery command,
+   * and the argument allowlist would go on constraining arguments to a program that
+   * is not git. Only `.cmd` and `.bat` are refused after resolution, so `.com` and
+   * `.exe` are exactly the cases this has to stop.
+   */
+  const root = await mkdtemp(join(tmpdir(), 'ax-hijack-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const name of ['git.com', 'git.exe', 'gh.exe']) await writeFile(join(root, name), 'decoy\n');
+
+  const env = { PATH: '', PATHEXT: '.COM;.EXE;.BAT;.CMD' };
+  for (const program of ['git', 'gh']) {
+    assert.equal(
+      await resolveExecutable(program, { cwd: root, env, platform: 'win32', searchCwd: false }),
+      null,
+      `${program} must not resolve to a file in the working directory`,
+    );
+  }
+  // The opt-out is what changed the answer, not an empty PATH or a missing file.
+  assert.equal(
+    await resolveExecutable('git', { cwd: root, env, platform: 'win32' }),
+    join(root, 'git.COM'),
+    'the declared-wrapper rule must still search the working directory',
+  );
+});
+
+test('a timed-out program settles the call rather than waiting to be closed', async () => {
+  /*
+   * `close` needs the child to have exited *and* its pipes to be closed, and a
+   * grandchild that inherited them can hold the second open indefinitely. Resolving
+   * on `close` alone therefore turned a timeout into a hang. This pins the contract:
+   * a timeout produces a result.
+   *
+   * It does not reproduce the grandchild case, which needs a process the allowlist
+   * will not start; it fails if the timeout stops producing one at all.
+   */
+  const settled = await Promise.race([
+    runProgram('git', ['--version'], { cwd: process.cwd(), timeoutSeconds: 0.001 }),
+    new Promise<'hung'>(resolve => setTimeout(() => resolve('hung'), 15000).unref()),
+  ]);
+  assert.notEqual(settled, 'hung', 'a timeout must resolve the call');
+  assert.equal(typeof settled === 'object' ? settled.status : settled, 'timed-out');
 });
 
 test('on Windows a launcher wins over the extensionless script beside it', async t => {

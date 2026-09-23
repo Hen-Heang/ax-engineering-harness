@@ -24,7 +24,7 @@
     {
       "id": "github_read",
       "title": "Read GitHub metadata",
-      "description": "Read repository metadata, commits, issues, pull requests, CI status, and workflow results.",
+      "description": "Read GitHub repository metadata, the default branch, and pull requests. Executed by ax pr and ax doctor through the GitHub adapter.",
       "tool": "github",
       "risk": "low",
       "humanApproval": false,
@@ -60,9 +60,36 @@
     {
       "id": "create_branch",
       "title": "Create a working branch",
-      "description": "Create and push a feature branch that no protected ruleset governs.",
-      "tool": "github",
+      "description": "Create and switch onto a new local feature branch. Never the default branch or a reserved name. Enforced by ax git; pushing is push_working_branch.",
+      "tool": "codebase",
       "risk": "medium",
+      "humanApproval": false,
+      "deniedToAllAgents": false
+    },
+    {
+      "id": "commit_worktree",
+      "title": "Commit selected files",
+      "description": "Stage an explicit list of files on a working branch and commit them. Never git add of a whole tree, never a secret path. Enforced by ax git.",
+      "tool": "codebase",
+      "risk": "medium",
+      "humanApproval": false,
+      "deniedToAllAgents": false
+    },
+    {
+      "id": "push_working_branch",
+      "title": "Push a working branch",
+      "description": "Push a feature branch to a declared remote without force. Never the default branch, never a tag or another ref. Enforced by ax git.",
+      "tool": "codebase",
+      "risk": "medium",
+      "humanApproval": false,
+      "deniedToAllAgents": false
+    },
+    {
+      "id": "read_ci",
+      "title": "Read CI status",
+      "description": "Read check runs and commit statuses for one exact commit. Pending, absent, and unreadable are never reported as passed. Executed by ax ci through the GitHub adapter.",
+      "tool": "github",
+      "risk": "low",
       "humanApproval": false,
       "deniedToAllAgents": false
     },
@@ -78,7 +105,7 @@
     {
       "id": "create_pull_request",
       "title": "Open a pull request",
-      "description": "Propose changes for review. High impact because it asks other people to act.",
+      "description": "Propose changes for review. High impact because it asks other people to act. ax pr requires an approval bound to repository, head, base, and commit.",
       "tool": "github",
       "risk": "high",
       "humanApproval": true,
@@ -96,7 +123,7 @@
     {
       "id": "direct_main_push",
       "title": "Push directly to the default branch",
-      "description": "Denied in v1. Changes reach the default branch through a reviewed pull request.",
+      "description": "Denied in v1. Changes reach the default branch through a reviewed pull request. ax git refuses a branch that is the default or a reserved name.",
       "tool": "github",
       "risk": "high",
       "humanApproval": false,
@@ -105,16 +132,34 @@
     {
       "id": "force_push",
       "title": "Force push",
-      "description": "Denied in v1, because it can destroy history that other people depend on.",
+      "description": "Denied in v1, because it can destroy history that other people depend on. ax git never constructs a forced or lease-forced push.",
       "tool": "github",
       "risk": "high",
       "humanApproval": false,
       "deniedToAllAgents": true
     },
     {
+      "id": "preview_deploy",
+      "title": "Deploy to a preview environment",
+      "description": "Start a declared preview or development deployment of one exact, pushed, verified commit through a provider adapter. Enforced by ax deploy.",
+      "tool": "none",
+      "risk": "medium",
+      "humanApproval": false,
+      "deniedToAllAgents": false
+    },
+    {
+      "id": "staging_deploy",
+      "title": "Deploy to staging",
+      "description": "Start a declared staging deployment of one exact, pushed, verified commit. Requires an approval bound to target and commit. Enforced by ax deploy.",
+      "tool": "none",
+      "risk": "high",
+      "humanApproval": true,
+      "deniedToAllAgents": false
+    },
+    {
       "id": "production_deploy",
       "title": "Deploy to production",
-      "description": "Denied in v1. Deployment stays a human action outside the harness.",
+      "description": "Denied in v1. Deployment to production stays a human action outside the harness, and ax deploy refuses every production target whatever the flags.",
       "tool": "none",
       "risk": "high",
       "humanApproval": false,

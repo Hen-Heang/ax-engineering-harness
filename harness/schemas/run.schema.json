@@ -32,6 +32,17 @@
       }
     },
     "profile": { "$ref": "#/definitions/identifier" },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "clean"],
+      "description": "The commit the gates ran against, so a later delivery step can tell whether this run verified the code it is about to ship. clean is false when the working tree differed from that commit, in which case the run verified something no commit contains.",
+      "properties": {
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._/-]+$" },
+        "clean": { "type": "boolean" }
+      }
+    },
     "status": { "enum": ["completed", "failed", "blocked", "abandoned"] },
     "durationSeconds": { "type": "integer", "minimum": 0, "description": "Omit when the duration was not measured." },
     "retries": { "type": "integer", "minimum": 0, "maximum": 5 },

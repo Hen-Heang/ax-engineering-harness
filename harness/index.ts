@@ -133,3 +133,58 @@ export type {
   CommandExecutionResult, CommandExecutionStatus, CommandLauncher, CommandParseResult,
   CommandRunnerOptions, ParsedCommand, UnsupportedCommandReason,
 } from './core/execution/index.js';
+export { capabilityEnforcement, enforcedCapabilityIds } from './core/permissions/enforcement.js';
+export type { CapabilityEnforcement, DeliveryArea } from './core/permissions/enforcement.js';
+export { runProgram } from './core/execution/program.js';
+export type { ProgramName, ProgramOptions, ProgramResult, ProgramRunner, ProgramStatus } from './core/execution/program.js';
+export {
+  BRANCH_PREFIXES, checkApprover, checkBody, checkBranchName, checkCommitMessage, checkRemoteName,
+  checkRepositoryPath, checkSha, checkSlug, checkTargetId, checkTitle, checkWorkingBranch, isReservedBranch,
+  isSecretPath, planDigest, RESERVED_BRANCHES, VALUE_ISSUE_TEXT,
+} from './core/delivery/validate.js';
+export type { Checked, ValueIssue } from './core/delivery/validate.js';
+export { GIT_ENV, GIT_MUTATIONS, gitArgv } from './core/git/argv.js';
+export type { GitMutation, GitOperation, GitQuery } from './core/git/argv.js';
+export { gitClient } from './core/git/client.js';
+export type { GitClient, GitClientOptions } from './core/git/client.js';
+export {
+  commitSnapshot, describeRemoteUrl, parseStatus, readRepositoryState, resolveDefaultBranch,
+} from './core/git/state.js';
+export type {
+  ChangeKind, DefaultBranch, DefaultBranchSource, GitChange, GitRepositoryState, InProgress, RemoteState,
+  RepositoryRead,
+} from './core/git/state.js';
+export {
+  executeGitDelivery, GIT_ACTION_CAPABILITY, GIT_FORBIDDEN_CAPABILITIES, planGitDelivery,
+} from './core/git/delivery.js';
+export type {
+  ActionDecision, Blocker, GitDeliveryAction, GitDeliveryPlan, GitDeliveryRequest, GitExecutionOutcome,
+  GitExecutionResult, GitStep, SelectedFile,
+} from './core/git/delivery.js';
+export type {
+  AuthenticationState, CodeHost, HostFailure, HostResult, PullRequestDraft, PullRequestSummary, RawCheck,
+  RepositoryMetadata,
+} from './core/delivery/hosts.js';
+export { aggregateCi, CI_STATES, normalizeCheck, readCiStatus } from './core/delivery/ci.js';
+export type { CiCheckResult, CiState, CiStatus, ReadCiRequest } from './core/delivery/ci.js';
+export { qualityEvidence } from './core/delivery/evidence.js';
+export type { QualityEvidence, QualityEvidenceStatus } from './core/delivery/evidence.js';
+export { executePullRequest, planPullRequest, PULL_REQUEST_CAPABILITY } from './core/delivery/pull-request.js';
+export type { PullRequestExecutionResult, PullRequestPlan, PullRequestRequest } from './core/delivery/pull-request.js';
+export {
+  DEPLOYMENT_ENVIRONMENTS, ENVIRONMENT_CAPABILITY, executeDeployment, planDeployment,
+} from './core/delivery/deploy.js';
+export type {
+  DeploymentAdapter, DeploymentContext, DeploymentDecisionKind, DeploymentDependencies, DeploymentDispatch,
+  DeploymentEnvironment, DeploymentExecutionResult, DeploymentPlan, DeploymentRequest,
+} from './core/delivery/deploy.js';
+export { createDeliveryId, persistDeliveryRecord, validateDeliveryRecord } from './core/delivery/record.js';
+export type { DeliveryRecordValidation, PersistDeliveryResult } from './core/delivery/record.js';
+export type { DeliveryRecord } from './config/delivery-record.generated.js';
+export { DEPLOYMENT_EVIDENCE, inspectDelivery } from './core/delivery/readiness.js';
+export type { DeliveryReadiness, InspectDeliveryOptions, ReadinessRow, ReadinessState } from './core/delivery/readiness.js';
+export type { DeploymentTarget } from './config/project.generated.js';
+export { githubHost } from './adapters/github/host.js';
+export type { GitHubHostOptions } from './adapters/github/host.js';
+export { githubActionsDeployment } from './adapters/github/actions.js';
+export type { GitHubActionsOptions } from './adapters/github/actions.js';

@@ -158,9 +158,18 @@ const rows: Row[] = [
     why: 'running declared commands is what the CLI does',
   },
   {
-    actor: HUMAN, capability: 'create_pull_request',
+    actor: HUMAN, capability: 'create_pull_request', outcome: 'requires-approval',
+    why: 'ax pr opens pull requests, and only with a person\x27s approval of the exact plan',
+  },
+  {
+    actor: HUMAN, capability: 'comment_issue_or_pr',
     outcome: 'denied', reason: 'actor-lacks-capability',
-    why: 'the CLI opens no pull request, so it is authorised for none',
+    why: 'the CLI has no comment operation, so it is authorised for none',
+  },
+  {
+    actor: HUMAN, capability: 'production_deploy',
+    outcome: 'denied', reason: 'denied-to-all-agents',
+    why: 'production stays denied to the CLI as well',
   },
   {
     actor: HUMAN, capability: 'run_tests',

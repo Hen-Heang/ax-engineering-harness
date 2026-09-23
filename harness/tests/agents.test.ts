@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import projectSchema from '../schemas/project.schema.json' with { type: 'json' };
 import {
-  adapterIds, agentIds, can, capabilityIds, capabilityMatrix, consistencyErrors, deniedCapabilityIds,
+  adapterIds, agentIds, can, capabilityIds, CLI_CAPABILITIES, capabilityMatrix, consistencyErrors, deniedCapabilityIds,
   getAdapter, getAgent, getCapability, getSkill, requiredTools, skillIds,
   type AgentDefinition, type SkillDefinition,
 } from '../index.js';
@@ -90,7 +90,9 @@ test('the capability matrix covers the vocabulary and leaves denied rows empty',
   assert.deepEqual(matrix.map(row => row.capability.id), [...capabilityIds]);
   for (const row of matrix) {
     if (row.capability.deniedToAllAgents) assert.deepEqual(row.agents, [], row.capability.id);
-    else assert.ok(row.agents.length > 0, `${row.capability.id} is granted to no role`);
+    // A capability no role holds must at least be one the CLI exercises for a person,
+    // or it is vocabulary nothing can use.
+    else assert.ok(row.agents.length > 0 || CLI_CAPABILITIES.includes(row.capability.id), `${row.capability.id} is granted to no role`);
   }
 });
 

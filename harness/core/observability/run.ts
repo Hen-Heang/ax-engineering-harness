@@ -73,6 +73,8 @@ export interface RunRecordInputs {
   actor: QualityActor;
   execution: QualityExecutionResult;
   retries?: number;
+  /** The commit the gates ran against, when the project is a git repository. */
+  repository?: { commit: string; branch?: string; clean: boolean };
 }
 
 /** Builds a recorded run only from the quality executor's result. */
@@ -90,6 +92,7 @@ export function buildRunRecord(inputs: RunRecordInputs): RunValidation {
       : { kind: 'human-cli' },
     startedAt: inputs.execution.startedAt,
     finishedAt: inputs.execution.finishedAt,
+    ...(inputs.repository === undefined ? {} : { repository: inputs.repository }),
     durationMs: inputs.execution.durationMs,
     finalStatus: inputs.execution.finalStatus,
     retries: inputs.retries ?? 0,

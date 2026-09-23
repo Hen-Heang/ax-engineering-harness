@@ -97,6 +97,169 @@ export interface ProjectConfig {
     max_retries: number;
     max_duration_seconds: number;
   };
+  /**
+   * Optional facts ax git, ax pr, ax ci and ax deploy use. Declaring any of it grants nothing: every operation is still authorised per request, and no credential, token, URL, or address may appear here.
+   */
+  delivery?: {
+    git?: {
+      /**
+       * The remote a working branch is pushed to. Defaults to origin.
+       */
+      remote?: string;
+      /**
+       * Stated when the remote does not record its HEAD. If the remote records a different one, delivery refuses rather than choosing.
+       */
+      default_branch?: string;
+    };
+    deployment?: {
+      /**
+       * @maxItems 16
+       */
+      targets:
+        | []
+        | [DeploymentTarget]
+        | [DeploymentTarget, DeploymentTarget]
+        | [DeploymentTarget, DeploymentTarget, DeploymentTarget]
+        | [DeploymentTarget, DeploymentTarget, DeploymentTarget, DeploymentTarget]
+        | [DeploymentTarget, DeploymentTarget, DeploymentTarget, DeploymentTarget, DeploymentTarget]
+        | [DeploymentTarget, DeploymentTarget, DeploymentTarget, DeploymentTarget, DeploymentTarget, DeploymentTarget]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ]
+        | [
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget,
+            DeploymentTarget
+          ];
+    };
+  };
 }
 export interface Tool {
   enabled: boolean;
@@ -142,4 +305,22 @@ export interface DatabaseMcpTool {
    * @maxItems 32
    */
   arguments?: string[];
+}
+/**
+ * One place this project can be deployed to. Names a provider and, for a workflow provider, the checked-in workflow file. Carries no credential, URL, project token, or host.
+ */
+export interface DeploymentTarget {
+  id: string;
+  /**
+   * production is declarable so a plan can say what it is, and ax deploy denies it in every case.
+   */
+  environment: "preview" | "development" | "staging" | "production";
+  /**
+   * A provider without an AX adapter is denied at plan time rather than attempted.
+   */
+  provider: string;
+  /**
+   * For github-actions: the file under .github/workflows/ to dispatch.
+   */
+  workflow?: string;
 }
