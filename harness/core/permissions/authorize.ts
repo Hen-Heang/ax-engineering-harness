@@ -46,6 +46,13 @@ export interface HumanApproval {
   grantedBy: string;
   /** When, as an ISO 8601 instant. */
   grantedAt: string;
+  /**
+   * The exact request this approval was granted for, as a plan digest. When a request
+   * carries a binding, an approval covers it only if the two are identical, so an
+   * approval reviewed for one pull request or one commit cannot be replayed against
+   * another. Nothing about it is stored: it lives exactly as long as one request.
+   */
+  binding?: string;
 }
 
 export interface AuthorizationRequest {
@@ -58,6 +65,12 @@ export interface AuthorizationRequest {
    * somewhere else, and so a decision can be reproduced from its inputs alone.
    */
   approval?: HumanApproval;
+  /**
+   * What exactly is being asked for, as a digest of the plan a person was shown.
+   * Present for delivery operations, where the same capability over a different
+   * branch, commit, or target is a different request.
+   */
+  binding?: string;
 }
 
 export type AuthorizationDecision =
@@ -68,13 +81,20 @@ export type AuthorizationDecision =
 /**
  * The capabilities the CLI itself exercises on a person's behalf.
  *
- * This is a statement of what the tool does, not a grant of trust. Running
- * `ax validate` reads the declaration and its context; running
- * `ax quality --execute` runs the declared commands. The CLI does nothing else for
- * anyone, so nothing else is authorised for it, and a person who wants to push a
- * branch still does that themselves with git.
+ * This is a statement of what the tool does, not a grant of trust. `ax validate`
+ * reads; `ax quality --execute` runs declared commands; `ax git --execute` creates a
+ * branch, commits named files and pushes that branch; `ax pr` and `ax ci` read from
+ * and propose to GitHub; `ax deploy` starts a declared non-production deployment.
+ * Each is still decided per request below, so holding one here grants no approval:
+ * `create_pull_request` and `staging_deploy` still need a person to approve the exact
+ * plan, and the five denied capabilities stay denied to the CLI as well.
  */
-export const CLI_CAPABILITIES: readonly string[] = ['read_code', 'read_docs', 'run_tests'];
+export const CLI_CAPABILITIES: readonly string[] = [
+  'read_code', 'read_docs', 'run_tests',
+  'create_branch', 'commit_worktree', 'push_working_branch',
+  'github_read', 'read_ci', 'create_pull_request',
+  'preview_deploy', 'staging_deploy',
+];
 
 /**
  * Capabilities a project declaration can forbid outright, named identically in
@@ -110,11 +130,17 @@ function actorHolds(actor: Actor, capability: string): { known: boolean; holds: 
  *
  * An approval names the capability it was granted for, so one granted for a comment
  * cannot be replayed against a pull request. It must also name a person and a real
- * instant, because an approval nobody can be traced to is not an approval.
+ * instant, because an approval nobody can be traced to is not an approval. A request
+ * that carries a binding is covered only by an approval for that same binding.
  */
-function approvalCovers(approval: HumanApproval | undefined, capability: string): boolean {
+function approvalCovers(
+  approval: HumanApproval | undefined,
+  capability: string,
+  binding: string | undefined,
+): boolean {
   if (!approval) return false;
   if (approval.capability !== capability) return false;
+  if (binding !== undefined && approval.binding !== binding) return false;
   if (approval.grantedBy.trim().length === 0) return false;
   return Number.isFinite(Date.parse(approval.grantedAt));
 }
@@ -154,7 +180,7 @@ export function authorize(request: AuthorizationRequest): AuthorizationDecision 
    * `allowed`. It cannot lift any denial above, so approving a request does not
    * become a way to reach a capability the policy, the project, or the role refuses.
    */
-  if (capability.humanApproval && !approvalCovers(request.approval, capability.id)) {
+  if (capability.humanApproval && !approvalCovers(request.approval, capability.id, request.binding)) {
     return { outcome: 'requires-approval', capability };
   }
 

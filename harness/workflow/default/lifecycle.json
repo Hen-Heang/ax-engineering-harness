@@ -73,7 +73,7 @@
     {
       "id": "pull-request",
       "title": "Pull request and CI",
-      "description": "The change is proposed for review and continuous integration runs.",
+      "description": "The change is branched and pushed with ax git, proposed with ax pr under a human approval bound to that commit, and CI is read with ax ci. Merging stays a human action.",
       "agents": ["backend-engineer", "frontend-engineer"],
       "next": ["handoff"],
       "onFailure": "implement"

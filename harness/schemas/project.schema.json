@@ -112,6 +112,33 @@
         "max_retries": { "type": "integer", "minimum": 0, "maximum": 5 },
         "max_duration_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
       }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional facts ax git, ax pr, ax ci and ax deploy use. Declaring any of it grants nothing: every operation is still authorised per request, and no credential, token, URL, or address may appear here.",
+      "properties": {
+        "git": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "remote": { "$ref": "#/definitions/remoteName", "description": "The remote a working branch is pushed to. Defaults to origin." },
+            "default_branch": { "$ref": "#/definitions/branchName", "description": "Stated when the remote does not record its HEAD. If the remote records a different one, delivery refuses rather than choosing." }
+          }
+        },
+        "deployment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["targets"],
+          "properties": {
+            "targets": {
+              "type": "array",
+              "maxItems": 16,
+              "items": { "$ref": "#/definitions/deploymentTarget" }
+            }
+          }
+        }
+      }
     }
   },
   "definitions": {
@@ -128,6 +155,25 @@
       "maxLength": 2048,
       "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$",
       "description": "Opaque single-line command declaration; never evaluated by the validator."
+    },
+    "remoteName": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "branchName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^(?!-)(?!.*\\.\\.)(?!.*//)(?!.*@\\{)(?!.*\\.lock$)(?!.*[/.]$)[A-Za-z0-9._/-]+$"
+    },
+    "deploymentTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "environment", "provider"],
+      "description": "One place this project can be deployed to. Names a provider and, for a workflow provider, the checked-in workflow file. Carries no credential, URL, project token, or host.",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+        "environment": { "enum": ["preview", "development", "staging", "production"], "description": "production is declarable so a plan can say what it is, and ax deploy denies it in every case." },
+        "provider": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "description": "A provider without an AX adapter is denied at plan time rather than attempted." },
+        "workflow": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\\.ya?ml$", "description": "For github-actions: the file under .github/workflows/ to dispatch." }
+      }
     },
     "tool": {
       "type": "object",

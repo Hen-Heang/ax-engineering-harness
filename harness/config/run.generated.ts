@@ -36,6 +36,14 @@ export type RunRecord = {
     role?: Identifier;
   };
   profile: Identifier;
+  /**
+   * The commit the gates ran against, so a later delivery step can tell whether this run verified the code it is about to ship. clean is false when the working tree differed from that commit, in which case the run verified something no commit contains.
+   */
+  repository?: {
+    commit: string;
+    branch?: string;
+    clean: boolean;
+  };
   status?: "completed" | "failed" | "blocked" | "abandoned";
   /**
    * Omit when the duration was not measured.

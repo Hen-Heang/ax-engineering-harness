@@ -13,7 +13,7 @@
     "The resolved commands for every enabled gate.",
     "The change under test and what it is meant to do."
   ],
-  "capabilities": ["read_code", "read_docs", "run_tests", "github_read", "comment_issue_or_pr"],
+  "capabilities": ["read_code", "read_docs", "run_tests", "github_read", "read_ci", "comment_issue_or_pr"],
   "skills": ["test", "handoff"],
   "forbidden": [
     "Editing source or tests to make a gate pass.",

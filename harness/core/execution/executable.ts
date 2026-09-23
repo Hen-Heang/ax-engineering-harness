@@ -69,6 +69,15 @@ export interface ResolveExecutableOptions {
   cwd: string;
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
+  /**
+   * Whether a bare name may match a file in `cwd` before PATH on Windows.
+   *
+   * True is the cmd.exe rule, and a declared wrapper needs it: `mvnw.cmd` is written
+   * expecting to be found in the project. False is for a name this harness chose
+   * rather than read from a declaration, where a file sitting in the repository must
+   * never win — `git` means the installed git, not whatever a checkout contains.
+   */
+  searchCwd?: boolean;
 }
 
 /**
@@ -97,10 +106,16 @@ export async function resolveExecutable(
    * the Windows wrapper form a profile declares is a bare `mvnw.cmd` or
    * `gradlew.bat` that only resolves under the first rule, while the POSIX form is
    * an explicit `./mvnw` that needs no such allowance.
+   *
+   * `searchCwd: false` opts out of the Windows rule. That rule is safe only for a
+   * name a project declared: applied to a fixed program name, it would let a
+   * `git.exe` committed to a repository be started instead of git, which is the one
+   * thing the delivery allowlist must not permit.
    */
+  const searchCwd = options.searchCwd !== false;
   const roots = explicit
     ? [isAbsolute(name) ? '' : options.cwd]
-    : (platform === 'win32' ? [options.cwd, ...path] : path);
+    : (platform === 'win32' && searchCwd ? [options.cwd, ...path] : path);
 
   for (const root of roots) {
     const base = explicit

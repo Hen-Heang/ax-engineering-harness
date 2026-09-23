@@ -16,7 +16,7 @@
   ],
   "capabilities": [
     "read_code", "read_docs", "github_read", "database_metadata",
-    "edit_worktree", "run_tests", "create_branch", "create_pull_request", "comment_issue_or_pr"
+    "edit_worktree", "run_tests", "create_branch", "commit_worktree", "push_working_branch", "read_ci", "create_pull_request", "comment_issue_or_pr"
   ],
   "skills": ["investigate", "plan-feature", "implement-feature", "debug", "test", "handoff"],
   "forbidden": [
