@@ -1,8 +1,13 @@
 # Implementation plan
 
-Controlled execution roadmap: Phases 0–3 implemented through local run persistence;
-policy authorization, doctor, init, real Spring validation, and later integrations
-remain planned. The original twelve-phase foundation below remains historical context.
+Sixteen phases, all implemented: the twelve-phase foundation in the table below,
+which remains historical context, then distribution, the command namespace, and the
+two database phases that follow it. Quality gate execution and local run persistence
+have since arrived, and `ax doctor` and `ax init` ship.
+
+Still outstanding, and claimed nowhere as built: agent execution, MCP connection,
+policy enforcement at the point of access, and validating the Java/Spring profile
+against a real Spring project.
 
 The user approved the Phase 1 architecture on 2026-09-11. Work proceeds in
 bounded phases, inspecting existing code and verifying each change before the next.
