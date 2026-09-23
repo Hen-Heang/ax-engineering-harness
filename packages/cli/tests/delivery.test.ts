@@ -106,7 +106,12 @@ test('ax git refuses to execute without the preview identifier, or with a stale 
   assert.equal(ax(root, ...args, '--execute').status, 2);
   assert.equal(ax(root, ...args, '--plan', 'abcdef0123456789').status, 2, '--plan without --execute is a usage error');
   assert.equal(ax(root, ...args, '--force').status, 2, 'there is no force option');
-  assert.equal(ax(root, 'git', '--branch', 'feat/a').status, 2);
+  // Files need a message; no files at all is a push-only retry, blocked here because
+  // feat/a is not the checked-out branch.
+  assert.equal(ax(root, 'git', '--branch', 'feat/a', '--file', 'index.js').status, 2);
+  const retry = ax(root, 'git', '--branch', 'feat/a');
+  assert.equal(retry.status, 1);
+  assert.match(retry.stdout, /no-files/);
 
   const id = planId(ax(root, ...args).stdout) as string;
   writeFileSync(join(root, 'index.js'), 'export const a = 2;\n');
