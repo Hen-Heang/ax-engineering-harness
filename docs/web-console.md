@@ -82,6 +82,15 @@ definitions because that is how many the registries hold.
 - It shows no metric that was not measured. The single run record it can display is
   labelled an example, and a test asserts every displayed run is one.
 
+## Delivery workflows on the policies page
+
+The policies page shows Git workflow, PR workflow, CI inspection and Deployment,
+with each capability labelled Implemented, Requires approval, Denied or Planned. The
+labels are derived from `capabilityEnforcement()` in core, the same table `ax policy`
+prints, so the console cannot claim a boundary the CLI does not have. Production
+deployment is shown as Denied, and a test asserts it can never read otherwise. The
+console imports none of the delivery executors, and a test asserts that too.
+
 ## Structure
 
 ```text

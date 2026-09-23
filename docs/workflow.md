@@ -75,5 +75,28 @@ this repository, so the project's own practice is held to its own contract.
 
 The checker examines structure only. It cannot tell whether the claims are true.
 
+## Delivery after the cycle
+
+The lifecycle ends a task at hand-off. Nothing in it branches, commits, pushes,
+opens a pull request or deploys, and `/ax-task` reports `Delivery: not executed`.
+What happens next is a separate decision the human makes, through commands that
+each preview first and act only on an approved plan:
+
+```text
+hand-off → human decides → ax git → ax pr (approval) → ax ci → human merges → ax deploy
+```
+
+| Step | Command | Capability | Decision |
+| --- | --- | --- | --- |
+| branch, commit, push | `ax git` | `create_branch`, `commit_worktree`, `push_working_branch` | allowed |
+| pull request | `ax pr` | `create_pull_request` | requires approval bound to the plan |
+| CI | `ax ci` | `read_ci` | allowed, read-only |
+| merge | — | — | a person, outside AX |
+| preview deploy | `ax deploy` | `preview_deploy` | allowed |
+| staging deploy | `ax deploy` | `staging_deploy` | requires approval bound to the plan |
+| production deploy | — | `production_deploy` | **denied** |
+
+See [delivery](delivery.md) for what each checks and where AX's authority ends.
+
 Contracts: `harness/schemas/workflow.schema.json` and `handoff.schema.json`.
 See also [quality gates and evals](quality-and-evals.md).

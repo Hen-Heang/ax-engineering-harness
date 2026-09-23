@@ -417,6 +417,52 @@ and the adapter check fails a command rather than stopping a call. Connectors,
 drivers, credentials, statement building, SQL execution, backup and restore
 verification remain unbuilt and are claimed nowhere.
 
+## Phase 17 — controlled delivery
+
+The capability vocabulary named `create_branch`, `create_pull_request` and the
+push and deploy denials, but nothing executed or checked them: a branch, a commit, a
+pull request and a deployment were all things a person or an assistant did with raw
+tools. This phase makes each of them an AX operation that previews first, executes
+only the previewed plan, and decides every action through `authorize`.
+
+- **Vocabulary.** `create_branch` now means only creating a local working branch.
+  `commit_worktree`, `push_working_branch`, `read_ci`, `preview_deploy` and
+  `staging_deploy` were added, each decided separately. `staging_deploy` and
+  `create_pull_request` require approval. The five denials are unchanged.
+- **Approval binding.** An approval now carries the digest of the plan it was
+  granted for, and `authorize` rejects it for any other digest, so an approval for
+  one pull request or commit cannot be replayed against another.
+- **One process boundary for delivery.** `core/execution/program.ts` starts only
+  `git` or `gh`, with an argument vector and no shell. `core/git/argv.ts` is a
+  closed union of operations with no force, delete, reset, rebase or amend.
+- **Git.** `planGitDelivery` reads state, including a default branch resolved
+  from evidence and never assumed. It checks every named file for containment,
+  symlink escape, secret names and private-key content. `executeGitDelivery`
+  re-plans, compares digests, and verifies after each step. A hook that changes the
+  commit stops the push.
+- **GitHub, as an adapter.** Core defines `CodeHost`; `harness/adapters/github/`
+  implements it over `gh api`, so authentication stays with the GitHub CLI.
+- **CI** is normalised to six states, and only `passed` is a pass.
+- **Deployment** is its own domain. Targets are declared, with no credentials,
+  under `delivery.deployment.targets`. A deployment requires a clean tree, a pushed
+  commit, and a passing quality run recorded for that exact commit; quality run
+  records now carry the commit and whether the tree was clean. One provider,
+  GitHub Actions workflow dispatch, has an adapter, and its result is
+  `dispatched`, never "succeeded". Production is denied before any adapter is consulted.
+- **Records.** Delivery records live under `.ax/runs/delivery/` and are
+  schema-validated with no field that could hold a credential.
+- **Client surface.** `/ax-git`, `/ax-pr` and `/ax-deploy`; `/ax-task` ends at
+  "Delivery: not executed". Generated settings deny Claude direct push, commit,
+  rebase, branch deletion, PR creation or merge, and workflow dispatch. `ax migrate`
+  adds the new commands to an existing workspace without replacing any file.
+- The version moved to 0.3.0, because AX now performs delivery as well as verification.
+
+Implemented and tested against isolated temporary repositories with bare remotes,
+and against fake GitHub transports and fake deployment adapters. No test contacts
+GitHub, creates a pull request or deploys. **Not implemented:** merge, comments,
+other deployment providers, production deployment, and any enforcement over tools
+used outside AX. See [delivery](delivery.md).
+
 ## Verification
 
 Run `npm run check`, the CLI, and generated-type drift verification. Legacy
