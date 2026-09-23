@@ -61,11 +61,10 @@ at the root is documentation, installers, or preserved legacy code.
 - **Agent means role; skill means procedure.** Eight agent definitions and ten skill
   definitions exist as data. Definitions do not mean agents run.
 
-## Known gaps
+## Where the fuller reference lives
 
-- `docs/architecture.md` — the file this project's declaration names as its
-  architecture context — is **stale**. It describes the repository as "Phase 2
-  configuration foundation" where "only the configuration package currently exists
-  as executable functionality". Profiles, permissions, quality execution, evals,
-  runs, the CLI, and the console have all been implemented since. Treat this file as
-  the current description and `docs/architecture.md` as history until it is updated.
+`docs/architecture.md` is the canonical architecture document and goes deeper than
+this file: the per-area ownership table, the adapter boundary, the execution
+boundary, the public content boundary, and the tests that hold each rule in place.
+It was rewritten on 2026-09-23 and is current through phase 16. This file stays the
+short orientation an agent reads first.
