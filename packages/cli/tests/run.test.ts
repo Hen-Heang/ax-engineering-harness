@@ -100,3 +100,27 @@ test('a consumer closing the pipe is not reported as a crash', () => {
   assert.deepEqual(failures, ['disk full']);
   assert.deepEqual(exits, [EXIT.ok], 'and it does not exit successfully either');
 });
+
+test('a value may begin with a dash, but a flag is never taken as a value', () => {
+  const spec = { booleans: ['--execute'], values: ['--body', '--message'], maxPositionals: 0 };
+  const body = parseArgs(['--body', '- added upload\n- fixed a bug'], spec);
+  assert.ok(body.ok);
+  if (body.ok) assert.equal(body.args.value('--body'), '- added upload\n- fixed a bug');
+
+  const negative = parseArgs(['--message', '-1 is a number here, not an option'], spec);
+  assert.ok(negative.ok);
+
+  for (const argv of [['--body', '--execute'], ['--body', '--excute'], ['--message', '-x'], ['--body', '-h']]) {
+    const parsed = parseArgs(argv, spec);
+    assert.equal(parsed.ok, false, argv.join(' '));
+    if (!parsed.ok) assert.match(parsed.message, /needs a value/);
+  }
+  // Written inline, any value is taken as written.
+  const inline = parseArgs(['--message=-x'], spec);
+  assert.ok(inline.ok && inline.args.value('--message') === '-x');
+});
+
+test('a single-value flag given twice is a usage error, not a silent override', () => {
+  const parsed = parseArgs(['--message', 'a', '--message', 'b'], { values: ['--message'], maxPositionals: 0 });
+  assert.equal(parsed.ok, false);
+});

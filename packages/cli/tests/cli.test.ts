@@ -50,7 +50,7 @@ test('CLI prints help and version without touching a project', () => {
     const result = run(flag);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Usage: ax <command>/);
-    for (const command of ['init', 'doctor', 'validate', 'quality', 'policy']) {
+    for (const command of ['init', 'doctor', 'validate', 'quality', 'policy', 'git', 'pr', 'ci', 'deploy']) {
       assert.match(result.stdout, new RegExp(`\\n  ${command}\\s{2,}\\S`), `${command} is missing from help`);
     }
   }
@@ -67,9 +67,9 @@ test('CLI prints help and version without touching a project', () => {
 });
 
 test('CLI reports an unknown command on stderr, with help and a usage exit code', () => {
-  const result = run('deploy');
+  const result = run('merge');
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /Unknown command "deploy"/);
+  assert.match(result.stderr, /Unknown command "merge"/);
   assert.match(result.stderr, /Usage: ax <command>/, 'help belongs with the error that caused it');
   assert.equal(result.stdout, '', 'a usage failure is not output');
 });
@@ -85,9 +85,12 @@ test('CLI explains a single command without running it', () => {
 test('CLI prints the capability matrix and says which part of it is enforced', () => {
   const result = run('policy');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Only run_tests is enforced, and only where an agent actor asks the/);
-  assert.match(result.stdout, /Every other row is a declaration nothing yet checks./);
-  assert.match(result.stdout, /database_write\s+high\s+database\s+denied to every agent/);
+  assert.match(result.stdout, /A row is enforced only where an AX command checks it before acting/);
+  assert.match(result.stdout, /git or gh typed into a shell is unaffected/);
+  assert.match(result.stdout, /run_tests\s+medium\s+codebase\s+quality --execute\s+yes/);
+  assert.match(result.stdout, /comment_issue_or_pr\s+medium\s+github\s+declared\s+no/);
+  assert.match(result.stdout, /production_deploy\s+high\s+none\s+deploy\s+DENIED\s+denied to every agent/);
+  assert.match(result.stdout, /database_write\s+high\s+database\s+declared\s+DENIED\s+denied to every agent/);
   assert.match(result.stdout, /create_pull_request.*human approval required/);
   assert.equal(run('policy', 'extra').status, 2);
 });

@@ -1,9 +1,10 @@
 import { dirname, resolve } from 'node:path';
 import {
-  inspectClaudeMcp, inspectProject, legacyCommands, loadProject, planClaudeMigration,
-  type DoctorReport, type McpInspection, type MigrationPlan,
+  inspectClaudeMcp, inspectDelivery, inspectProject, legacyCommands, loadProject, planClaudeMigration,
+  type DeliveryReadiness, type DoctorReport, type McpInspection, type MigrationPlan,
 } from '@ax-harness/core';
 import { EXIT, type ExitCode, type Io } from '../io.js';
+import { services } from '../delivery.js';
 import { invocation } from '../invocation.js';
 import { DEFAULT_DECLARATION } from '../project.js';
 import { wrap } from '../text.js';
@@ -165,6 +166,51 @@ function renderMcp(io: Io, inspection: McpInspection): void {
   }
 }
 
+/**
+ * Delivery readiness, reported and never acted on.
+ *
+ * Informational: nothing here changes the exit code, because a project that has not
+ * set up delivery is not misconfigured. GitHub authentication is reported as
+ * available or unavailable and nothing more.
+ */
+function renderDelivery(io: Io, report: DeliveryReadiness): void {
+  const row = (label: string, value: string) => io.out(`  ${label.padEnd(22)}${value}`);
+  io.out('');
+  io.out('Git');
+  row('repository', report.git.repository === 'present'
+    ? report.git.matchesProjectRoot ? 'PRESENT' : 'PRESENT (project is not the top level)'
+    : report.git.repository === 'git-unavailable' ? 'GIT NOT INSTALLED' : 'ABSENT');
+  if (report.git.repository === 'present') {
+    row('current branch', report.git.branch ?? 'detached HEAD');
+    row('remote', report.git.remote ?? 'none');
+    const branch = report.git.defaultBranch;
+    row('default branch', branch?.status === 'known'
+      ? `${branch.name} (${branch.evidence.map(item => item.source).join(', ')})`
+      : branch?.status === 'conflict' ? 'CONFLICT between sources' : 'unknown');
+  }
+
+  io.out('');
+  io.out('GitHub');
+  row('tool', report.github.enabled ? 'enabled' : 'disabled');
+  row('authentication', report.github.authentication === 'available' ? 'available'
+    : report.github.authentication === 'not-checked' ? 'not checked' : 'unavailable');
+  row('repository', report.git.slug ?? 'not a github.com remote');
+
+  io.out('');
+  io.out('Deployment');
+  row('evidence', report.deployment.evidence.length > 0 ? report.deployment.evidence.join(', ') : 'none found');
+  if (report.deployment.targets.length === 0) row('targets', 'none declared');
+  for (const target of report.deployment.targets) {
+    row(target.id, `${target.environment} via ${target.provider}${target.adapter ? '' : ' (no adapter)'}`);
+  }
+
+  io.out('');
+  io.out('Delivery readiness');
+  for (const entry of report.rows) row(entry.workflow, `${entry.state}  ${entry.detail}`);
+  io.out('');
+  io.out('  Evidence is presence, not correctness. Nothing was committed, pushed, or deployed.');
+}
+
 export async function doctor(io: Io, args: ParsedArgs): Promise<ExitCode> {
   const file = resolve(args.positionals[0] ?? DEFAULT_DECLARATION);
   const root = resolve(dirname(file), '..');
@@ -181,5 +227,9 @@ export async function doctor(io: Io, args: ParsedArgs): Promise<ExitCode> {
   const mcp = loaded.valid ? await inspectClaudeMcp(root, loaded.config) : null;
   if (mcp) renderMcp(io, mcp);
   renderWorkspace(io, await planClaudeMigration(root));
+  if (loaded.valid) {
+    const { git, host, adapters } = services(root);
+    renderDelivery(io, await inspectDelivery({ root, project: loaded.config, actor: CLI_ACTOR, git, host, adapters }));
+  }
   return report.configuration.status === 'fail' || mcp?.mismatch ? EXIT.failure : EXIT.ok;
 }

@@ -1,11 +1,15 @@
 import { parseArgs, type ArgSpec } from './args.js';
 import { COMMAND_HELP, writeHelp, writeVersion } from './help.js';
 import { EXIT, type ExitCode, type Io } from './io.js';
+import { ci } from './commands/ci.js';
 import { claudeSkill } from './commands/claude-skill.js';
+import { deploy } from './commands/deploy.js';
 import { doctor } from './commands/doctor.js';
+import { git } from './commands/git.js';
 import { init } from './commands/init.js';
 import { migrate } from './commands/migrate.js';
 import { policy } from './commands/policy.js';
+import { pr } from './commands/pr.js';
 import { quality } from './commands/quality.js';
 import { validate } from './commands/validate.js';
 import type { ParsedArgs } from './args.js';
@@ -43,6 +47,35 @@ const COMMANDS: Record<string, Command> = {
     handler: quality,
   },
   policy: { spec: { maxPositionals: 0 }, handler: io => policy(io) },
+  git: {
+    spec: {
+      booleans: ['--execute', '--no-push'],
+      values: ['--branch', '--message', '--plan', '--remote', '--default-branch'],
+      lists: ['--file'],
+      maxPositionals: 1,
+    },
+    handler: git,
+  },
+  pr: {
+    spec: {
+      booleans: ['--execute'],
+      values: ['--title', '--body', '--base', '--head', '--commit', '--remote', '--plan', '--approved-by'],
+      maxPositionals: 1,
+    },
+    handler: pr,
+  },
+  ci: {
+    spec: { values: ['--commit', '--branch', '--remote'], maxPositionals: 1 },
+    handler: ci,
+  },
+  deploy: {
+    spec: {
+      booleans: ['--execute'],
+      values: ['--target', '--commit', '--plan', '--approved-by'],
+      maxPositionals: 1,
+    },
+    handler: deploy,
+  },
   'claude-skill': {
     spec: { booleans: ['--write', '--force'], values: ['--config-dir'], maxPositionals: 0 },
     handler: claudeSkill,
