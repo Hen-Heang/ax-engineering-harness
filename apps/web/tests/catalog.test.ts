@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { adapterIds, agentIds, evalIds, profileIds, runIds, skillIds } from '@ax-harness/core';
 import {
-  capabilities, catalog, catalogKinds, catalogSummary, entriesOfKind, findEntry, statusBreakdown,
+  capabilities, catalog, catalogKinds, catalogSummary, enforcement, entriesOfKind, findEntry, statusBreakdown,
 } from '../lib/catalog';
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -19,6 +19,9 @@ const forbidden = [
   'node:fs', 'node:child_process', 'node:process', 'fs/promises',
   'loadProject', 'resolveProject', 'checkContextFiles',
   'detectBuildSystems', 'selectBuildSystem', 'checkEvidence', 'directoryExists',
+  // Delivery execution starts git and gh. The console displays the table; it runs nothing.
+  'gitClient', 'githubHost', 'githubActionsDeployment', 'runProgram', 'readRepositoryState',
+  'executeGitDelivery', 'executePullRequest', 'executeDeployment', 'inspectDelivery',
 ];
 
 function stripComments(source: string): string {
@@ -135,4 +138,17 @@ test('status counts are derived from the declarations rather than maintained by 
       { status: 'experimental', count: catalog.profile.filter(p => p.status === 'experimental').length },
     ],
   );
+});
+
+test('the delivery workflows never show production deployment as available', () => {
+  const byId = new Map(enforcement.map(row => [row.capability.id, row]));
+  assert.equal(byId.get('production_deploy')?.executable, 'denied');
+  assert.equal(byId.get('force_push')?.executable, 'denied');
+  assert.equal(byId.get('direct_main_push')?.executable, 'denied');
+  assert.equal(byId.get('create_pull_request')?.executable, 'requires-approval');
+  assert.equal(byId.get('staging_deploy')?.executable, 'requires-approval');
+  for (const area of ['git', 'pull-request', 'ci', 'deployment']) {
+    assert.ok(enforcement.some(row => row.area === area), `no capability in ${area}`);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(enforcement)), enforcement);
 });

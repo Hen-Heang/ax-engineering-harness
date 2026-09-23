@@ -1,6 +1,7 @@
 import {
   adapterIds,
   agentIds,
+  capabilityEnforcement,
   capabilityMatrix,
   evalIds,
   getAdapter,
@@ -15,6 +16,7 @@ import {
   runIds,
   skillIds,
   workflow,
+  type CapabilityEnforcement,
   type MatrixRow,
 } from '@ax-harness/core';
 
@@ -131,6 +133,12 @@ export const catalogKinds = Object.keys(catalog) as CatalogKind[];
 
 /** The capability matrix, derived from the same definitions the policy page shows. */
 export const capabilities: MatrixRow[] = capabilityMatrix();
+
+/**
+ * Which capabilities an AX command actually checks, from the one table the CLI's
+ * `ax policy` prints too, so the console cannot describe a boundary the CLI does not.
+ */
+export const enforcement: CapabilityEnforcement[] = capabilityEnforcement();
 
 export function entriesOfKind(kind: CatalogKind): CatalogEntry[] {
   return catalog[kind];
