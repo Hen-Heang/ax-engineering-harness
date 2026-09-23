@@ -477,13 +477,15 @@ explicitly allowlisted safe files.
 The **AX Engineering Console** in `apps/web` renders an explicit allowlisted
 catalog built from the real definitions, so the site cannot drift from the harness.
 It reads no repository file, runs no command, and records no execution, and tests
-enforce that. Gate execution lives in the CLI, not here. Navigation, architecture and workflow diagrams, the configuration
-explorer, and the adoption simulator arrive in later phases; demo runs and evals
-stay labelled as examples. See [the console](docs/web-console.md).
+enforce that. Gate execution lives in the CLI, not here. Navigation, the
+architecture and workflow diagrams, the configuration explorer and the adoption
+simulator have all landed; demo runs and evals stay labelled as examples. See
+[the console](docs/web-console.md).
 
-The [implementation plan](docs/implementation-plan.md) tracks twelve phases.
-Every planned phase is implemented. What remains is execution: gate running, MCP
-connections, real runs and policy enforcement, none of which exist yet.
+The [implementation plan](docs/implementation-plan.md) tracks sixteen phases, all
+implemented. Quality gate execution and recorded runs have since arrived. What
+remains is the rest of execution: agent running, MCP connection, and policy
+enforcement at the point of access, none of which exist yet.
 
 See [architecture](docs/architecture.md), [audit](docs/repository-audit.md),
 [the preserved project index](docs/legacy-projects.md), and
