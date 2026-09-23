@@ -14,13 +14,18 @@
     { "name": "ax-debug", "purpose": "Diagnose and fix a bug", "scope": "project", "replaces": ["debug"] },
     { "name": "ax-review", "purpose": "Review a code diff", "scope": "project", "replaces": ["code-review"] },
     { "name": "ax-ui-review", "purpose": "Review frontend/UI changes", "scope": "project", "replaces": ["ui-review"] },
-    { "name": "ax-verify", "purpose": "Run AX quality verification", "scope": "project", "replaces": ["verify"] }
+    { "name": "ax-verify", "purpose": "Run AX quality verification", "scope": "project", "replaces": ["verify"] },
+    { "name": "ax-git", "purpose": "Branch, commit and push safely", "scope": "project" },
+    { "name": "ax-pr", "purpose": "Prepare and create a pull request", "scope": "project" },
+    { "name": "ax-deploy", "purpose": "Plan and start a permitted deployment", "scope": "project" }
   ],
   "notes": [
     "CLAUDE.md is a thin surface that defers to AGENTS.md rather than restating it.",
     "It additionally imports docs/claude-handoff.md, a session handoff rather than durable instruction.",
     "Every command carries the ax- prefix, so an AX command is distinguishable from the client's own or a third party's.",
     "Commands generated before 0.2.0 used generic names. `ax migrate` renames them and preserves any that were edited.",
-    "Renaming this repository into a Claude-specific harness is explicitly out of scope."
+    "Renaming this repository into a Claude-specific harness is explicitly out of scope.",
+    "/ax-git, /ax-pr and /ax-deploy call the ax CLI, which previews first and acts only on an approved plan. The generated settings deny Claude direct git push, git commit, gh pr create, gh pr merge and gh workflow run.",
+    "ax migrate adds a missing /ax-git, /ax-pr or /ax-deploy to an existing workspace and never replaces a file already at those paths."
   ]
 }

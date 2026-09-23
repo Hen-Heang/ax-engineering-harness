@@ -288,9 +288,192 @@ Unverified:
 
 Human decisions needed:
 - what only the human should decide, or "none"
+
+Delivery:
+- not executed
+
+Next:
+- run /ax-git when you want to branch, commit and push, or "none" if the change is not ready
 \`\`\`
 
 Leave no section out. "None" is an answer; an omitted section reads as a claim.
+
+This procedure never branches, commits, pushes, opens a pull request, or deploys.
+Delivery is a separate decision the human makes afterwards, through \`/ax-git\`,
+\`/ax-pr\` and \`/ax-deploy\`. Say "ready for delivery" in Status only when every
+check this project declares passed and nothing above is left for a human to decide.
+`,
+});
+
+const axGit = skill({
+  name: 'ax-git',
+  description: 'Branch, commit exactly the task\'s files, and push the working branch through the AX CLI, after approval.',
+  body: `# AX git
+
+Deliver a finished change to a working branch through \`ax git\`, which is the only
+thing that mutates git here. You choose the files and the words; AX checks them,
+shows the plan, and carries out exactly that plan.
+
+## 1. Inspect
+
+Read the state without changing it:
+
+\`\`\`bash
+git status --porcelain
+git diff --stat
+\`\`\`
+
+## 2. Choose
+
+- **Files**: only the files this task changed. Name each one. Never a directory,
+  never \`.\`, never a file you did not work on — leave unrelated edits alone and
+  mention them to the person instead.
+- **Branch**: \`<type>/<short-description>\`, where type is feat, fix, chore, docs,
+  refactor, test, perf, build, ci, style, hotfix or ax. Never the default branch.
+- **Message**: this project's commit convention, subject line at most 100 characters.
+
+## 3. Preview
+
+\`\`\`bash
+ax git --branch feat/short-description --message "feat: what changed" --file path/one --file path/two
+\`\`\`
+
+This changes nothing. Show the person the whole plan: files, branch, commit
+message, actions, policy decisions, and the \`Plan:\` identifier. If it is blocked,
+report the blockers; do not work around them.
+
+## 4. Execute, only after the person approves this plan
+
+\`\`\`bash
+ax git --execute --plan <id> --branch … --message … --file …
+\`\`\`
+
+Use exactly the same arguments as the preview. If AX says the plan changed, preview
+again and show the person the new plan; never reuse an identifier.
+
+## 5. Report
+
+Branch, commit SHA, pushed or not, and anything AX refused or stopped at.
+
+## Rules
+
+- Do not run \`git add\`, \`git commit\`, \`git push\`, \`git switch -c\` or \`git checkout -b\`
+  yourself. If \`ax\` is not installed or \`ax git\` cannot do what is needed, say so and
+  stop. Falling back to raw git is exactly what this procedure exists to prevent.
+- Never force push, never push the default branch, never reset, rebase, amend a
+  pushed commit, or delete a branch.
+- Never stage a secret, key, certificate, or \`.env\` file, and never ask AX to.
+- Approval is per plan. An approval for one plan is not approval for the next.
+`,
+});
+
+const axPr = skill({
+  name: 'ax-pr',
+  description: 'Prepare a pull request for a pushed working branch and create it through the AX CLI, after approval. Never merges.',
+  body: `# AX pull request
+
+Propose a pushed working branch for review through \`ax pr\`. Pull requests ask
+other people to act, so AX requires the person's approval for each one.
+
+## 1. Check
+
+- The branch was pushed with \`/ax-git\`, and you know its commit.
+- What \`/ax-verify\` reported for that commit. \`ax pr\` shows the recorded quality run.
+- Whether a review was done, and its result.
+
+## 2. Prepare
+
+- **Title**: the change in one line, in this project's convention.
+- **Body**: what changed and why, how it was verified (commands and outcomes),
+  and anything unverified or left for a human. Never include a secret or a token.
+
+## 3. Preview
+
+\`\`\`bash
+ax pr --title "feat: what changed" --body "…"
+\`\`\`
+
+Add \`--base <branch>\` if the target is not the default branch. Show the person the
+whole plan, including quality, policy, warnings and the \`Plan:\` identifier.
+
+## 4. Create, only after the person approves this plan
+
+\`\`\`bash
+ax pr --execute --plan <id> --approved-by "<the person's name>" --title … --body …
+\`\`\`
+
+\`--approved-by\` names the person who approved it. Never fill it in yourself before
+they have said yes to this exact plan.
+
+## 5. Report
+
+The pull request number and URL, head, base, and commit. Then \`ax ci\` shows its checks.
+
+## Rules
+
+- Never merge, never approve your own pull request, never change branch protection,
+  never bypass or re-run required checks to make them pass.
+- Do not run \`gh pr create\`, \`gh pr merge\`, or \`gh api\` yourself when \`ax pr\` can do
+  it. If AX cannot, say so and stop.
+- Pending CI is not passed. Absent CI is not passed.
+`,
+});
+
+const axDeploy = skill({
+  name: 'ax-deploy',
+  description: 'Plan and, when permitted, start a declared non-production deployment of one exact commit through the AX CLI.',
+  body: `# AX deploy
+
+Deploy one exact, pushed, verified commit to a declared target through \`ax deploy\`.
+Production is denied by AX policy and cannot be reached from here.
+
+## 1. Inspect
+
+\`\`\`bash
+ax deploy
+\`\`\`
+
+This lists the declared targets, their environments and the policy decision for
+each. Confirm with the person which target they mean. Never choose production, and
+never choose a target the person did not ask for.
+
+## 2. Check
+
+- The tree is clean and HEAD is the commit to deploy.
+- \`ax quality --execute\` passed on that commit (\`/ax-verify\`).
+- CI: \`ax ci\`. Staging requires passed.
+
+## 3. Preview
+
+\`\`\`bash
+ax deploy --target <id>
+\`\`\`
+
+Show the person the plan: target, environment, provider, commit, verification, CI,
+policy, and the \`Plan:\` identifier. If it is blocked or denied, report why and stop.
+
+## 4. Execute, only when the person asks for this plan
+
+\`\`\`bash
+ax deploy --execute --plan <id> --target <id>
+\`\`\`
+
+A staging target also needs \`--approved-by "<the person's name>"\`, given only after
+they have approved this exact plan.
+
+## 5. Report
+
+The exact result. \`DISPATCHED\` means the provider accepted the request; it is not a
+finished deployment. Check the outcome with \`ax ci\` and say what you saw.
+
+## Rules
+
+- Do not run a provider's deploy command yourself (\`vercel\`, \`gh workflow run\`,
+  \`railway\`, \`fly\`, \`kubectl\`, \`helm\`, \`terraform\`) when AX owns the target.
+- Never deploy uncommitted changes, and never report an unstarted or dispatched
+  deployment as a success.
+- Production is denied. Do not look for a way around that; tell the person it is a
+  human action outside AX.
 `,
 });
 
@@ -308,7 +491,18 @@ export const projectSkills: ClaudeSkillFile[] = [
   { path: '.claude/skills/ax-ui-review/SKILL.md', contents: axUiReview, note: 'frontend review procedure' },
   { path: '.claude/skills/ax-verify/SKILL.md', contents: axVerify, note: 'verification procedure' },
   { path: '.claude/skills/ax-task/SKILL.md', contents: axTask, note: 'end-to-end development cycle' },
+  { path: '.claude/skills/ax-git/SKILL.md', contents: axGit, note: 'branch, commit and push procedure' },
+  { path: '.claude/skills/ax-pr/SKILL.md', contents: axPr, note: 'pull request procedure' },
+  { path: '.claude/skills/ax-deploy/SKILL.md', contents: axDeploy, note: 'deployment procedure' },
 ];
+
+/**
+ * Commands added after a workspace may already have been generated.
+ *
+ * Migration adds these to an existing workspace when they are missing, and only
+ * then: a file already at one of these paths is left alone whatever it contains.
+ */
+export const ADDED_SKILLS: readonly string[] = ['ax-git', 'ax-pr', 'ax-deploy'];
 
 /**
  * The text this version generates for each command, keyed by its directory name.

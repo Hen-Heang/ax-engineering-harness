@@ -46,7 +46,8 @@ test('every generated skill can actually be invoked as one', () => {
       '.claude/skills/ax-plan/SKILL.md', '.claude/skills/ax-dev/SKILL.md',
       '.claude/skills/ax-debug/SKILL.md', '.claude/skills/ax-review/SKILL.md',
       '.claude/skills/ax-ui-review/SKILL.md', '.claude/skills/ax-verify/SKILL.md',
-      '.claude/skills/ax-task/SKILL.md',
+      '.claude/skills/ax-task/SKILL.md', '.claude/skills/ax-git/SKILL.md',
+      '.claude/skills/ax-pr/SKILL.md', '.claude/skills/ax-deploy/SKILL.md',
     ],
   );
 

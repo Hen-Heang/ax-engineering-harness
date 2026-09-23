@@ -71,6 +71,16 @@ of work. Reach for a single stage when that is all you want.
 | \`/ax-review\` | Review a code diff |
 | \`/ax-ui-review\` | Review frontend/UI changes |
 | \`/ax-verify\` | Run AX quality verification |
+| \`/ax-git\` | Branch, commit and push safely |
+| \`/ax-pr\` | Prepare and create a pull request |
+| \`/ax-deploy\` | Plan and start a permitted deployment |
+
+\`/ax-task\` never delivers anything. Branching, committing, pushing, pull requests
+and deployments happen only through \`/ax-git\`, \`/ax-pr\` and \`/ax-deploy\`, which call
+the \`ax\` CLI: each previews first and acts only on a plan a person approved. Do not
+run \`git commit\`, \`git push\`, \`gh pr create\` or a provider's deploy command directly;
+if AX cannot do something, say so rather than doing it another way. Production
+deployment is denied by AX policy.
 
 ## Useful surfaces
 
@@ -95,6 +105,13 @@ const settings = `{
       "Bash(git push --force*)",
       "Bash(git reset --hard*)",
       "Bash(git checkout -- *)",
+      "Bash(git push:*)",
+      "Bash(git commit:*)",
+      "Bash(git rebase:*)",
+      "Bash(git branch -D:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh workflow run:*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
       "Read(**/*.pem)",
