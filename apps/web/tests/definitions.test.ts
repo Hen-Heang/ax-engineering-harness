@@ -75,7 +75,8 @@ test('an adapter shows the commands it generates, from its own definition', () =
   assert.ok(project, 'the console does not render the adapter commands');
   const names = project.items.map(item => item.split(' ')[0]);
   assert.deepEqual(names.sort(), [
-    '/ax-debug', '/ax-dev', '/ax-plan', '/ax-review', '/ax-task', '/ax-ui-review', '/ax-verify',
+    '/ax-debug', '/ax-deploy', '/ax-dev', '/ax-git', '/ax-plan', '/ax-pr', '/ax-review', '/ax-task',
+    '/ax-ui-review', '/ax-verify',
   ]);
   // A renamed command says what it used to be, so a reader of an older project can
   // recognise it.

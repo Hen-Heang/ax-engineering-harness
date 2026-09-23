@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { CapabilityMatrix } from '@/components/console/capability-matrix';
+import { DeliveryWorkflows } from '@/components/console/delivery-workflows';
 import { PageHeader } from '@/components/console/page-header';
 import { SourceBlock } from '@/components/console/source-block';
-import { capabilities, catalog } from '@/lib/catalog';
+import { capabilities, catalog, enforcement } from '@/lib/catalog';
 
 export const metadata: Metadata = {
   title: 'Policies · AX Engineering Console',
@@ -15,6 +16,7 @@ export default function PoliciesPage() {
   const approval = capabilities.filter(row => row.capability.humanApproval);
   const editors = capabilities.find(row => row.capability.id === 'edit_worktree')?.agents ?? [];
   const policy = catalog.policy[0];
+  const enforcedCount = enforcement.filter(row => row.enforcedBy.length > 0).length;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
@@ -25,14 +27,22 @@ export default function PoliciesPage() {
           people. {editors.length} of {roles.length} roles may change a file.
         </p>
         <p>
-          <strong className="font-medium text-foreground">One capability is now enforced.</strong>{' '}
-          The quality executor checks{' '}
-          <code className="font-mono text-xs">run_tests</code> before running anything, so an
-          agent role without it runs no command. Every other row is still only a declaration:
-          it opens no connection and constrains no tool, and must not be mistaken for a
-          security boundary.
+          <strong className="font-medium text-foreground">
+            {enforcedCount} of {enforcement.length} capabilities are checked by an AX command.
+          </strong>{' '}
+          The quality executor checks <code className="font-mono text-xs">run_tests</code>;{' '}
+          <code className="font-mono text-xs">ax git</code>, <code className="font-mono text-xs">ax pr</code>,{' '}
+          <code className="font-mono text-xs">ax ci</code> and <code className="font-mono text-xs">ax deploy</code>{' '}
+          check the delivery capabilities before touching git, GitHub, or a provider. The rest
+          are declarations. Nothing here constrains a tool used outside AX: git or gh typed
+          into a shell is unaffected, so this is a boundary only for work that goes through AX.
         </p>
       </PageHeader>
+
+      <section className="flex min-w-0 flex-col gap-3" aria-labelledby="delivery">
+        <h2 id="delivery" className="text-sm font-semibold tracking-tight">Delivery workflows</h2>
+        <DeliveryWorkflows rows={enforcement} />
+      </section>
 
       <section className="flex min-w-0 flex-col gap-3" aria-labelledby="matrix">
         <h2 id="matrix" className="text-sm font-semibold tracking-tight">Capability matrix</h2>
