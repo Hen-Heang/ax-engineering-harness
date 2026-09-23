@@ -146,7 +146,11 @@ test('context check detects missing files, directories, and symlink escape', asy
   await mkdir(outside);
   await writeFile(join(outside, 'secret.md'), 'not to be loaded');
   const config = fixture();
-  config.context.architecture = 'missing.md';
+  // One reference at a time is the point here, so the repository's other declared
+  // context files are dropped rather than recreated inside the temporary root. This
+  // test is about what the checker does with a path, not about how many documents
+  // this repository happens to declare.
+  config.context = { architecture: 'missing.md' };
   assert.equal((await checkContextFiles(config, root))[0]?.code, 'context.unavailable');
   await mkdir(join(root, 'directory.md'));
   config.context.architecture = 'directory.md';
