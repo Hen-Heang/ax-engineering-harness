@@ -531,9 +531,10 @@ The public **AX Engineering Console** (`apps/web`) that first showed these views
 retired on 2026-11-30, when Axweft took them over. Its last version is the tag
 `archive/web-console-v0.3.0`, and [its documentation](docs/web-console.md) is kept as a
 record. Its public role passes to the static [showcase](docs/showcase.md)
-(`apps/showcase`), live at https://ax-engineering-harness.henheang.site: a landing page
-and the same reference views, exported as plain files with no server, records or AI, and
-tested to stay that way.
+(`apps/showcase`), live at https://ax-engineering-harness.henheang.site: a product page
+with real screenshots (synthetic data), features with their limits, an interactive demo
+with no AI calls, a getting-started guide, a capability roadmap and the same reference
+views, exported as plain files with no server, records or AI, and tested to stay that way.
 
 The [implementation plan](docs/implementation-plan.md) tracks sixteen phases, all
 implemented. Quality gate execution and recorded runs have since arrived. What
