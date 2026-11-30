@@ -54,6 +54,11 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   diagrams with a full text alternative, pages for every building block, a
   configuration explorer, quality, evals, runs, adoption with a stack simulator, and
   docs. Tests assert the console can reach no repository file.
+- **AX Workbench (Experimental).** `npm run workbench` starts a local-only task
+  workspace on `127.0.0.1`: register local repositories, create tasks whose phase
+  follows the harness lifecycle, and keep them between sessions in a per-user data
+  directory outside any repository. It runs no AI client and no command. See
+  [the workbench](docs/workbench.md).
 
 The harness **runs the quality gates a project declares** through
 `ax quality --execute`, and **carries out Git, pull request and deployment plans** a
@@ -434,6 +439,7 @@ harness/evals/        Evaluation definitions
 harness/runs/         Example run records, never real executions
 packages/cli/         The `ax` command, its tests, and its stack fixtures
 apps/web/             AX Engineering Console, rendering the allowlisted catalog
+apps/workbench/       AX Workbench, a local-only task workspace (never deployed)
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface

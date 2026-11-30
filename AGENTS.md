@@ -26,6 +26,9 @@ Read `docs/implementation-plan.md` and the current package instructions before c
   adoption as an argument the CLI passes, never as an import core makes.
 - `@ax-harness/cli` and `@ax-harness/web` both depend on `@ax-harness/core`, and
   core depends on neither. Do not put CLI or console code in the core package.
+- `apps/workbench` is a local-only application that reads the person's records and
+  registered project roots. Never deploy it, never bind it beyond 127.0.0.1, and never
+  let `apps/web` import it. See `docs/workbench.md`.
 - Agent means role; skill means procedure. Do not introduce automatic parallel
   agent execution merely because multiple roles are defined.
 - JSON Schema is authoritative for configuration. Regenerate types after edits.
