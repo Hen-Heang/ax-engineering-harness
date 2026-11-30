@@ -4,7 +4,7 @@ import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Pencil, Undo2 } from 'lucide-react';
 import type { AcceptanceCheck, TaskRecord } from '@ax-harness/core';
-import { Button } from '@/components/ui/button';
+import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea, TextInput } from '@/components/fields';
 import { send } from '@/lib/client/api';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalog, catalogKinds } from '../lib/catalog';
-import { detailFor, detailsOfKind } from '../lib/definitions';
+import { catalog, catalogKinds } from '../src/lib/catalog';
+import { detailFor, detailsOfKind } from '../src/lib/definitions';
 
 test('every catalog entry has a detail, and the detail keeps its identity', () => {
   for (const kind of catalogKinds) {

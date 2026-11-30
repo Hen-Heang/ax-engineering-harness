@@ -6,6 +6,7 @@
   "workspaces": [
     "harness",
     "packages/cli",
+    "packages/reference",
     "apps/workbench"
   ],
   "engines": {
@@ -17,8 +18,8 @@
     "workbench": "npm run axweft --",
     "dev": "npm run build --workspace @ax-harness/core && npm run dev --workspace @ax-harness/workbench",
     "build": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run build --workspace @ax-harness/workbench",
-    "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/workbench",
-    "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/workbench",
+    "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/reference && npm run typecheck --workspace @ax-harness/workbench",
+    "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/reference && npm run test --workspace @ax-harness/workbench",
     "lint": "npm run lint --workspace @ax-harness/workbench",
     "e2e": "npm run e2e --workspace @ax-harness/workbench",
     "check": "npm run build && npm run typecheck && npm run lint && npm test && npm run e2e",

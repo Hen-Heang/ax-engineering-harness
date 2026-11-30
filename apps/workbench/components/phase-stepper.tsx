@@ -1,6 +1,6 @@
 import { ChevronRight, Circle, CircleCheck, CircleDot } from 'lucide-react';
 import { groupIndexOf, PHASE_GROUPS } from '@/lib/phase-groups';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 
 /**
  * Where the task stands, as seven working phases. The exact lifecycle state is spelled

@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import { adapterIds, agentIds, evalIds, profileIds, runIds, skillIds } from '@ax-harness/core';
 import {
   capabilities, catalog, catalogKinds, catalogSummary, enforcement, entriesOfKind, findEntry, statusBreakdown,
-} from '../lib/catalog';
+} from '../src/lib/catalog';
 
-const appRoot = fileURLToPath(new URL('../', import.meta.url));
+const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const statuses = new Set(['implemented', 'experimental', 'planned']);
 
 /**
@@ -83,12 +83,9 @@ test('an unknown kind or identifier reaches no data', () => {
 });
 
 test('the engineering reference never imports anything that reads the filesystem', async () => {
-  const files = [
-    ...await sourceFiles(join(appRoot, 'app', 'engineering')),
-    ...['catalog.ts', 'definitions.ts', 'graph-types.ts', 'graph.ts', 'simulation.ts'].map(name => join(appRoot, 'lib', name)),
-    ...await sourceFiles(join(appRoot, 'components', 'console')),
-  ];
-  assert.ok(files.length > 0, 'expected source files to scan');
+  // The whole package: its catalog and definitions, its views and its components.
+  const files = await sourceFiles(join(packageRoot, 'src'));
+  assert.ok(files.length >= 35, `expected the package's sources to scan, found ${files.length}`);
   for (const file of files) {
     const code = stripComments(await readFile(file, 'utf8'));
     for (const token of forbidden) {

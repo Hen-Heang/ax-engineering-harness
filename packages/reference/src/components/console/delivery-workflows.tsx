@@ -1,5 +1,5 @@
 import type { CapabilityEnforcement, DeliveryArea } from '@ax-harness/core';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '../ui/badge';
 
 /**
  * The delivery workflows, grouped from the enforcement table itself.

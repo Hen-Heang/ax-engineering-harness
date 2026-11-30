@@ -21,8 +21,14 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 - `harness/core/**` may import adapter *definitions* (`adapters/*/adapter.json`,
   which are catalog data) but never adapter *behaviour*. A vendor surface reaches an
   adoption as an argument the CLI passes, never as an import core makes.
-- `@ax-harness/cli` and `@ax-harness/workbench` both depend on `@ax-harness/core`, and
-  core depends on neither. Do not put CLI or application code in the core package.
+- `@ax-harness/cli`, `@ax-harness/reference` and `@ax-harness/workbench` depend on
+  `@ax-harness/core`, and core depends on none of them. Do not put CLI or application
+  code in the core package.
+- `packages/reference` (`@ax-harness/reference`) holds the read-only engineering
+  reference: the allowlisted catalog, its views and the UI primitives. It must stay
+  pure — no server code, no filesystem access at run time, no records — because a
+  static public showcase may render it. Apps import it by subpath, never through a
+  barrel, so a client component cannot pull the catalog in by accident.
 - `apps/workbench` is **Axweft**, the one application: a local-only workspace that reads
   the person's records and registered project roots, with the read-only engineering
   reference under `/engineering`. Never deploy it, never bind it beyond 127.0.0.1, and

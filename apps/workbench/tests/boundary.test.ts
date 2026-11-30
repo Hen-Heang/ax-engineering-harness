@@ -46,9 +46,14 @@ function stripTypeImports(text: string): string {
   return text.replace(/import\s+type\s[\s\S]*?from\s*['"][^'"]+['"]/g, '');
 }
 
+const referenceSource = join(repoRoot, 'packages', 'reference', 'src');
+
 async function resolveLocal(fromFile: string, specifier: string): Promise<string | null> {
   let base: string;
   if (specifier.startsWith('@/')) base = join(appRoot, specifier.slice(2));
+  // The shared reference package is followed too, or a client component could reach
+  // the harness through it unseen. Its subpaths map onto src/ one to one.
+  else if (specifier.startsWith('@ax-harness/reference/')) base = join(referenceSource, specifier.slice('@ax-harness/reference/'.length));
   else if (specifier.startsWith('.')) base = join(dirname(fromFile), specifier);
   else return null;
   for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
@@ -68,7 +73,10 @@ async function resolveLocal(fromFile: string, specifier: string): Promise<string
  * brought its catalog, graph and simulation modules here, so it applies here too.
  */
 test('no client component reaches the harness, server modules or Node built-ins through another module', async () => {
-  const files = [...(await sources(join(appRoot, 'components'))), ...(await sources(join(appRoot, 'app'))), ...(await sources(join(appRoot, 'lib')))];
+  const files = [
+    ...(await sources(join(appRoot, 'components'))), ...(await sources(join(appRoot, 'app'))), ...(await sources(join(appRoot, 'lib'))),
+    ...(await sources(referenceSource)),
+  ];
   let checked = 0;
   for (const file of files) {
     if (!/^\s*['"]use client['"]/.test(await readFile(file, 'utf8'))) continue;
@@ -106,7 +114,7 @@ test('the retired public console and its deployment configuration stay gone', as
     assert.equal(existsSync(join(repoRoot, path)), false, `${path} must not exist`);
   }
   const root = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')) as { workspaces: string[] };
-  assert.deepEqual(root.workspaces, ['harness', 'packages/cli', 'apps/workbench']);
+  assert.deepEqual(root.workspaces, ['harness', 'packages/cli', 'packages/reference', 'apps/workbench']);
   for (const workspace of root.workspaces) {
     const manifest = JSON.parse(await readFile(join(repoRoot, workspace, 'package.json'), 'utf8')) as { scripts?: Record<string, string> };
     assert.equal(manifest.scripts?.['vercel-build'], undefined, `${workspace} declares a deployment build`);
