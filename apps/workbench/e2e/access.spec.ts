@@ -3,7 +3,7 @@ import { ORIGIN, TOKEN, unlock } from './support';
 
 test.describe('access', () => {
   test('every page is locked until the launcher link is opened', async ({ page }) => {
-    for (const path of ['/', '/projects', '/tasks', '/projects/anything', '/tasks/anything']) {
+    for (const path of ['/', '/projects', '/tasks', '/projects/anything', '/tasks/anything', '/engineering', '/engineering/config', '/engineering/config/invalid/invalid']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(403);
       await expect(page.getByText('Open the workbench with the link its launcher printed.')).toBeVisible();

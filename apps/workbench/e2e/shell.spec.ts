@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test('only implemented screens are links; planned ones say so and cannot be focused', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const name of ['Home', 'Tasks', 'Projects', 'AI Sessions', 'Prompt Library']) await expect(nav.getByRole('link', { name })).toBeVisible();
+  for (const name of ['Home', 'Tasks', 'Projects', 'AI Sessions', 'Prompt Library', 'Engineering']) await expect(nav.getByRole('link', { name })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
   for (const name of ['Workflows', 'Changes', 'Verification', 'Connections', 'Knowledge']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);

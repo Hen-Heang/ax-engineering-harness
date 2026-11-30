@@ -11,7 +11,7 @@ function Brand() {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-sidebar-primary text-[0.625rem] font-bold text-sidebar-primary-foreground">AX</span>
-      <span className="truncate collapsed:sr-only">AX Workbench</span>
+      <span className="truncate collapsed:sr-only">Axweft</span>
     </Link>
   );
 }

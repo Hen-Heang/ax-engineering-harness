@@ -29,6 +29,12 @@ const GROUPS: { label: string; items: Item[] }[] = [
     ],
   },
   {
+    label: 'Reference',
+    items: [
+      { label: 'Engineering', Icon: Library, href: '/engineering', match: path => path === '/engineering' || path.startsWith('/engineering/') },
+    ],
+  },
+  {
     label: 'Tools',
     items: [
       { label: 'Changes', Icon: FileDiff },
