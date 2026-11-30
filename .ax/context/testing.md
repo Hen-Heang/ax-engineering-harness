@@ -66,11 +66,9 @@ this project's declaration.
 
 - `lint` only runs on `apps/workbench`; `@ax-harness/core` and `@ax-harness/cli`
   declare no lint script. A green lint run says nothing about those two.
-- Most verification has been on Windows. On macOS (2026-11-30, Node 24.7.0) four core
-  tests fail on a clean `main`: three that simulate Windows executable resolution and
-  `what init generates … passes the doctor`, whose build gate reads `not-installed`.
-  They are platform assumptions in the tests, not regressions; `npm test` stops at
-  them, so the CLI and Axweft suites must be run with `--workspace` there. Linux has
-  not been verified.
+- Verified on Windows and, since 2026-11-30, on macOS (Node 24.7.0), where the full
+  `npm run check` passes. Two core tests that launch `cmd.exe` are skipped off Windows.
+  Simulated-platform tests resolve with the requested platform's rules, so a Windows
+  lookup needs no execute bit on a POSIX host. Linux has not been verified.
 - A gate that is unavailable, disabled, or unrun is reported as such. It is never
   reported as passed, and failures are never suppressed to make CI green.
