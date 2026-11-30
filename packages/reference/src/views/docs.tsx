@@ -11,7 +11,7 @@ const quickStart = [
   { command: 'ax validate', detail: 'Resolve a project declaration and check its context references.' },
   { command: 'ax quality', detail: 'Plan the gates for a project. Runs none of them.' },
   { command: 'ax policy', detail: 'Print the capability matrix from the definitions.' },
-  { command: 'npm run check', detail: 'Build, typecheck, lint, test every package, and build the console.' },
+  { command: 'npm run check', detail: 'Build, typecheck, lint and test every package, then run the browser tests.' },
 ];
 
 const topics = [
@@ -68,7 +68,7 @@ export function DocsView({ base }: { base: string }) {
         </h2>
         <div className="rounded-lg border bg-card px-4 py-3">
           <p className="text-sm text-muted-foreground text-pretty">
-            The CLI now lives in its own package beside the shared core and web console.
+            The CLI now lives in its own package beside the shared core and Axweft.
             Installers build and link it locally, and the Claude Code starter pack is
             supplied through an adapter rather than imported by the vendor-neutral core.
             This makes the harness easier to try in another repository while keeping
@@ -83,8 +83,8 @@ export function DocsView({ base }: { base: string }) {
       <section className="flex flex-col gap-3" aria-labelledby="topics">
         <h2 id="topics" className="text-sm font-semibold tracking-tight">Topics</h2>
         <p className="max-w-2xl text-sm text-muted-foreground text-pretty">
-          Each topic has a page in this console and an authoritative document in the
-          repository. The document is the source of record; this console renders the
+          Each topic has a page in this reference and an authoritative document in the
+          repository. The document is the source of record; this reference renders the
           definitions those documents describe.
         </p>
         <ul className="flex flex-col gap-px overflow-hidden rounded-lg border bg-border">

@@ -25,7 +25,7 @@ export function QualityView(_props: { base: string }) {
           disabled.
         </p>
         <p>
-          <strong className="font-medium text-foreground">This console runs nothing.</strong>{' '}
+          <strong className="font-medium text-foreground">This reference runs nothing.</strong>{' '}
           The harness can run these gates from the command line, with{' '}
           <code className="font-mono text-xs">ax run --execute</code>, after checking that
           the acting role holds the capability to do so. Reporting is the default, and
