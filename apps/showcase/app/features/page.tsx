@@ -42,7 +42,7 @@ export default function FeaturesPage() {
       </nav>
       <div className="mx-auto flex max-w-6xl flex-col px-4 pb-16 lg:px-6">
         {FEATURES.map((feature, index) => (
-          <section key={feature.id} id={feature.id} aria-labelledby={`${feature.id}-title`} className="grid scroll-mt-20 grid-cols-1 gap-8 border-t py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <section key={feature.id} id={feature.id} aria-labelledby={`${feature.id}-title`} className={`grid scroll-mt-20 grid-cols-1 gap-8 border-t py-12 ${feature.screen ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]' : ''}`}>
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-xs text-muted-foreground">{String(index + 1).padStart(2, '0')}</span>
@@ -50,7 +50,7 @@ export default function FeaturesPage() {
               </div>
               <h2 id={`${feature.id}-title`} className="text-xl font-semibold tracking-tight">{feature.title}</h2>
               <p className="text-[0.9375rem] text-muted-foreground">{feature.summary}</p>
-              <dl className="grid grid-cols-1 gap-4 pt-2">
+              <dl className={`grid grid-cols-1 gap-4 pt-2 ${feature.screen ? '' : 'sm:grid-cols-2 lg:grid-cols-4 lg:gap-8'}`}>
                 {ROWS.map(([key, label]) => (
                   <div key={key} className="grid grid-cols-1 gap-1">
                     <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
@@ -59,11 +59,7 @@ export default function FeaturesPage() {
                 ))}
               </dl>
             </div>
-            {feature.screen ? <Screenshot id={feature.screen} className="self-start" /> : (
-              <div className="hidden self-start rounded-lg border border-dashed p-6 text-sm text-muted-foreground lg:block">
-                No screenshot: this capability is mostly a behaviour rather than a screen.
-              </div>
-            )}
+            {feature.screen ? <Screenshot id={feature.screen} className="self-start" /> : null}
           </section>
         ))}
       </div>

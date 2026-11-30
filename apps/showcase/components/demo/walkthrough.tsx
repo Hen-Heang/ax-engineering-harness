@@ -86,7 +86,7 @@ export function Walkthrough() {
       <section aria-labelledby="demo-step-title" className="flex min-w-0 flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
         <header className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">Step {step + 1} of {STEPS.length}</p>
-          <h2 id="demo-step-title" ref={heading} tabIndex={-1} className="text-lg font-semibold tracking-tight outline-none">{current.title}</h2>
+          <h2 id="demo-step-title" ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold tracking-tight outline-none">{current.title}</h2>
           <p className="max-w-2xl text-sm text-muted-foreground text-pretty">{current.does}</p>
         </header>
 
