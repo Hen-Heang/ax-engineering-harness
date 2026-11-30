@@ -87,7 +87,7 @@ test('a Claude Code session: first turn, follow-up in the same conversation, the
   assert.equal(invocations[0]!.prompt, 'Investigate the order service.');
   assert.ok(!invocations[0]!.args.includes('--resume'));
   assert.ok(invocations.every(call => !call.args.some(arg => arg.includes('Investigate') || arg.includes('Refunds'))), 'prompts go over stdin, never argv');
-  assert.deepEqual(invocations[1]!.args.slice(7, 9), ['--resume', '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0']);
+  assert.deepEqual(invocations[1]!.args.slice(10, 12), ['--resume', '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0']);
   assert.ok(invocations[2]!.args.includes('--json-schema'));
   assert.equal(await realpath(invocations[0]!.cwd), repo, 'the client runs in the project root');
   assert.ok(invocations.every(call => call.env['ANTHROPIC_API_KEY'] === null && call.env['AX_WORKBENCH_TOKEN'] === null));

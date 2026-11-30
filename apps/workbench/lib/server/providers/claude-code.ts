@@ -122,10 +122,25 @@ export interface ClaudeTurn {
 }
 
 /** Flags that must never appear, whatever changes later. Checked by the tests. */
-export const FORBIDDEN_FLAGS = ['--bare', '--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', 'bypassPermissions', 'acceptEdits', '--add-dir'];
+export const FORBIDDEN_FLAGS = ['--bare', '--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', 'bypassPermissions', 'acceptEdits', '--add-dir', '--mcp-config'];
+
+/**
+ * The only built-in tools a read-only session has. Plan mode alone is not enough: a
+ * live run showed it running `npm test` through Bash (approved by the person's own
+ * allow rules) and writing its plan file under ~/.claude/plans. With `--tools` the
+ * other built-ins do not exist in the session, whatever the person's settings allow.
+ */
+export const READ_ONLY_TOOLS = 'Read,Grep,Glob';
 
 export function claudeArgs(turn: ClaudeTurn): string[] {
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'plan'];
+  const args = [
+    '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+    '--permission-mode', 'plan',
+    '--tools', READ_ONLY_TOOLS,
+    // No --mcp-config, so no MCP server is loaded: a person's MCP tools can write to
+    // other services, and their allow rules could approve them.
+    '--strict-mcp-config',
+  ];
   if (turn.resume !== null) {
     if (!CONVERSATION_ID.test(turn.resume)) throw new Error('Refusing to resume a conversation with an unexpected identifier.');
     args.push('--resume', turn.resume);

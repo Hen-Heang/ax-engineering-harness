@@ -14,12 +14,15 @@ const appRoot = fileURLToPath(new URL('../', import.meta.url));
 
 test('arguments are a fixed read-only vector, never carrying the prompt', () => {
   const first = claudeArgs({ resume: null, structured: false });
-  assert.deepEqual(first, ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'plan']);
+  assert.deepEqual(first, [
+    '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+    '--permission-mode', 'plan', '--tools', 'Read,Grep,Glob', '--strict-mcp-config',
+  ]);
 
   const resumed = claudeArgs({ resume: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', structured: true });
-  assert.deepEqual(resumed.slice(7, 9), ['--resume', '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0']);
-  assert.equal(resumed[9], '--json-schema');
-  assert.deepEqual(JSON.parse(resumed[10]!), RESULT_OUTPUT_SCHEMA);
+  assert.deepEqual(resumed.slice(10, 12), ['--resume', '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0']);
+  assert.equal(resumed[12], '--json-schema');
+  assert.deepEqual(JSON.parse(resumed[13]!), RESULT_OUTPUT_SCHEMA);
 
   for (const args of [first, resumed]) {
     for (const flag of FORBIDDEN_FLAGS) assert.ok(!args.includes(flag), `${flag} must never be passed`);
@@ -43,7 +46,7 @@ test('no provider source passes a forbidden flag, reads credentials, or uses a s
   // The argument builder is the only place flags are chosen; it names none of the forbidden ones.
   const source = await readFile(join(appRoot, 'lib', 'server', 'providers', 'claude-code.ts'), 'utf8');
   // A Windows checkout may have CRLF line endings.
-  const builder = /export function claudeArgs[\s\S]*?\r?\n}\r?\n/.exec(source)?.[0] ?? '';
+  const builder = (/export function claudeArgs[\s\S]*?\r?\n}\r?\n/.exec(source)?.[0] ?? '').replace(/\/\/.*$/gm, '');
   assert.ok(builder.length > 0);
   for (const flag of FORBIDDEN_FLAGS) assert.ok(!builder.includes(flag), `claudeArgs mentions ${flag}`);
 });
