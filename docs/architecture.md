@@ -30,9 +30,9 @@ Three npm workspaces. The dependency direction is the architecture:
            quality, workflow, evals, runs)
                     ▲
         ┌───────────┴───────────┐
-   @ax-harness/cli       @ax-harness/web
-   (the ax command)         (the console)
-     packages/cli             apps/web
+   @ax-harness/cli       @ax-harness/workbench
+   (the ax command)       (Axweft, local only)
+     packages/cli            apps/workbench
 ```
 
 Core depends on neither. Both depend on core. A vendor surface reaches core as an
@@ -110,13 +110,16 @@ This is the boundary most easily overstated, so it is stated exactly.
 
 A gate that is unavailable, disabled, or unrun is reported as such, never as passed.
 
-## Public content boundary
+## Engineering reference boundary
 
-`apps/web/lib/catalog.ts` is an explicit allowlist. A definition not turned into an
-entry there cannot reach the browser. Displayed source is serialized from the loaded
+`apps/workbench/lib/catalog.ts` is an explicit allowlist. A definition not turned into
+an entry there cannot reach the browser. Displayed source is serialized from the loaded
 definition rather than read from a path, so there is no file path a request could
-influence. The console performs no filesystem access at request time and exposes no
-server action that could read arbitrary repository files.
+influence. The engineering reference performs no filesystem access at request time and
+exposes no server action that could read arbitrary repository files. It sits behind
+Axweft's local access guard; there is no public deployment. The public console that
+first rendered this catalog (`apps/web`) was retired on 2026-11-30 and is kept as the
+tag `archive/web-console-v0.3.0`.
 
 The harness reaches the filesystem in its loader, resolver and detection helpers, so
 a client component importing it would drag `node:fs` into the browser bundle.
@@ -156,7 +159,8 @@ silently while the build keeps working.
 - `harness/tests/boundaries.test.ts` — core imports adapter definitions, never
   adapter behaviour, and names no vendor directory.
 - `packages/cli/tests/boundaries.test.ts` — the CLI/core direction.
-- `apps/web/tests/boundary.test.ts` — the public content boundary.
+- `apps/workbench/tests/boundary.test.ts` and `catalog.test.ts` — the local-only and
+  engineering reference boundaries, including that no public deployment returns.
 - `harness/tests/schema-types.test.ts` — generated types must not drift from the
   schemas. Regenerate with
   `npm run generate:types --workspace @ax-harness/core`; never edit

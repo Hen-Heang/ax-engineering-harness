@@ -32,14 +32,16 @@ at the root is documentation, installers, or preserved legacy code.
 - `packages/cli/` — `@ax-harness/cli`. The `ax` command, one file per subcommand in
   `src/commands/`: `init`, `doctor`, `validate`, `quality`, `migrate`, `policy`,
   `claude-skill`. It is the only place that turns core results into terminal output.
-- `apps/web/` — `@ax-harness/web`. Next.js 16 App Router console, 16 routes under
-  `app/`, presentation components in `components/console/` and shadcn-style
-  primitives in `components/ui/`. It reads the harness through `lib/definitions.ts`
-  and `lib/catalog.ts`, never the filesystem.
+- `apps/workbench/` — `@ax-harness/workbench`, **Axweft**, the only application.
+  Next.js 16 App Router, local only (`127.0.0.1`, per-run access secret, never
+  deployed). The workspace screens read and write the person's own records; the
+  read-only engineering reference under `/engineering` reads the harness through
+  `lib/definitions.ts` and `lib/catalog.ts`, never the filesystem. The public console
+  (`apps/web`) was retired on 2026-11-30 and is the tag `archive/web-console-v0.3.0`.
 
 ## Decisions that shape everything else
 
-- **Core depends on neither the CLI nor the console; both depend on core.** Core may
+- **Core depends on neither the CLI nor Axweft; both depend on core.** Core may
   import adapter *definitions* (`adapters/*/adapter.json`, catalog data) but never
   adapter *behaviour*. This is enforced by `harness/tests/boundaries.test.ts` and
   `packages/cli/tests/boundaries.test.ts`, not merely asserted in prose.
@@ -51,9 +53,9 @@ at the root is documentation, installers, or preserved legacy code.
 - **Validation never executes anything.** Resolving a profile, planning quality, and
   running `doctor` are filesystem lookups. Commands run only under
   `ax quality --execute`.
-- **The console renders a compiled allowlisted catalog.** `apps/web/next.config.ts`
-  records that there is no request-time filesystem access and no server action that
-  could read arbitrary repository files.
+- **The engineering reference renders a compiled allowlisted catalog.** There is no
+  request-time filesystem access in it and no server action that could read arbitrary
+  repository files; `apps/workbench/tests/catalog.test.ts` enforces that.
 - **Agent means role; skill means procedure.** Eight agent definitions and ten skill
   definitions exist as data. Definitions do not mean agents run.
 

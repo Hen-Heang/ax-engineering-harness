@@ -72,7 +72,7 @@ test('an adapter shows the commands it generates, from its own definition', () =
   assert.ok(claude);
 
   const project = claude.sections.find(section => section.label === 'Commands in a project');
-  assert.ok(project, 'the console does not render the adapter commands');
+  assert.ok(project, 'the engineering reference does not render the adapter commands');
   const names = project.items.map(item => item.split(' ')[0]);
   assert.deepEqual(names.sort(), [
     '/ax-debug', '/ax-deploy', '/ax-dev', '/ax-git', '/ax-plan', '/ax-pr', '/ax-review', '/ax-task',
