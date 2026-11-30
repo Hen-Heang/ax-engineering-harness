@@ -1,6 +1,10 @@
 /** Every page the showcase publishes, written out so a page added without a check shows in a diff. */
 export const ROUTES = [
   '/',
+  '/features/',
+  '/demo/',
+  '/getting-started/',
+  '/roadmap/',
   '/reference/',
   '/reference/architecture/',
   '/reference/workflow/',
