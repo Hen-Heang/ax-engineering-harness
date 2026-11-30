@@ -39,7 +39,7 @@ export default async function HomePage() {
         <PageTitle description="Pick up where you left off.">Home</PageTitle>
         <Unreadable records={[...unreadable, ...unreadableTasks]} />
         {projects.length > 0 ? (
-          <Section title="New task" id="capture-heading">
+          <Section title="Start a task" id="capture-heading">
             <QuickCapture projects={projects.map(({ id, name }) => ({ id, name }))} defaultProjectId={current?.projectId ?? null} />
           </Section>
         ) : null}

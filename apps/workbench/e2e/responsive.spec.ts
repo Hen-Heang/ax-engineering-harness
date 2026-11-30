@@ -34,7 +34,8 @@ test('every screen fits the viewport', async ({ page }, info) => {
     task: { title: '주문 취소 기능 추가: a task title long enough to wrap on a narrow phone screen', checks: ['배송된 주문은 취소할 수 없습니다 — a check long enough to need wrapping'] },
   });
 
-  const screens = [['home', '/'], ['tasks', '/tasks'], ['projects', '/projects'], ['project', `/projects/${project.id}`], ['task', `/tasks/${task!.id}`], ['sessions', '/sessions'], ['prompts', '/prompts'], ['settings', '/settings']] as const;
+  // The task screen comes last: the editor check below continues on it.
+  const screens = [['home', '/'], ['tasks', '/tasks'], ['projects', '/projects'], ['sessions', '/sessions'], ['prompts', '/prompts'], ['settings', '/settings'], ['project', `/projects/${project.id}`], ['task', `/tasks/${task!.id}`]] as const;
   for (const [label, path] of screens) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
