@@ -52,11 +52,11 @@ test('an unknown address is a 404 page, not an error', async ({ page }) => {
 test('the reference navigation reaches every section and marks where you are', async ({ page }) => {
   await page.goto('/reference/');
   const nav = page.getByRole('navigation', { name: 'Reference sections' }).filter({ visible: true });
-  // Below 1024 px the sections sit in a disclosure above the page, which keeps its state
-  // across navigation; open it only when it is closed.
-  const menu = page.locator('aside details');
+  // Below 1024 px the sections sit behind a button naming the current section. It closes
+  // after navigation; open it only when it is closed.
+  const menu = page.getByRole('button', { name: /^Reference sections/ });
   const openMenu = async () => {
-    if (await menu.isVisible() && (await menu.getAttribute('open')) === null) await menu.locator('summary').click();
+    if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) === 'false') await menu.click();
   };
   await openMenu();
   await nav.getByRole('link', { name: 'Evals', exact: true }).click();
