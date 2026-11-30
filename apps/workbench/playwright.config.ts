@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
-import { HOME, ORIGIN, PORT, TOKEN } from './e2e/support';
+import { FAKE_CLAUDE, HOME, ORIGIN, PORT, TOKEN } from './e2e/support';
 
 const chrome = devices['Desktop Chrome'];
 const everyWidth = /(responsive|accessibility)\.spec\.ts/;
-const once = /(access|journey|keyboard|shell)\.spec\.ts/;
+const once = /(access|journey|keyboard|shell|sessions)\.spec\.ts/;
 
 /**
  * Browser verification for the workbench.
@@ -43,6 +43,10 @@ export default defineConfig({
     // A 403 from /unlock means the server is up; Playwright treats any status below 404 as ready.
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { AX_WORKBENCH_TOKEN: TOKEN, AX_WORKBENCH_HOME: HOME, NEXT_TELEMETRY_DISABLED: '1' },
+    // AI sessions use the fake client in tests/fixtures, never a real model or subscription.
+    env: {
+      AX_WORKBENCH_TOKEN: TOKEN, AX_WORKBENCH_HOME: HOME, NEXT_TELEMETRY_DISABLED: '1',
+      AX_WORKBENCH_TEST: '1', AX_WORKBENCH_CLAUDE_BIN: FAKE_CLAUDE,
+    },
   },
 });

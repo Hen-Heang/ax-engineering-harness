@@ -1,0 +1,205 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { lifecycleState, seed, setClaude, unlock } from './support';
+
+/*
+ * The slice A scenario in a browser: capture a task, investigate it with an AI
+ * session, follow up, ask for the structured result, take its proposed checks, and
+ * approve the plan. The client is the fake in tests/fixtures, which prints Claude
+ * Code's documented stream-json; no model or subscription is involved.
+ */
+
+test.beforeEach(async ({ page }) => {
+  await unlock(page);
+});
+
+async function axe(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  return results.violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => node.target.join(' ')).slice(0, 3) }));
+}
+
+test('while Claude Code is off, only a manual session can start', async ({ page }) => {
+  await setClaude(page, false);
+  const { task } = await seed(page, 'Off service', { task: { title: 'Off task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await expect(page.getByRole('radio', { name: /Claude Code/ })).toBeDisabled();
+  await expect(page.getByText('Turned off. Turn it on in Settings.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Manual/ })).toBeChecked();
+});
+
+test('settings explain the terms question and switch Claude Code on and off', async ({ page }) => {
+  await setClaude(page, false);
+  await page.goto('/settings');
+  await expect(page.getByText('Installed, version 9.9.9')).toBeVisible();
+  await expect(page.getByText(/does not say either way/)).toBeVisible();
+  await page.getByRole('button', { name: 'Turn Claude Code on' }).click();
+  await expect(page.getByRole('button', { name: 'Turn Claude Code off' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Turn Claude Code off' })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+});
+
+test('quick capture turns pasted text into a task and opens it', async ({ page }) => {
+  await seed(page, 'Capture service');
+  await page.goto('/');
+  await page.getByLabel('New task').fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
+  if (await page.getByLabel('Project', { exact: true }).count()) {
+    await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Capture service' });
+  }
+  await page.getByRole('button', { name: 'Create and open' }).click();
+  await expect(page).toHaveURL(/\/tasks\/task-[0-9a-f]{10}$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Add order cancellation' })).toBeVisible();
+  const requirement = page.getByRole('region', { name: 'Requirement' });
+  await expect(requirement).toContainText('PENDING and PAID orders can be cancelled.');
+  await expect(requirement).toContainText('Refunds are out of scope.');
+
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Continue' })).toContainText('Add order cancellation');
+});
+
+test('the scenario: investigate, follow up, result, take checks, approve the plan', async ({ page }) => {
+  await setClaude(page, true);
+  const { task } = await seed(page, 'Orders service', { task: { title: 'Add order cancellation' } });
+  await page.goto(`/tasks/${task!.id}`);
+
+  // The prompt is filled from the task, by the investigate template the phase suggests.
+  await expect(page.getByLabel('Template')).toHaveValue('investigate');
+  const prompt = page.getByLabel('Prompt to send');
+  await expect(prompt).toHaveValue(/Task: Add order cancellation/);
+  await expect(prompt).toHaveValue(/Follow the "Investigate" procedure/);
+  await expect(page.getByText(/Empty, sent as “\(none recorded\)”/)).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Claude Code/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Start with Claude Code' }).click();
+
+  const conversation = page.getByRole('list', { name: 'Conversation' });
+  await expect(conversation).toContainText('OrderService has PENDING → PAID → SHIPPED');
+  await expect(conversation.getByText('1 tool call (Read)')).toBeVisible();
+  await expect(conversation).toContainText('Completed');
+  await expect(page).toHaveURL(/\?session=session-[0-9a-f]{10}$/);
+
+  // Follow-up in the same conversation.
+  await page.getByLabel('Message Claude').fill('Refunds are out of scope.');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(conversation).toContainText('Understood: refunds stay out of scope');
+  await expect(conversation.getByText('turn 2')).toBeVisible();
+
+  // The raw output of a turn opens on request.
+  await conversation.getByText('Raw output, turn 1').click();
+  await expect(page.getByLabel('Raw output of turn 1')).toContainText('"subtype":"init"');
+
+  // The structured result is the assistant's claims, and says so.
+  await page.getByRole('button', { name: 'Produce result' }).click();
+  const result = page.getByRole('region', { name: 'Result' });
+  await expect(result).toContainText('Unverified claims');
+  await expect(result).toContainText('Add order cancellation');
+  await expect(result).toContainText('Refunds are out of scope');
+  await result.getByLabel('PENDING and PAID orders can be cancelled').check();
+  await result.getByLabel('SHIPPED orders cannot be cancelled').check();
+  await result.getByRole('button', { name: 'Add selected to task' }).click();
+  await expect(result).toContainText('Added 2 checks to the task, each unrun.');
+
+  // Everything survives a reload, and the taken checks start unrun.
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Understood: refunds stay out of scope');
+  const checks = page.getByRole('region', { name: 'Acceptance checks' });
+  await expect(checks.getByRole('listitem').first()).toContainText('PENDING and PAID orders can be cancelled');
+  await expect(checks.getByRole('listitem').first()).toContainText('Unrun');
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('Cancelling twice fails with a clear error');
+  expect(await axe(page), 'task page with a session').toEqual([]);
+
+  // Walk the lifecycle to Plan, then approve it. No phase can be skipped.
+  for (const step of ['Move to Load context', 'Move to Investigate', 'Move to Plan']) {
+    await page.getByRole('button', { name: step }).click();
+    await expect(page.getByRole('button', { name: step })).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Approve plan' }).click();
+  await expect(lifecycleState(page)).toHaveText('Implement');
+  // The task form opens on the new phase rather than a stale one.
+  await page.getByRole('button', { name: 'Edit task' }).click();
+  await expect(page.getByLabel('Phase')).toHaveValue('implement');
+
+  // The session is listed with its task.
+  await page.goto('/sessions');
+  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toContainText('Claude Code');
+  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toContainText('has a result (unverified)');
+  expect(await axe(page), 'sessions page').toEqual([]);
+});
+
+test('a running turn can be stopped, and a stopped session cannot continue', async ({ page }) => {
+  await setClaude(page, true);
+  const { task } = await seed(page, 'Stop service', { task: { title: 'Slow task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByLabel('Prompt to send').fill('FAKE:SLOW investigate');
+  await page.getByRole('button', { name: 'Start with Claude Code' }).click();
+  const conversation = page.getByRole('list', { name: 'Conversation' });
+  await expect(conversation).toContainText('Reading the order service first.');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(conversation).toContainText('Stopped by you.');
+  await expect(page.getByText('This session was stopped. Start a new session to continue.')).toBeVisible();
+  await expect(page.getByLabel('Message Claude')).toHaveCount(0);
+});
+
+test('a failing client is shown as failed, with its own message', async ({ page }) => {
+  await setClaude(page, true);
+  const { task } = await seed(page, 'Fail service', { task: { title: 'Failing task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByLabel('Prompt to send').fill('FAKE:FAIL investigate');
+  await page.getByRole('button', { name: 'Start with Claude Code' }).click();
+  const conversation = page.getByRole('list', { name: 'Conversation' });
+  await expect(conversation).toContainText('Failed');
+  await expect(conversation).toContainText('Fake failure while investigating.');
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('No structured result yet.');
+});
+
+test('a client that is not signed in cannot be continued', async ({ page }) => {
+  await setClaude(page, true);
+  const { task } = await seed(page, 'Login service', { task: { title: 'Login task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByLabel('Prompt to send').fill('FAKE:NOLOGIN');
+  await page.getByRole('button', { name: 'Start with Claude Code' }).click();
+  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Please run /login');
+  await expect(page.getByText(/never reported a conversation/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+});
+
+test('a manual session: copy out, paste the reply and the result back', async ({ page }) => {
+  const { task } = await seed(page, 'Manual service', { task: { title: 'Manual task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByRole('radio', { name: /Manual/ }).check();
+  await page.getByRole('button', { name: 'Start manual session' }).click();
+  await expect(page.getByText('Waiting for you to paste the reply.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy prompt' })).toBeVisible();
+  await page.getByLabel('Paste the reply').fill('The service has three states.');
+  await page.getByRole('button', { name: 'Record reply' }).click();
+  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('The service has three states.');
+
+  await page.getByText('Paste a structured result').click();
+  await page.getByLabel('Result JSON').fill('{"goal":"x"}');
+  await page.getByRole('button', { name: 'Record result' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('does not have the expected fields');
+
+  await page.getByLabel('Result JSON').fill(JSON.stringify({
+    goal: 'Manual goal', status: 'partial', completed: [], changedFiles: [], decisions: [], blockers: [], failedAttempts: [],
+    nextSteps: ['Plan it'], validation: ['Nothing run'], proposedChecks: ['A manual check'],
+  }));
+  await page.getByRole('button', { name: 'Record result' }).click();
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('Manual goal');
+});
+
+test('a personal template can be written, saved and used', async ({ page }) => {
+  await page.goto('/prompts');
+  await expect(page.getByRole('heading', { name: 'Investigate', level: 2 })).toBeVisible();
+  await page.getByLabel('Template source').fill('---\nid: e2e-template\ntitle: E2E template\nphase: investigate\n---\nGoal: {{task.title}}\nUnknown: {{env.SECRET}}');
+  await page.getByRole('button', { name: 'Save template' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Unknown variable');
+  await page.getByLabel('Template source').fill('---\nid: e2e-template\ntitle: E2E template\nphase: investigate\n---\nGoal: {{task.title}}');
+  await page.getByRole('button', { name: 'Save template' }).click();
+  await expect(page.getByText('Saved “E2E template” as e2e-template.')).toBeVisible();
+  await expect(page.getByText('E2E template', { exact: true })).toBeVisible();
+  expect(await axe(page), 'prompts page').toEqual([]);
+
+  const { task } = await seed(page, 'Template service', { task: { title: 'Templated task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByLabel('Template').selectOption('e2e-template');
+  await expect(page.getByLabel('Prompt to send')).toHaveValue('Goal: Templated task');
+});

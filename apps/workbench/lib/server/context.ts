@@ -2,14 +2,25 @@ import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { accessFromRequest, configuredToken, cookieValue, decideAccess, type AccessDecision } from './access';
 import { workbenchHome } from './home';
+import { SessionManager } from './sessions';
 import { WorkbenchStore } from './store';
 
-let shared: WorkbenchStore | undefined;
+/*
+ * One store and one session manager per server process, so the write queue and the
+ * single running client cover every request. They are kept on globalThis because the
+ * development server reloads modules; a second manager would lose track of a running
+ * client process.
+ */
+const shared = globalThis as typeof globalThis & { __axWorkbenchStore?: WorkbenchStore; __axWorkbenchSessions?: SessionManager };
 
-/** One store per server process, so its write queue covers every request. */
 export function store(): WorkbenchStore {
-  shared ??= new WorkbenchStore(workbenchHome());
-  return shared;
+  shared.__axWorkbenchStore ??= new WorkbenchStore(workbenchHome());
+  return shared.__axWorkbenchStore;
+}
+
+export function sessions(): SessionManager {
+  shared.__axWorkbenchSessions ??= new SessionManager(store());
+  return shared.__axWorkbenchSessions;
 }
 
 /**

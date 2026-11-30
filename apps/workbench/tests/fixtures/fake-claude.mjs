@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// A stand-in for the `claude` program, used only by tests.
+//
+// It prints `stream-json` lines in the shape Claude Code documents, so the workbench's
+// process handling, parsing and session records can be tested without a real model or
+// anyone's subscription. Behaviour is chosen by markers in the prompt:
+//
+//   FAKE:FAIL      the client reports an error result and exits 1
+//   FAKE:NOLOGIN   prints only to stderr and exits 1, as an unauthenticated client would
+//   FAKE:SLOW      starts, streams a little, then waits a minute (for stop tests)
+//   FAKE:DENY      reports a denied tool call
+//   FAKE:BADRESULT structured output with the wrong shape
+//
+// It refuses to run, loudly, if it is given a flag the workbench must never pass.
+// When AX_FAKE_CLAUDE_LOG is set, each invocation's arguments and prompt are appended
+// there as one JSON line, so tests can assert what was actually sent.
+import { appendFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+const FORBIDDEN = ['--bare', '--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', 'bypassPermissions', 'acceptEdits'];
+
+if (args.includes('--version')) {
+  process.stdout.write('9.9.9 (Fake Claude Code)\n');
+  process.exit(0);
+}
+
+const bad = args.find(arg => FORBIDDEN.includes(arg));
+if (bad) {
+  process.stderr.write(`fake-claude: forbidden flag ${bad}\n`);
+  process.exit(3);
+}
+if (args[args.indexOf('--permission-mode') + 1] !== 'plan') {
+  process.stderr.write('fake-claude: expected --permission-mode plan\n');
+  process.exit(3);
+}
+if (args[args.indexOf('--tools') + 1] !== 'Read,Grep,Glob' || !args.includes('--strict-mcp-config') || args.includes('--mcp-config')) {
+  process.stderr.write('fake-claude: expected only read-only tools and no MCP servers\n');
+  process.exit(3);
+}
+
+let prompt = '';
+process.stdin.setEncoding('utf8');
+for await (const chunk of process.stdin) prompt += chunk;
+
+if (process.env.AX_FAKE_CLAUDE_LOG) {
+  appendFileSync(process.env.AX_FAKE_CLAUDE_LOG, `${JSON.stringify({ args, prompt, cwd: process.cwd(), env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? null, AX_WORKBENCH_TOKEN: process.env.AX_WORKBENCH_TOKEN ?? null } })}\n`);
+}
+
+const resumeAt = args.indexOf('--resume');
+const sessionId = resumeAt === -1 ? '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0' : args[resumeAt + 1];
+const structured = args.includes('--json-schema');
+const line = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+if (prompt.includes('FAKE:NOLOGIN')) {
+  process.stderr.write('Invalid API key · Please run /login\n');
+  process.exit(1);
+}
+
+line({ type: 'system', subtype: 'init', session_id: sessionId, model: 'fake-model', cwd: process.cwd(), tools: ['Read', 'Grep', 'Glob'] });
+
+if (structured) {
+  const output = prompt.includes('FAKE:BADRESULT') || process.env.AX_FAKE_CLAUDE_BADRESULT === '1'
+    ? { goal: 'x', status: 'finished' }
+    : {
+        goal: 'Add order cancellation',
+        status: 'partial',
+        completed: ['Read src/order-service.ts and test/orders.test.ts'],
+        changedFiles: [],
+        decisions: ['Refunds are out of scope'],
+        blockers: [],
+        failedAttempts: [],
+        nextSteps: ['Add cancel() with a state guard', 'Add tests for each state'],
+        validation: ['Nothing was run; this session was read-only'],
+        proposedChecks: ['PENDING and PAID orders can be cancelled', 'SHIPPED orders cannot be cancelled', 'Cancelling twice fails with a clear error'],
+      };
+  line({ type: 'result', subtype: 'success', is_error: false, result: '', session_id: sessionId, duration_ms: 1200, total_cost_usd: 0, num_turns: 1, structured_output: output });
+  process.exit(0);
+}
+
+line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Reading the order ' } }, session_id: sessionId });
+line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'service first.' } }, session_id: sessionId });
+line({ type: 'assistant', message: { content: [
+  { type: 'text', text: 'Reading the order service first.' },
+  { type: 'tool_use', id: 'toolu_1', name: 'Read', input: { file_path: 'src/order-service.ts' } },
+] }, session_id: sessionId });
+line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'export class OrderService { … }', is_error: false }] }, session_id: sessionId });
+
+if (prompt.includes('FAKE:SLOW')) {
+  await sleep(60_000);
+}
+
+if (prompt.includes('FAKE:FAIL')) {
+  line({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'Fake failure while investigating.', session_id: sessionId, duration_ms: 900 });
+  process.exit(1);
+}
+
+const reply = prompt.includes('Refunds')
+  ? 'Understood: refunds stay out of scope. The plan keeps cancel() limited to PENDING and PAID.'
+  : 'OrderService has PENDING → PAID → SHIPPED. A cancel() needs a guard for SHIPPED and for an order that is already cancelled.';
+line({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] }, session_id: sessionId });
+line({
+  type: 'result', subtype: 'success', is_error: false, result: reply, session_id: sessionId, duration_ms: 1500, total_cost_usd: 0, num_turns: 2,
+  permission_denials: prompt.includes('FAKE:DENY') ? [{ tool_name: 'Edit', tool_use_id: 'toolu_9', tool_input: { file_path: 'src/order-service.ts' } }] : [],
+});

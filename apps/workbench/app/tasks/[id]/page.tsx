@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getState, isFailurePath, nextPhases, phaseTitle, workflow } from '@ax-harness/core';
+import { getState, isFailurePath, nextPhases, phaseTitle, RESULT_OUTPUT_SCHEMA, workflow } from '@ax-harness/core';
+import { SessionWorkspace } from '@/components/session-workspace';
+import { providerStatus, templateSummaries } from '@/lib/server/workspace';
 import { ContextToggle } from '@/components/context-toggle';
 import { Denied } from '@/components/denied';
 import { PageHeader } from '@/components/page';
@@ -10,7 +12,7 @@ import { TaskDetails } from '@/components/task-editor';
 import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
 import { formatWhen } from '@/lib/format';
 import { stackEvidence } from '@/lib/server/evidence';
-import { pageAccess, store } from '@/lib/server/context';
+import { pageAccess, sessions, store } from '@/lib/server/context';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Task' };
@@ -19,7 +21,7 @@ export const metadata: Metadata = { title: 'Task' };
  * The task workspace: the task in the centre, what to do next at the top, and the
  * secondary facts in a panel that can be put away.
  */
-export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ session?: string | string[] }> }) {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
@@ -46,6 +48,21 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     approval: position < approvalAt ? 'ahead' : position === approvalAt ? 'current' : 'passed',
   };
   const context = <TaskContext task={task} project={project} evidence={evidence} lifecycle={lifecycle} />;
+
+  // The AI session workspace: this task's sessions, newest first, with the chosen one loaded.
+  const manager = sessions();
+  const [{ sessions: taskSessions }, templates, providers] = await Promise.all([
+    store().listSessions({ taskId: task.id }),
+    templateSummaries(),
+    providerStatus(),
+  ]);
+  const requested = (await searchParams).session;
+  const chosenId = typeof requested === 'string' && taskSessions.some(item => item.id === requested) ? requested : taskSessions[0]?.id;
+  let initial = null;
+  if (chosenId) {
+    const loaded = await manager.load(chosenId);
+    if (loaded.ok) initial = { session: loaded.value, history: await manager.history(loaded.value), live: manager.isLive(chosenId) };
+  }
 
   return (
     <>
@@ -93,14 +110,14 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               </div>
             </TaskDetails>
 
-            {/* Slice A mounts the session workspace (prompt preparation, AI session, result) here. */}
-            <section aria-labelledby="session-heading" className="grid grid-cols-1 gap-2">
-              <h2 id="session-heading" className="text-sm font-semibold">Prompt and AI session</h2>
-              <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-                Planned. Preparing a phase prompt and running or importing an AI session are not built yet. Until they are, work in
-                Claude Code or Codex directly and record what you verified in the acceptance checks.
-              </p>
-            </section>
+            <SessionWorkspace
+              task={task}
+              sessions={taskSessions}
+              templates={templates}
+              providers={providers}
+              initial={initial}
+              resultSchema={RESULT_OUTPUT_SCHEMA}
+            />
 
             <section aria-labelledby="context-inline-heading" className="grid grid-cols-1 gap-4 border-t pt-6 xl:hidden">
               <h2 id="context-inline-heading" className="text-sm font-semibold">Context</h2>

@@ -1,0 +1,29 @@
+import { NextResponse } from 'next/server';
+import { jsonBody, refused, sessions, store, storeError } from '@/lib/server/context';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request) {
+  const denied = refused(request);
+  if (denied) return denied;
+  const taskId = new URL(request.url).searchParams.get('task') ?? undefined;
+  return NextResponse.json(await store().listSessions(taskId === undefined ? {} : { taskId }));
+}
+
+/**
+ * Starts a session and its first turn. Only these fields are read from the body; the
+ * provider's executable, arguments and permission mode are decided on the server.
+ */
+export async function POST(request: Request) {
+  const denied = refused(request);
+  if (denied) return denied;
+  const body = await jsonBody(request);
+  if (!body.ok) return body.response;
+  const result = await sessions().start({
+    taskId: body.value['taskId'],
+    provider: body.value['provider'],
+    templateId: body.value['templateId'],
+    prompt: body.value['prompt'],
+  });
+  return result.ok ? NextResponse.json({ session: result.value }, { status: 201 }) : storeError(result.error);
+}

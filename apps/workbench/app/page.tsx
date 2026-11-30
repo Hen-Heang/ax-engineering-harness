@@ -8,6 +8,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Unreadable } from '@/components/unreadable';
 import { shortPath } from '@/lib/format';
 import { groupOf } from '@/lib/phase-groups';
+import { QuickCapture } from '@/components/quick-capture';
 import { pageAccess, store } from '@/lib/server/context';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +38,11 @@ export default async function HomePage() {
       <PageBody className="grid grid-cols-1 max-w-5xl gap-8">
         <PageTitle description="Pick up where you left off.">Home</PageTitle>
         <Unreadable records={[...unreadable, ...unreadableTasks]} />
-        {/* Slice A mounts quick capture here. */}
+        {projects.length > 0 ? (
+          <Section title="Start a task" id="capture-heading">
+            <QuickCapture projects={projects.map(({ id, name }) => ({ id, name }))} defaultProjectId={current?.projectId ?? null} />
+          </Section>
+        ) : null}
 
         {projects.length === 0 ? (
           <EmptyState title="Register a repository to start">
