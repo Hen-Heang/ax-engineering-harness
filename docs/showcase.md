@@ -7,11 +7,37 @@ Axweft itself is never hosted; this site describes it.
 ## What it is
 
 - A Next.js app built with `output: 'export'`, so `next build` writes static HTML,
-  scripts and styles to `apps/showcase/out/` and nothing runs on a server.
-- `/` — what Axweft is, how it behaves, and how to run it locally.
+  scripts, styles and images to `apps/showcase/out/` and nothing runs on a server.
+- `/` — the product introduction: hero, real screenshots behind tabs, problems and
+  benefits, the features, the task lifecycle with what is and is not supported, the
+  security model, getting started and a status summary.
+- `/features/` — each capability's problem, operation, output and current limits.
+- `/demo/` — an interactive walk through one synthetic task (nine steps, reset). It holds
+  a few values in component state; no request, storage or AI call is involved.
+- `/getting-started/` — prerequisites, the install commands with copy buttons, and the
+  first project, task, prompt and session.
+- `/roadmap/` — the capability matrix (Implemented, Experimental, Planned only).
 - `/reference/…` — the fifteen views of the engineering reference from
   `@ax-harness/reference`, mounted at `/reference` instead of Axweft's `/engineering`,
-  with every configuration entry prerendered.
+  with every configuration entry prerendered, breadcrumbs and section tabs.
+- `robots.txt`, `sitemap.xml`, `icon.svg` and `og.png`; every page has its own title,
+  description and a canonical address on the production domain.
+
+Product statements live in one file, `apps/showcase/lib/content.ts`, so the pages cannot
+disagree; each was checked against `docs/workbench.md` and the source when written.
+The theme is system, light or dark, stored per browser in `localStorage` and applied
+before first paint by an inline script (`components/theme-script.ts`).
+
+### Screenshots and images
+
+`public/screens/*.jpg` are captures of the real Axweft production build, in light and
+dark, made by `apps/showcase/scripts/capture-screens.mjs`. The script starts Axweft on
+127.0.0.1 with a throwaway data home under `/tmp/axweft-demo`, registers two generated
+demo repositories, creates synthetic tasks and records a **manual** session whose reply it
+types itself; Claude Code stays off, so no model is involved, and the captions say the reply
+is synthetic. Rebuild Axweft first (`npm run build --workspace @ax-harness/workbench`).
+`public/og.png` is rendered by `scripts/og-image.mjs`. The brand mark (`components/brand.tsx`,
+`app/icon.svg`) is original: three weft threads woven through two warp threads.
 
 ## What it cannot do
 
@@ -28,7 +54,18 @@ The browser tests (`apps/showcase/e2e`) serve the exported files as a static hos
 and check, at 1440, 768 and 390 px and in light and dark: every page loads with one
 main landmark and one heading, nothing scrolls sideways, no link points at
 `/engineering`, no request leaves the site, unknown addresses are 404, the section
-navigation works, and axe finds no WCAG 2.2 A/AA violation.
+navigation works, and axe finds no WCAG 2.2 A/AA violation. `product.spec.ts` adds the
+site navigation and its mobile menu, the home page actions, the screenshot tabs by
+keyboard, every demo step with reset, the copy buttons, the theme (including that a
+stored choice applies before first paint), unique titles, descriptions, canonical and
+Open Graph tags, the sitemap and robots file, every internal link and anchor, and 404s for
+`/api/`, `/engineering/`, `/.env`, `/.env.local`, `/.git/` and `/.vercel/project.json`.
+Layout and navigation are also checked at 1024 and 1920 px.
+
+`tests/artifacts.test.ts` scans the built `out/` as it would be published: no hidden
+file, no source map, and no text resembling a home or temporary directory path, a GitHub,
+API, Vercel or workbench token, a private key, a private network address or an e-mail
+address. It is skipped, and says so, when `out/` has not been built.
 
 ## Where it lives
 
