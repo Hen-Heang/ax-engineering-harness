@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, open, readdir, rename, rm } from 'node:fs/promises';
+import { appendFile, mkdir, open, readdir, rename, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
-  applyTaskUpdate, createTaskRecord, isIdentifier, validateTaskRecord, validateWorkbenchProject,
+  applyTaskUpdate, createTaskRecord, getSkill, isIdentifier, parseTemplate, skillIds, skillTemplate, validateSessionRecord,
+  validateTaskRecord, validateWorkbenchProject,
 } from '@ax-harness/core';
-import type { TaskRecord, TaskUpdate, WorkbenchProject } from '@ax-harness/core';
+import type { PromptTemplate, SessionRecord, TaskRecord, TaskUpdate, WorkbenchProject } from '@ax-harness/core';
 import { checkProjectRoot, ROOT_REASONS, sameRoot } from './roots';
 
 /**
@@ -13,7 +14,11 @@ import { checkProjectRoot, ROOT_REASONS, sameRoot } from './roots';
  * Layout under the data home:
  *
  *   projects.json        { schemaVersion: 1, projects: WorkbenchProject[] }
+ *   settings.json        { schemaVersion: 1, claudeCode: { enabled, changedAt } }
  *   tasks/<task-id>.json TaskRecord
+ *   sessions/<id>.json   SessionRecord
+ *   sessions/<id>.turn-<n>.jsonl  what the AI client printed during turn n
+ *   prompts/<id>.md      a personal prompt template
  *
  * A file name is only ever built from an identifier that has already matched the
  * schema's identifier pattern, so no request value reaches a path unchecked. Writes
@@ -24,6 +29,32 @@ import { checkProjectRoot, ROOT_REASONS, sameRoot } from './roots';
  */
 
 export const MAX_RECORD_BYTES = 256 * 1024;
+/** Sessions keep every prompt a person sent, so they are allowed to be larger. */
+export const MAX_SESSION_BYTES = 2 * 1024 * 1024;
+/** Raw client output kept for one turn. The runner stops a turn that exceeds it. */
+export const MAX_TURN_OUTPUT_BYTES = 8 * 1024 * 1024;
+
+export interface WorkbenchSettings {
+  schemaVersion: 1;
+  claudeCode: { enabled: boolean; changedAt: string | null };
+}
+
+export const DEFAULT_SETTINGS: WorkbenchSettings = { schemaVersion: 1, claudeCode: { enabled: false, changedAt: null } };
+
+function validSettings(value: unknown): value is WorkbenchSettings {
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Partial<WorkbenchSettings>;
+  const claude = record.claudeCode as Partial<WorkbenchSettings['claudeCode']> | undefined;
+  return record.schemaVersion === 1
+    && Object.keys(record).every(key => key === 'schemaVersion' || key === 'claudeCode')
+    && !!claude && typeof claude.enabled === 'boolean'
+    && (claude.changedAt === null || (typeof claude.changedAt === 'string' && !Number.isNaN(Date.parse(claude.changedAt))));
+}
+
+export interface TemplateList {
+  templates: PromptTemplate[];
+  unreadable: UnreadableRecord[];
+}
 
 export interface StoreError {
   code: 'invalid' | 'not-found' | 'conflict' | 'storage';
@@ -56,13 +87,17 @@ export function newProjectId(name: string): string {
   return `${slug(name)}-${randomBytes(3).toString('hex')}`;
 }
 
-async function readBounded(file: string): Promise<{ ok: true; text: string } | { ok: false; code: string }> {
+export function newSessionId(): string {
+  return `session-${randomBytes(5).toString('hex')}`;
+}
+
+async function readBounded(file: string, limit: number = MAX_RECORD_BYTES): Promise<{ ok: true; text: string } | { ok: false; code: string }> {
   let handle;
   try {
     handle = await open(file, 'r');
     const info = await handle.stat();
     if (!info.isFile()) return { ok: false, code: 'not-a-file' };
-    if (info.size > MAX_RECORD_BYTES) return { ok: false, code: 'too-large' };
+    if (info.size > limit) return { ok: false, code: 'too-large' };
     const buffer = Buffer.alloc(info.size);
     await handle.read(buffer, 0, info.size, 0);
     return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(buffer) };
@@ -73,9 +108,12 @@ async function readBounded(file: string): Promise<{ ok: true; text: string } | {
   }
 }
 
-async function writeAtomic(file: string, value: unknown): Promise<void> {
-  const text = `${JSON.stringify(value, null, 2)}\n`;
-  if (Buffer.byteLength(text) > MAX_RECORD_BYTES) throw new Error('Record exceeds the size limit.');
+async function writeAtomic(file: string, value: unknown, limit: number = MAX_RECORD_BYTES): Promise<void> {
+  await writeTextAtomic(file, `${JSON.stringify(value, null, 2)}\n`, limit);
+}
+
+async function writeTextAtomic(file: string, text: string, limit: number): Promise<void> {
+  if (Buffer.byteLength(text) > limit) throw new Error('Record exceeds the size limit.');
   const temporary = `${file}.${randomBytes(4).toString('hex')}.tmp`;
   const handle = await open(temporary, 'wx');
   try {
@@ -276,6 +314,196 @@ export class WorkbenchStore {
         return { ok: false, error: { code: 'storage', message: 'The task could not be saved.' } };
       }
       return { ok: true, value: next.record };
+    });
+  }
+
+  // ── Settings ──────────────────────────────────────────────────────────────
+
+  async getSettings(): Promise<WorkbenchSettings> {
+    const read = await readBounded(join(this.home, 'settings.json'));
+    if (!read.ok) return DEFAULT_SETTINGS;
+    try {
+      const parsed: unknown = JSON.parse(read.text);
+      // A damaged settings file falls back to the defaults, which keep every client off.
+      return validSettings(parsed) ? parsed : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  }
+
+  setClaudeCodeEnabled(enabled: boolean): Promise<StoreResult<WorkbenchSettings>> {
+    return this.exclusive(async () => {
+      const settings: WorkbenchSettings = { schemaVersion: 1, claudeCode: { enabled, changedAt: this.now().toISOString() } };
+      try {
+        await mkdir(this.home, { recursive: true });
+        await writeAtomic(join(this.home, 'settings.json'), settings);
+      } catch {
+        return { ok: false, error: { code: 'storage', message: 'The settings could not be saved.' } };
+      }
+      return { ok: true, value: settings };
+    });
+  }
+
+  // ── Sessions ──────────────────────────────────────────────────────────────
+
+  private get sessionsDirectory(): string {
+    return join(this.home, 'sessions');
+  }
+
+  private sessionFile(id: string): string {
+    // Callers have checked `isIdentifier(id)`.
+    return join(this.sessionsDirectory, `${id}.json`);
+  }
+
+  private turnFile(id: string, turn: number): string {
+    return join(this.sessionsDirectory, `${id}.turn-${Math.trunc(turn)}.jsonl`);
+  }
+
+  async getSession(id: string): Promise<StoreResult<SessionRecord>> {
+    if (!isIdentifier(id)) return { ok: false, error: { code: 'not-found', message: 'No such session.' } };
+    const read = await readBounded(this.sessionFile(id), MAX_SESSION_BYTES);
+    if (!read.ok) {
+      return read.code === 'ENOENT'
+        ? { ok: false, error: { code: 'not-found', message: 'No such session.' } }
+        : { ok: false, error: { code: 'storage', message: `The session record could not be read (${read.code}).` } };
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(read.text);
+    } catch {
+      return { ok: false, error: { code: 'storage', message: 'The session record is not valid JSON.' } };
+    }
+    const result = validateSessionRecord(parsed);
+    if (!result.valid) return { ok: false, error: { code: 'storage', message: 'The session record does not validate.', issues: result.issues } };
+    if (result.record.id !== id) return { ok: false, error: { code: 'storage', message: 'The session record names a different session.' } };
+    return { ok: true, value: result.record };
+  }
+
+  async listSessions(filter: { taskId?: string } = {}): Promise<{ sessions: SessionRecord[]; unreadable: UnreadableRecord[] }> {
+    let names: string[];
+    try {
+      names = await readdir(this.sessionsDirectory);
+    } catch {
+      return { sessions: [], unreadable: [] };
+    }
+    const sessions: SessionRecord[] = [];
+    const unreadable: UnreadableRecord[] = [];
+    for (const name of names.sort()) {
+      if (!name.endsWith('.json')) continue;
+      const id = name.slice(0, -'.json'.length);
+      if (!isIdentifier(id)) {
+        unreadable.push({ file: `sessions/${name}`, reason: 'file name is not a session identifier' });
+        continue;
+      }
+      const result = await this.getSession(id);
+      if (!result.ok) {
+        unreadable.push({ file: `sessions/${name}`, reason: result.error.message });
+        continue;
+      }
+      if (filter.taskId === undefined || result.value.taskId === filter.taskId) sessions.push(result.value);
+    }
+    sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { sessions, unreadable };
+  }
+
+  /**
+   * Writes a session after validating it. The caller computed the change from the
+   * current record with core's pure functions; this only persists a valid result.
+   */
+  saveSession(record: SessionRecord): Promise<StoreResult<SessionRecord>> {
+    return this.exclusive(async () => {
+      const valid = validateSessionRecord(record);
+      if (!valid.valid) return { ok: false, error: { code: 'invalid', message: valid.issues[0]?.message ?? 'The session is not valid.', issues: valid.issues } };
+      try {
+        await mkdir(this.sessionsDirectory, { recursive: true });
+        await writeAtomic(this.sessionFile(record.id), valid.record, MAX_SESSION_BYTES);
+      } catch {
+        return { ok: false, error: { code: 'storage', message: 'The session could not be saved. It may have reached its size limit.' } };
+      }
+      return { ok: true, value: valid.record };
+    });
+  }
+
+  /** Appends lines of client output to a turn's log. Not atomic: a log may end mid-turn. */
+  async appendTurnOutput(id: string, turn: number, lines: string): Promise<void> {
+    if (!isIdentifier(id)) throw new Error('Invalid session identifier.');
+    await mkdir(this.sessionsDirectory, { recursive: true });
+    await appendFile(this.turnFile(id, turn), lines, 'utf8');
+  }
+
+  async readTurnOutput(id: string, turn: number): Promise<{ ok: true; text: string } | { ok: false; reason: string }> {
+    if (!isIdentifier(id)) return { ok: false, reason: 'Invalid session identifier.' };
+    const read = await readBounded(this.turnFile(id, turn), MAX_TURN_OUTPUT_BYTES + 64 * 1024);
+    if (read.ok) return read;
+    return { ok: false, reason: read.code === 'ENOENT' ? 'No output was recorded for this turn.' : `The output log could not be read (${read.code}).` };
+  }
+
+  // ── Prompt templates ──────────────────────────────────────────────────────
+
+  private get promptsDirectory(): string {
+    return join(this.home, 'prompts');
+  }
+
+  /** Built-in templates (generated from the harness skills) followed by personal ones. */
+  async listTemplates(): Promise<TemplateList> {
+    const builtIn = skillIds.map(id => skillTemplate(getSkill(id)!));
+    const reserved = new Set(builtIn.map(template => template.id));
+    let names: string[] = [];
+    try {
+      names = await readdir(this.promptsDirectory);
+    } catch {
+      // No personal templates yet.
+    }
+    const personal: PromptTemplate[] = [];
+    const unreadable: UnreadableRecord[] = [];
+    for (const name of names.sort()) {
+      if (!name.endsWith('.md')) continue;
+      const id = name.slice(0, -'.md'.length);
+      const file = `prompts/${name}`;
+      if (!isIdentifier(id)) {
+        unreadable.push({ file, reason: 'file name is not a template identifier' });
+        continue;
+      }
+      const read = await readBounded(join(this.promptsDirectory, name));
+      if (!read.ok) {
+        unreadable.push({ file, reason: read.code });
+        continue;
+      }
+      const parsed = parseTemplate(read.text);
+      if (!parsed.valid) {
+        unreadable.push({ file, reason: parsed.issues.map(issue => issue.message).join('; ') });
+      } else if (parsed.template.id !== id) {
+        unreadable.push({ file, reason: `its id "${parsed.template.id}" does not match the file name` });
+      } else if (reserved.has(id)) {
+        unreadable.push({ file, reason: `"${id}" is a built-in template name` });
+      } else {
+        personal.push(parsed.template);
+      }
+    }
+    return { templates: [...builtIn, ...personal], unreadable };
+  }
+
+  async getTemplate(id: string): Promise<PromptTemplate | undefined> {
+    if (!isIdentifier(id)) return undefined;
+    return (await this.listTemplates()).templates.find(template => template.id === id);
+  }
+
+  /** Saves a personal template. Built-in names are refused; an existing personal one is replaced. */
+  saveTemplate(source: unknown): Promise<StoreResult<PromptTemplate>> {
+    return this.exclusive(async () => {
+      if (typeof source !== 'string') return { ok: false, error: { code: 'invalid', message: 'Send the template text.' } };
+      const parsed = parseTemplate(source);
+      if (!parsed.valid) return { ok: false, error: { code: 'invalid', message: parsed.issues[0]?.message ?? 'The template is not valid.', issues: parsed.issues } };
+      if (skillIds.includes(parsed.template.id)) {
+        return { ok: false, error: { code: 'conflict', message: `"${parsed.template.id}" is a built-in template. Choose another id.` } };
+      }
+      try {
+        await mkdir(this.promptsDirectory, { recursive: true });
+        await writeTextAtomic(join(this.promptsDirectory, `${parsed.template.id}.md`), parsed.template.source, MAX_RECORD_BYTES);
+      } catch {
+        return { ok: false, error: { code: 'storage', message: 'The template could not be saved.' } };
+      }
+      return { ok: true, value: parsed.template };
     });
   }
 }
