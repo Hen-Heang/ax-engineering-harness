@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { ENGINEERING_ROUTES } from './engineering-routes';
 import { openRegisterForm, seed, unlock } from './support';
 
 /**
@@ -54,6 +55,19 @@ for (const scheme of ['light', 'dark'] as const) {
       // Measure the open sheet, not its fade-in: half-transparent text is not what a person reads.
       await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
       expect(await violations(page), `navigation sheet (${scheme})`).toEqual([]);
+    }
+  });
+}
+
+// The engineering reference: every page, in both schemes, at every width.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`every engineering page has no detectable violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await unlock(page);
+    for (const path of ENGINEERING_ROUTES) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      expect(await violations(page), `${path} (${scheme})`).toEqual([]);
     }
   });
 }
