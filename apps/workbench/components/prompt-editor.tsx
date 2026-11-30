@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { PromptTemplate } from '@ax-harness/core';
-import { Button } from '@/components/ui/button';
+import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
 import { send } from '@/lib/client/api';
 

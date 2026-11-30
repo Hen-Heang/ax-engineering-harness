@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { getProfile, pipeline, policy } from '@ax-harness/core';
 import {
   evalThreshold, exampleOutcomes, gateOutcomes, gateViews, simulations, stackNeutral,
-} from '../lib/simulation';
+} from '../src/lib/simulation';
 
 test('the gate views are the pipeline, in the order it declares', () => {
   assert.deepEqual(gateViews.map(gate => gate.id), pipeline.stages.map(stage => stage.id));

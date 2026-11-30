@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { StatusBadge } from '@/components/console/status-badge';
-import { DefinitionSections } from '@/components/console/definition-sections';
-import type { DefinitionDetail } from '@/lib/definitions';
+import { StatusBadge } from './status-badge';
+import { DefinitionSections } from './definition-sections';
+import type { DefinitionDetail } from '../../lib/definitions';
 
 /**
  * A list of definitions, each expandable in place.
@@ -10,7 +10,8 @@ import type { DefinitionDetail } from '@/lib/definitions';
  * Expansion uses native details/summary rather than a scripted accordion, so it
  * works with the keyboard, works before hydration, and ships no client JavaScript.
  */
-export function DefinitionList({ details }: { details: DefinitionDetail[] }) {
+/** `base` is where the reference is mounted, such as `/engineering`; links are built under it. */
+export function DefinitionList({ details, base }: { details: DefinitionDetail[]; base: string }) {
   return (
     <ul className="flex flex-col gap-3">
       {details.map(detail => (
@@ -35,7 +36,7 @@ export function DefinitionList({ details }: { details: DefinitionDetail[] }) {
             <div className="flex flex-col gap-4 border-t px-4 py-4">
               <DefinitionSections sections={detail.sections} />
               <Link
-                href={`/engineering/config/${detail.kind}/${detail.id}`}
+                href={`${base}/config/${detail.kind}/${detail.id}`}
                 className="w-fit text-sm underline underline-offset-4 hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 Inspect the definition source

@@ -4,7 +4,7 @@ import { getState, phaseTitle } from '@ax-harness/core';
 import { Denied } from '@/components/denied';
 import { EmptyState, PageBody, PageHeader, PageTitle, Section } from '@/components/page';
 import { checkTally, isActive, RowList, StatusBadge, TaskRow } from '@/components/task-summary';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@ax-harness/reference/components/ui/button';
 import { Unreadable } from '@/components/unreadable';
 import { shortPath } from '@/lib/format';
 import { groupOf } from '@/lib/phase-groups';

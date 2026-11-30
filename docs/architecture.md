@@ -22,17 +22,23 @@ Feedback.
 
 ## Packages
 
-Three npm workspaces. The dependency direction is the architecture:
+Four npm workspaces. The dependency direction is the architecture:
 
 ```text
-            @ax-harness/core          harness/
-          (schemas, profiles, policies,
-           quality, workflow, evals, runs)
-                    ▲
-        ┌───────────┴───────────┐
-   @ax-harness/cli       @ax-harness/workbench
-   (the ax command)       (Axweft, local only)
-     packages/cli            apps/workbench
+                    @ax-harness/core            harness/
+                  (schemas, profiles, policies,
+                   quality, workflow, evals, runs)
+                            ▲
+        ┌───────────────────┼────────────────────┐
+ @ax-harness/cli    @ax-harness/reference          │
+ (the ax command)   (engineering reference:        │
+  packages/cli       catalog, views, UI; pure)     │
+                    packages/reference             │
+                            ▲                      │
+                            └──────────┬───────────┘
+                              @ax-harness/workbench
+                              (Axweft, local only)
+                                apps/workbench
 ```
 
 Core depends on neither. Both depend on core. A vendor surface reaches core as an
@@ -112,7 +118,7 @@ A gate that is unavailable, disabled, or unrun is reported as such, never as pas
 
 ## Engineering reference boundary
 
-`apps/workbench/lib/catalog.ts` is an explicit allowlist. A definition not turned into
+`packages/reference/src/lib/catalog.ts` is an explicit allowlist. A definition not turned into
 an entry there cannot reach the browser. Displayed source is serialized from the loaded
 definition rather than read from a path, so there is no file path a request could
 influence. The engineering reference performs no filesystem access at request time and
@@ -124,13 +130,12 @@ tag `archive/web-console-v0.3.0`.
 The harness reaches the filesystem in its loader, resolver and detection helpers, so
 a client component importing it would drag `node:fs` into the browser bundle.
 Scanning for direct references would miss that, because the offending import can be
-two modules away. A test therefore walks `app/`, `lib/` and `components/`, follows
-local imports transitively, and asserts that no client component can reach it — even
-through another module — and that the only modules importing it at runtime are
-`lib/catalog.ts`, `lib/graph.ts` and `lib/simulation.ts`, none of which may be a
-client module. Keeping that list short and known is the point. Type-only imports are
-ignored, because TypeScript erases them; that is why `lib/definitions.ts`, which
-takes only types, is deliberately absent from it.
+two modules away. A test in Axweft therefore walks its `app/`, `lib/` and
+`components/` and the reference package's `src/`, follows local and
+`@ax-harness/reference/…` imports transitively, and asserts that no client component
+can reach the harness, `lib/server` or a Node built-in — even through another module.
+Type-only imports are ignored, because TypeScript erases them. The reference package's
+own test asserts that nothing in it references a filesystem API.
 
 Legacy configuration, environment files, credentials and local run artifacts are
 outside the catalog by construction. Recorded runs persist to `.ax/runs/`, which is

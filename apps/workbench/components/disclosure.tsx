@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { Plus, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@ax-harness/reference/components/ui/button';
 
 /**
  * A secondary form behind one labelled button. Open by default when the screen is

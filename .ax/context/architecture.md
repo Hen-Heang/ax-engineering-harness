@@ -32,11 +32,16 @@ at the root is documentation, installers, or preserved legacy code.
 - `packages/cli/` — `@ax-harness/cli`. The `ax` command, one file per subcommand in
   `src/commands/`: `init`, `doctor`, `validate`, `quality`, `migrate`, `policy`,
   `claude-skill`. It is the only place that turns core results into terminal output.
+- `packages/reference/` — `@ax-harness/reference`. The engineering reference shared by
+  Axweft and any static showcase: `src/lib/` (catalog allowlist, definitions, graphs,
+  simulation), `src/components/` (console building blocks, shadcn-style primitives) and
+  `src/views/` (one per reference page, taking the `base` path it is mounted at). Pure:
+  no server code, no filesystem access at run time.
 - `apps/workbench/` — `@ax-harness/workbench`, **Axweft**, the only application.
   Next.js 16 App Router, local only (`127.0.0.1`, per-run access secret, never
   deployed). The workspace screens read and write the person's own records; the
-  read-only engineering reference under `/engineering` reads the harness through
-  `lib/definitions.ts` and `lib/catalog.ts`, never the filesystem. The public console
+  read-only engineering reference under `/engineering` renders views from
+  `@ax-harness/reference`, never the filesystem. The public console
   (`apps/web`) was retired on 2026-11-30 and is the tag `archive/web-console-v0.3.0`.
 
 ## Decisions that shape everything else

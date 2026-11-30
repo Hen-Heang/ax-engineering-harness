@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 
 /** Copies text to the clipboard and says whether it worked. */
 export function CopyButton({ value, label, className }: { value: string; label: string; className?: string }) {

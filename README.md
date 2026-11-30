@@ -448,6 +448,7 @@ harness/architecture/ Architecture map definition
 harness/evals/        Evaluation definitions
 harness/runs/         Example run records, never real executions
 packages/cli/         The `ax` command, its tests, and its stack fixtures
+packages/reference/   The read-only engineering reference (catalog, views, UI), shared and pure
 apps/workbench/       Axweft, the local-only application and its engineering reference (never deployed)
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
