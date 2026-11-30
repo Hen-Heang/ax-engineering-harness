@@ -1,7 +1,7 @@
 // Rendered only inside SessionWorkspace, which is the client boundary.
 import { useEffect, useState } from 'react';
 import type { SessionRecord, TaskRecord } from '@ax-harness/core';
-import { Button } from '@/components/ui/button';
+import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
 import { get, send } from '@/lib/client/api';
 import type { ProviderStatus, RenderedTemplate, TemplateSummary } from '@/lib/client/types';

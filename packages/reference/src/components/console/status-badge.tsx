@@ -1,5 +1,5 @@
-import { Badge } from '@/components/ui/badge';
-import type { CatalogStatus } from '@/lib/catalog';
+import { Badge } from '../ui/badge';
+import type { CatalogStatus } from '../../lib/catalog';
 
 const variants: Record<CatalogStatus | 'unspecified', 'default' | 'secondary' | 'outline'> = {
   implemented: 'default',

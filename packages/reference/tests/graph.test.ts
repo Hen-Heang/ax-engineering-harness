@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { architecture, workflow } from '@ax-harness/core';
-import { architectureGraph, workflowGraph } from '../lib/graph';
-import { rowsOf, type Graph } from '../lib/graph-types';
+import { architectureGraph, workflowGraph } from '../src/lib/graph';
+import { rowsOf, type Graph } from '../src/lib/graph-types';
 
 const graphs: [string, Graph][] = [
   ['architecture', architectureGraph],

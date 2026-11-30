@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import {
   BookText, Bot, ChevronRight, FolderGit2, House, Library, ListTodo, Settings, Waypoints, type LucideIcon,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 import { ENGINEERING_ROOT, ENGINEERING_SECTIONS, activeSection, isEngineeringPath } from './engineering-sections';
 import { ThemeToggle } from './theme-toggle';
 

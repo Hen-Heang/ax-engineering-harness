@@ -35,9 +35,12 @@ The sidebar (`components/shell/sidebar.tsx`) has two parts.
 
 ## Where the content comes from
 
-The engineering reference does not hardcode documentation. `lib/catalog.ts` is the
-explicit allowlist; `lib/definitions.ts` turns a definition into the labelled sections a
-page renders, so a page cannot describe a field the definition does not have.
+The engineering reference lives in `packages/reference` (`@ax-harness/reference`); each
+`app/engineering/**/page.tsx` in Axweft is a thin wrapper that checks access and renders
+a view from it with `base="/engineering"`. The reference does not hardcode documentation.
+`src/lib/catalog.ts` is the explicit allowlist; `src/lib/definitions.ts` turns a
+definition into the labelled sections a view renders, so a view cannot describe a field
+the definition does not have.
 `lib/graph.ts` and `lib/simulation.ts` back the diagrams and the adoption simulator.
 
 **Boundaries, enforced by `apps/workbench/tests/boundary.test.ts` and `catalog.test.ts`:**
@@ -50,12 +53,13 @@ through another module; and no public deployment configuration may return.
 
 - `components/shell/` — app shell, sidebar, theme toggle, engineering sections and header.
 - `components/page.tsx` — the 52 px page header with breadcrumbs, page body and title.
-- `components/console/` — the engineering reference's building blocks: `page-header`,
+- `@ax-harness/reference/components/console/` — the reference's building blocks: `page-header`,
   `config-tree`, `definition-list`, `definition-sections`, `source-block`, `graph-view`,
   `capability-matrix`, `stack-simulator`, `status-badge`, `outcome-badge`,
   `example-notice`, `delivery-workflows`.
-- `components/ui/` — shadcn-style primitives: `badge`, `button`, `card`, `separator`,
-  `sheet`. Prefer adding a primitive here over rebuilding one.
+- `@ax-harness/reference/components/ui/` — shadcn-style primitives: `badge`, `button`,
+  `card`, `separator`, `sheet`, used by Axweft's own screens too. Prefer adding a
+  primitive there over rebuilding one.
 
 ## Expectations a change has to meet
 

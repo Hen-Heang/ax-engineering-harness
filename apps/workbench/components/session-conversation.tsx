@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { SessionEvent, SessionRecord } from '@ax-harness/core';
 import type { TurnHistory } from '@/lib/client/types';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 
 /**
  * A session as a conversation: each turn's prompt, then what the client said and

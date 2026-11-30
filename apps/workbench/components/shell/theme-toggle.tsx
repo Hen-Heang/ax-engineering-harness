@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 import { setPreference, THEME_KEY, usePreference, type ThemePreference } from './preferences';
 
 const OPTIONS: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [

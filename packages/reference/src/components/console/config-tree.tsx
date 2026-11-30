@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { catalog, catalogKinds, type CatalogKind } from '@/lib/catalog';
+import { cn } from '../../lib/utils';
+import { catalog, catalogKinds, type CatalogKind } from '../../lib/catalog';
 
 const kindLabels: Record<CatalogKind, string> = {
   profile: 'profiles',
@@ -21,7 +21,8 @@ const kindLabels: Record<CatalogKind, string> = {
  * every leaf a definition the allowlist already exposes, so nothing here can name a
  * path on disk or reach a file the console is not allowed to show.
  */
-export function ConfigTree({ activeKind, activeId }: { activeKind?: string; activeId?: string }) {
+/** `base` is where the reference is mounted, such as `/engineering`; links are built under it. */
+export function ConfigTree({ base, activeKind, activeId }: { base: string; activeKind?: string; activeId?: string }) {
   return (
     <nav aria-label="Catalog" className="flex flex-col gap-4 text-sm">
       <p className="font-mono text-xs text-muted-foreground">harness/</p>
@@ -34,7 +35,7 @@ export function ConfigTree({ activeKind, activeId }: { activeKind?: string; acti
               return (
                 <li key={entry.id}>
                   <Link
-                    href={`/engineering/config/${kind}/${entry.id}`}
+                    href={`${base}/config/${kind}/${entry.id}`}
                     {...(active ? { 'aria-current': 'page' as const } : {})}
                     className={cn(
                       'flex min-h-9 items-center rounded-md pl-6 pr-2 font-mono text-xs transition-colors',

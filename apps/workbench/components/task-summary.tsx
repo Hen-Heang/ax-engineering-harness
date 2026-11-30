@@ -2,10 +2,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Circle, CircleCheck, CircleSlash, CircleX } from 'lucide-react';
 import type { AcceptanceCheck, TaskRecord } from '@ax-harness/core';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@ax-harness/reference/components/ui/badge';
 import { capitalise, formatWhen } from '@/lib/format';
 import { groupOf } from '@/lib/phase-groups';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 
 /*
  * Pure presentation, usable from server and client components alike: nothing here

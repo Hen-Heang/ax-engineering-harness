@@ -1,34 +1,12 @@
-import { pageAccess } from '@/lib/server/context';
-import { Denied } from '@/components/denied';
 import type { Metadata } from 'next';
-import { DefinitionList } from '@/components/console/definition-list';
-import { PageHeader } from '@/components/console/page-header';
-import { detailsOfKind } from '@/lib/definitions';
+import { AgentsView, meta } from '@ax-harness/reference/views/agents';
+import { Denied } from '@/components/denied';
+import { pageAccess } from '@/lib/server/context';
 
-export const metadata: Metadata = {
-  title: 'Agents · Engineering reference',
-  description: 'Engineering roles, their capabilities, and what each must never do.',
-};
+export const metadata: Metadata = { title: `${meta.title} · Engineering reference`, description: meta.description };
 
 export default async function AgentsPage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
-  const agents = detailsOfKind('agent');
-  return (
-    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
-      <PageHeader title="Agents">
-        <p>
-          An agent is a role with bounded responsibilities, not a running process.
-          Defining {agents.length} roles starts nothing, implies no parallel execution,
-          and grants no access: the harness has no runner.
-        </p>
-        <p>
-          Ownership is deliberately non-overlapping. The investigator does not plan, the
-          planner does not implement, and a reviewer may not edit the code it judges,
-          because a reviewer who can quietly fix what it finds stops being a reviewer.
-        </p>
-      </PageHeader>
-      <DefinitionList details={agents} />
-    </div>
-  );
+  return <AgentsView base="/engineering" />;
 }

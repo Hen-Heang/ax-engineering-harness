@@ -11,6 +11,8 @@ const workspaceRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // The shared reference package ships TypeScript source, compiled with this app.
+  transpilePackages: ['@ax-harness/reference'],
   poweredByHeader: false,
   // Building prints "dynamic filesystem access causes tracing of the whole project"
   // for core's inventory and git readers, which take paths at run time. Tracing only

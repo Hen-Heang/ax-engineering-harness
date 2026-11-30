@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PageHeader } from '@/components/page';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 import { ENGINEERING_ROOT, activeSection, isPageActive, type EngineeringSection } from './engineering-sections';
 
 /**
