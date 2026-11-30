@@ -25,7 +25,8 @@
     "e2e": "npm run e2e --workspace @ax-harness/workbench && npm run e2e --workspace @ax-harness/showcase",
     "check": "npm run build && npm run typecheck && npm run lint && npm test && npm run e2e",
     "ax": "tsx packages/cli/src/index.ts",
-    "showcase": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/showcase"
+    "showcase": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/showcase",
+    "showcase:publish": "node apps/showcase/scripts/publish.mjs"
   },
   "devDependencies": {
     "tsx": "4.23.13"

@@ -23,10 +23,12 @@ none. Flags: `--ref`, `--install-dir`, `--source`, `--skip-skill`, `--force`.
 Axweft (`apps/workbench`) is never deployed: it runs only on the person's machine, and
 `npm run axweft` builds if needed and starts it on `127.0.0.1` with a per-run access
 secret. The only public surface is the static showcase (`apps/showcase`, see
-`docs/showcase.md`), exported to plain files and published by uploading them — never by
-a hosted build of this repository. It is built and tested but **not yet deployed**. A
-test fails if `apps/web`, `vercel.json`, `.vercel` or `.vercelignore` reappears or any
-workspace declares a `vercel-build` script.
+`docs/showcase.md`), exported to plain files and published by uploading them with
+`npm run showcase:publish` — never by a hosted build of this repository. It is live at
+https://ax-engineering-harness.henheang.site (Vercel project `axweft-showcase`, no Git
+integration) since 2026-11-30; publishing again is a deployment needing explicit
+approval. A test fails if `apps/web`, `vercel.json`, `.vercel` or `.vercelignore`
+reappears or any workspace declares a `vercel-build` script.
 
 Until 2026-11-30 the public AX Engineering Console was deployed by a Vercel project
 (`ax-engineering-harness-web`, root directory `apps/web`, Git integration on `main`).
