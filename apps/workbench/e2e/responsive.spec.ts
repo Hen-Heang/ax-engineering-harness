@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seed, unlock } from './support';
+import { ORIGIN, seed, unlock } from './support';
 
 /**
  * Every screen at every width: the page never scrolls sideways, and nothing pokes out
@@ -34,7 +34,7 @@ test('every screen fits the viewport', async ({ page }, info) => {
     task: { title: '주문 취소 기능 추가: a task title long enough to wrap on a narrow phone screen', checks: ['배송된 주문은 취소할 수 없습니다 — a check long enough to need wrapping'] },
   });
 
-  const screens = [['home', '/'], ['tasks', '/tasks'], ['projects', '/projects'], ['project', `/projects/${project.id}`], ['task', `/tasks/${task!.id}`]] as const;
+  const screens = [['home', '/'], ['tasks', '/tasks'], ['projects', '/projects'], ['project', `/projects/${project.id}`], ['task', `/tasks/${task!.id}`], ['sessions', '/sessions'], ['prompts', '/prompts'], ['settings', '/settings']] as const;
   for (const [label, path] of screens) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
@@ -77,4 +77,24 @@ test('the navigation is a persistent sidebar on desktop and a sheet below 1024 p
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(sheet).toBeHidden();
   await expect(open).toBeFocused();
+});
+
+test('a task with a conversation and a result fits the viewport', async ({ page }, info) => {
+  await unlock(page);
+  const { task } = await seed(page, `Conversation ${info.project.name}`, { task: { title: 'Conversation task' } });
+  const headers = { origin: ORIGIN };
+  const long = `${'a-very-long-unbroken-identifier-'.repeat(6)}end`;
+  const started = await page.request.post('/api/sessions', { headers, data: { taskId: task!.id, provider: 'manual', prompt: `Investigate ${long}\n${'line\n'.repeat(10)}` } });
+  expect(started.status(), await started.text()).toBe(201);
+  const { session } = (await started.json()) as { session: { id: string } };
+  expect((await page.request.post(`/api/sessions/${session.id}/reply`, { headers, data: { reply: `Found ${long} in src/orders/OrderService.java` } })).status()).toBe(202);
+  const result = {
+    goal: `Cancel orders ${long}`, status: 'partial', completed: [], changedFiles: [`src/${long}.ts`], decisions: [], blockers: [], failedAttempts: [],
+    nextSteps: ['Plan it'], validation: ['Nothing run'], proposedChecks: [`Check ${long}`],
+  };
+  expect((await page.request.post(`/api/sessions/${session.id}/manual-result`, { headers, data: { result } })).status()).toBe(202);
+
+  await page.goto(`/tasks/${task!.id}`);
+  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Found');
+  await noSidewaysScroll(page, 'task with a session');
 });

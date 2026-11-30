@@ -42,7 +42,8 @@ test('no provider source passes a forbidden flag, reads credentials, or uses a s
   }
   // The argument builder is the only place flags are chosen; it names none of the forbidden ones.
   const source = await readFile(join(appRoot, 'lib', 'server', 'providers', 'claude-code.ts'), 'utf8');
-  const builder = /export function claudeArgs[\s\S]*?\n}\n/.exec(source)?.[0] ?? '';
+  // A Windows checkout may have CRLF line endings.
+  const builder = /export function claudeArgs[\s\S]*?\r?\n}\r?\n/.exec(source)?.[0] ?? '';
   assert.ok(builder.length > 0);
   for (const flag of FORBIDDEN_FLAGS) assert.ok(!builder.includes(flag), `claudeArgs mentions ${flag}`);
 });

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
 /*
@@ -20,6 +21,14 @@ export const TOKEN = `e2e-${'0123456789abcdef'.repeat(4)}`;
 export const SCRATCH = join(tmpdir(), PORT === 4318 ? 'ax-workbench-e2e' : `ax-workbench-e2e-${PORT}`);
 export const HOME = join(SCRATCH, 'home');
 export const REPOS = join(SCRATCH, 'repos');
+/** The stand-in for `claude` that replays documented stream-json; see tests/fixtures. */
+export const FAKE_CLAUDE = fileURLToPath(new URL('../tests/fixtures/fake-claude.mjs', import.meta.url));
+
+/** Switches Claude Code on or off through the workbench's own API. */
+export async function setClaude(page: Page, enabled: boolean): Promise<void> {
+  const response = await page.request.put('/api/settings', { headers: { origin: ORIGIN }, data: { claudeCodeEnabled: enabled } });
+  expect(response.status(), await response.text()).toBe(200);
+}
 
 export async function unlock(page: Page): Promise<void> {
   await page.goto(`/unlock?token=${TOKEN}`);

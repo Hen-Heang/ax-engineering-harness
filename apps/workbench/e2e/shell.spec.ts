@@ -11,8 +11,9 @@ test.beforeEach(async ({ page }) => {
 
 test('only implemented screens are links; planned ones say so and cannot be focused', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const name of ['Home', 'Tasks', 'Projects']) await expect(nav.getByRole('link', { name })).toBeVisible();
-  for (const name of ['AI Sessions', 'Prompt Library', 'Workflows', 'Changes', 'Verification', 'Connections', 'Knowledge', 'Settings']) {
+  for (const name of ['Home', 'Tasks', 'Projects', 'AI Sessions', 'Prompt Library']) await expect(nav.getByRole('link', { name })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  for (const name of ['Workflows', 'Changes', 'Verification', 'Connections', 'Knowledge']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Workbench' }).getByText(name, { exact: true })).toBeVisible();
   }
@@ -31,7 +32,7 @@ test('the sidebar collapses to an icon rail and stays collapsed after a reload',
   expect((await sidebar.boundingBox())!.width).toBeLessThan(80);
   // Icons keep their names for assistive technology, and planned items leave the rail.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' })).toBeVisible();
-  await expect(sidebar.getByText('Prompt Library', { exact: true })).toBeHidden();
+  await expect(sidebar.getByText('Workflows', { exact: true })).toBeHidden();
 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
