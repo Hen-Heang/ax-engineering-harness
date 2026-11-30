@@ -8,7 +8,7 @@ schema is checked in. Written from the repository on 2026-09-23.
 
 - Nothing. `ax init` looked for Flyway, Liquibase, JPA, MyBatis, Prisma, Drizzle,
   TypeORM, `pg`, `mongoose`, `migrations/`, `db/migration/`, `schema.sql` and more —
-  none are present at the project root or in `apps/web` or `packages/cli`.
+  none are present at the project root or in `apps/workbench` or `packages/cli`.
 
 ## What is here instead: a database *policy*
 

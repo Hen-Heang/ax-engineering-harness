@@ -1,69 +1,72 @@
 # Frontend — ax-engineering-harness
 
-One frontend: `apps/web`, the **AX Engineering Console**. It is a developer console,
-documentation site, configuration explorer, and architecture visualization — not a
-SaaS dashboard, chatbot, or marketing page. Written from the repository on
-2026-09-23.
+One frontend: `apps/workbench` (`@ax-harness/workbench`), **Axweft**, a local-only AI
+engineering workspace. It is never deployed and binds `127.0.0.1` only. It is not a
+SaaS dashboard, chatbot, or marketing page. Rewritten from the repository on
+2026-11-30, when the public AX Engineering Console (`apps/web`) was retired; that app is
+kept only as the tag `archive/web-console-v0.3.0`.
 
-## What discovery found
+## What discovery finds
 
-- an app/ directory, which a Next.js App Router project uses for routes — `apps/web/app/`
-- a components/ directory exists — `apps/web/components/`
-- Next.js configuration is present — `apps/web/next.config.ts`
-- next is declared as a dependency — `apps/web/package.json`
-- react is declared as a dependency — `apps/web/package.json`
+- an app/ directory, which a Next.js App Router project uses for routes — `apps/workbench/app/`
+- a components/ directory exists — `apps/workbench/components/`
+- Next.js configuration is present — `apps/workbench/next.config.ts`
+- next and react are declared as dependencies — `apps/workbench/package.json`
 
 ## Stack
 
 Next.js 16.3.4 (App Router, Turbopack), React 19.3, TypeScript 5.9, Tailwind CSS 4.3,
 Radix UI primitives with shadcn-style wrappers, `lucide-react` icons,
-`@xyflow/react` 12.11 for node graphs. ESLint 9 with `eslint-config-next`.
+`@xyflow/react` for the two diagrams. ESLint 9 with `eslint-config-next`.
 
 ## Routes
 
-Sixteen pages under `apps/web/app/`, grouped as the navigation groups them:
+The sidebar (`components/shell/sidebar.tsx`) has two parts.
 
-- Overview `/`, `architecture/`, `workflow/`
-- Building blocks: `profiles/`, `agents/`, `skills/`
-- Integrations: `tools/`, `policies/`
-- Quality: `quality/`, `evals/`, `runs/`
-- Adoption: `projects/`
-- Reference: `docs/`
-- Config Explorer: `config/` and `config/[kind]/[id]/`
+- **Workspace:** `/` Home, `/tasks` and `/tasks/[id]`, `/projects` and
+  `/projects/[id]`, `/sessions`, `/prompts`, with Workflows shown as Planned, and
+  `/settings` at the foot. These read and write the person's local records through
+  `app/api/*` route handlers.
+- **Engineering** (collapsible, read-only reference under `/engineering`): Overview,
+  Architecture (`architecture`, `workflow`), Agents, Skills, Profiles, Policies & Tools
+  (`policies`, `tools`), Quality (`quality`, `evals`, `runs`), Adoption (`adoption`),
+  Configuration (`config`, `config/[kind]/[id]`), Docs. The section map lives in
+  `components/shell/engineering-sections.ts`; sections with several pages show tabs.
 
 ## Where the content comes from
 
-The console does not hardcode documentation. `lib/catalog.ts` holds the explicit
-public allowlist; `lib/definitions.ts` imports `@ax-harness/core` and turns a
-definition into the labelled sections a page renders, so a page cannot describe a
-field the definition does not have, and a definition that gains a limitation shows
-it without anyone editing a page. `lib/graph.ts` and `lib/simulation.ts` back the
-React Flow visualization and the adoption simulator.
+The engineering reference does not hardcode documentation. `lib/catalog.ts` is the
+explicit allowlist; `lib/definitions.ts` turns a definition into the labelled sections a
+page renders, so a page cannot describe a field the definition does not have.
+`lib/graph.ts` and `lib/simulation.ts` back the diagrams and the adoption simulator.
 
-**Security boundary, stated in `next.config.ts` and enforced by
-`apps/web/tests/boundary.test.ts`:** the catalog is compiled into the bundle. There
-is no request-time filesystem access and no server action that could read arbitrary
-repository files. Nothing under `projects/` reaches the browser or the deployment.
+**Boundaries, enforced by `apps/workbench/tests/boundary.test.ts` and `catalog.test.ts`:**
+every page and route handler checks local access (`proxy.ts` plus `pageAccess()` or
+`refused()`); the catalog is compiled in, with no request-time filesystem access; no
+client component reaches `@ax-harness/core`, `lib/server` or a Node built-in, even
+through another module; and no public deployment configuration may return.
 
 ## Shared vs. local components
 
-- `components/console/` — the console's own building blocks: `console-shell`,
-  `console-nav`, `page-header`, `config-tree`, `definition-list`,
-  `definition-sections`, `source-block`, `graph-view`, `capability-matrix`,
-  `stack-simulator`, `status-badge`, `outcome-badge`, `example-notice`.
-- `components/ui/` — shadcn-style primitives: `badge`, `button`, `card`,
-  `separator`, `sheet`. Prefer adding a primitive here over rebuilding one.
+- `components/shell/` — app shell, sidebar, theme toggle, engineering sections and header.
+- `components/page.tsx` — the 52 px page header with breadcrumbs, page body and title.
+- `components/console/` — the engineering reference's building blocks: `page-header`,
+  `config-tree`, `definition-list`, `definition-sections`, `source-block`, `graph-view`,
+  `capability-matrix`, `stack-simulator`, `status-badge`, `outcome-badge`,
+  `example-notice`, `delivery-workflows`.
+- `components/ui/` — shadcn-style primitives: `badge`, `button`, `card`, `separator`,
+  `sheet`. Prefer adding a primitive here over rebuilding one.
 
 ## Expectations a change has to meet
 
-- Responsive down to **428px** and narrower. The sidebar becomes a Sheet; no
-  accidental horizontal overflow. `e2e/responsive.spec.ts` and
-  `e2e/navigation-narrow.spec.ts` check this.
-- Accessibility is checked with `@axe-core/playwright` in `e2e/accessibility.spec.ts`.
-  Visible focus, keyboard access, contrast, accessible tap targets.
+- Every screen and engineering page at 1920, 1440, 1280, 1024, 768 and 390 px with no
+  sideways scrolling; below 1024 px the sidebar becomes a sheet. `e2e/responsive.spec.ts`.
+- Accessibility is checked with `@axe-core/playwright` in `e2e/accessibility.spec.ts`,
+  light and dark, at every width. Visible focus, keyboard access, contrast, targets of
+  at least 24 px.
 - Diagrams use `fitView` and need a text alternative; React Flow is for genuine node
   relationships only.
-- House style: technical, minimal, calm, strong typography, subtle borders,
-  restrained accent, dark mode. No glowing cards, heavy gradients, glassmorphism,
-  AI-purple styling, or fabricated metrics.
+- House style: technical, minimal, calm, strong typography, subtle borders, restrained
+  accent, dark mode. No glowing cards, heavy gradients, glassmorphism, AI-purple
+  styling, or fabricated metrics.
 - Anything static that looks like a result must be labelled **Demo** or **Example**.

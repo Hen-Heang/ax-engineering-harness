@@ -6,7 +6,7 @@ Axweft is the product name of the local AI engineering workspace. Package names,
 
 Run `npm run axweft` or the compatible `npm run workbench`. Open the **Engineering** group in the sidebar to browse the former console's reference views inside the local application. They are grouped into ten sections (Overview, Architecture, Agents, Skills, Profiles, Policies & Tools, Quality, Adoption, Configuration, Docs); a section with several pages, such as Quality (gates, evals, example runs), shows tabs between them. The reference routes are namespaced under `/engineering` so they do not conflict with local projects or tasks. They use the existing allowlisted catalog and do not read project records or execute tools. Each page checks the local access guard. Example runs, evaluations and simulations remain examples, not evidence of actual execution.
 
-The public `apps/web` console is retained for migration verification and existing deployments. It must not import the local application. Retire it only in a follow-up after reviewing full build, browser and deployment checks. `npm run dev` now starts Axweft; `npm run dev:console` starts the legacy showcase. The existing root build and all-package checks remain compatible.
+Axweft is the repository's only application. The public `apps/web` console was retired on 2026-11-30 after its views, tests and navigation had moved here; its last version is the tag `archive/web-console-v0.3.0`, and [its documentation](web-console.md) is kept as a record. `npm run axweft` starts Axweft, `npm run dev` develops it, and `npm run build`, `test`, `lint`, `e2e` and `check` cover the harness core, the CLI and Axweft.
 
 A local AI development workspace for one person. You register local repositories,
 capture a task, and talk to an assistant about it in a session that starts from a
@@ -119,19 +119,19 @@ Theme (system, light, dark), the sidebar's collapsed state and the context panel
 visibility are per-browser preferences in `localStorage`, applied before first paint.
 They are conveniences, not records, and everything works when storage is blocked.
 
-## How it differs from the console
+## The workspace and the engineering reference
 
-| | `apps/web` console | `apps/workbench` |
+| | Engineering reference (`/engineering`) | Workspace (everything else) |
 | --- | --- | --- |
-| Purpose | Public showcase of the harness definitions | Personal, local tasks and AI sessions |
-| Reads the filesystem | Never (tests enforce it) | Its data home, and registered project roots through the bounded inventory and instruction-file names |
+| Purpose | The harness definitions, read-only | Personal, local tasks and AI sessions |
+| Reads the filesystem | Never; it renders the compiled allowlisted catalog (tests enforce it) | Its data home, and registered project roots through the bounded inventory and instruction-file names |
 | Writes | Nothing | Its own records only |
 | Runs programs | Never | Your `claude`, read-only, one turn per click (see below) |
-| Hosting | Deployable | Never deployed; no deployment configuration, tests enforce it |
-| Network | Any | `127.0.0.1` only |
+| Access | The same local access guard | The local access guard |
 
-They share styles and UI primitives by copy, not by import, and the console does not
-import the workbench (a test checks it).
+Both halves are one local application: never deployed, `127.0.0.1` only, no deployment
+configuration. A test asserts that `apps/web`, `vercel.json`, `.vercel` and
+`.vercelignore` stay absent and that no workspace declares a `vercel-build` script.
 
 ## Where records live
 
