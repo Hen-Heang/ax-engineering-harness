@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { ConfigEntryView, configEntryMeta, configEntryParams } from '@ax-harness/reference/views/config-entry';
 import { REFERENCE_BASE } from '@/components/reference-base';
+import { pageMetadata } from '@/lib/metadata';
 
 interface Params {
   params: Promise<{ kind: string; id: string }>;
@@ -16,7 +17,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { kind, id } = await params;
   const meta = configEntryMeta(kind, id);
-  return meta ? { title: `${meta.title} · Config explorer`, description: meta.description } : { title: 'Not found' };
+  return meta
+    ? pageMetadata({ title: `${meta.title} · Config explorer`, description: meta.description, path: `/reference/config/${kind}/${id}/` })
+    : { title: 'Not found' };
 }
 
 export default async function ConfigEntryPage({ params }: Params) {
