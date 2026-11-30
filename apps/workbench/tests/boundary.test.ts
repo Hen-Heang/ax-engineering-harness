@@ -85,3 +85,18 @@ test('every route handler and page that reads records checks access itself', asy
     }
   }
 });
+
+
+test('engineering reference pages use the local access guard and no direct filesystem or execution APIs', async () => {
+  const root = join(appRoot, 'app', 'engineering');
+  const pages = (await sources(root)).filter(file => file.endsWith('page.tsx'));
+  assert.ok(pages.length >= 15, 'all migrated reference pages are present');
+  for (const file of pages) {
+    const source = await readFile(file, 'utf8');
+    assert.match(source, /await pageAccess\(\)/, relative(appRoot, file));
+    assert.doesNotMatch(source, /\b(?:store|sessions)\s*\(/, relative(appRoot, file));
+    for (const name of importsOf(source)) {
+      assert.ok(!name.startsWith('node:'), `${file} imports ${name}`);
+    }
+  }
+});
