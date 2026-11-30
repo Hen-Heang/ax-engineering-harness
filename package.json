@@ -6,7 +6,8 @@
   "workspaces": [
     "harness",
     "packages/cli",
-    "apps/web"
+    "apps/web",
+    "apps/workbench"
   ],
   "engines": {
     "node": ">=24 <27"
@@ -14,13 +15,14 @@
   "scripts": {
     "prepare": "npm run build --workspace @ax-harness/core",
     "dev": "npm run build --workspace @ax-harness/core && npm run dev --workspace @ax-harness/web",
+    "workbench": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/workbench && npm run start --workspace @ax-harness/workbench",
     "build": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run build --workspace @ax-harness/web",
-    "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/web",
-    "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/web",
-    "lint": "npm run lint --workspace @ax-harness/web",
+    "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/web && npm run typecheck --workspace @ax-harness/workbench",
+    "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/web && npm run test --workspace @ax-harness/workbench",
+    "lint": "npm run lint --workspace @ax-harness/web && npm run lint --workspace @ax-harness/workbench",
     "ax": "tsx packages/cli/src/index.ts",
-    "check": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run typecheck && npm run lint && npm test && npm run build --workspace @ax-harness/web && npm run e2e",
-    "e2e": "npm run e2e --workspace @ax-harness/web"
+    "check": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run typecheck && npm run lint && npm test && npm run build --workspace @ax-harness/web && npm run build --workspace @ax-harness/workbench && npm run e2e",
+    "e2e": "npm run e2e --workspace @ax-harness/web && npm run e2e --workspace @ax-harness/workbench"
   },
   "devDependencies": {
     "tsx": "4.23.13"

@@ -1,0 +1,58 @@
+import { headers } from 'next/headers';
+import { NextResponse } from 'next/server';
+import { accessFromRequest, configuredToken, cookieValue, decideAccess, type AccessDecision } from './access';
+import { workbenchHome } from './home';
+import { WorkbenchStore } from './store';
+
+let shared: WorkbenchStore | undefined;
+
+/** One store per server process, so its write queue covers every request. */
+export function store(): WorkbenchStore {
+  shared ??= new WorkbenchStore(workbenchHome());
+  return shared;
+}
+
+/**
+ * The same access decision the proxy makes, repeated where data is read. The proxy
+ * is a first gate, not the only one: a page or handler that loads records checks
+ * again for itself.
+ */
+export async function pageAccess(): Promise<AccessDecision> {
+  const h = await headers();
+  return decideAccess({
+    method: 'GET',
+    host: h.get('host'),
+    origin: h.get('origin'),
+    cookieToken: cookieValue(h.get('cookie')),
+  }, configuredToken());
+}
+
+export function refused(request: Request): NextResponse | null {
+  const decision = accessFromRequest(request);
+  return decision.ok ? null : NextResponse.json({ error: decision.reason }, { status: decision.status });
+}
+
+export const MAX_BODY_BYTES = 64 * 1024;
+
+export async function jsonBody(request: Request): Promise<{ ok: true; value: Record<string, unknown> } | { ok: false; response: NextResponse }> {
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
+    return { ok: false, response: NextResponse.json({ error: 'Send JSON.' }, { status: 415 }) };
+  }
+  const text = await request.text();
+  if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
+    return { ok: false, response: NextResponse.json({ error: 'The request is too large.' }, { status: 413 }) };
+  }
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return { ok: true, value: value as Record<string, unknown> };
+  } catch {
+    // fall through
+  }
+  return { ok: false, response: NextResponse.json({ error: 'The request body must be a JSON object.' }, { status: 400 }) };
+}
+
+const STATUS = { invalid: 400, 'not-found': 404, conflict: 409, storage: 500 } as const;
+
+export function storeError(error: { code: keyof typeof STATUS; message: string; issues?: unknown }): NextResponse {
+  return NextResponse.json({ error: error.message, issues: error.issues ?? [] }, { status: STATUS[error.code] });
+}
