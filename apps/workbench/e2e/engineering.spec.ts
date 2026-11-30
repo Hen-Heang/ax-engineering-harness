@@ -83,3 +83,26 @@ test('configuration details stay inside the protected engineering namespace', as
   const missing = await page.goto('/engineering/config/invalid/invalid');
   expect(missing?.status()).toBe(404);
 });
+
+test('a definition list expands with the keyboard alone', async ({ page }) => {
+  await unlock(page);
+  await page.goto('/engineering/agents');
+  const summary = page.locator('details summary').first();
+  await summary.focus();
+  expect(await summary.evaluate(el => getComputedStyle(el).boxShadow), 'the focused summary shows a ring').not.toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('details').first()).toHaveAttribute('open', '');
+});
+
+test('the adoption simulator switches stacks from the keyboard', async ({ page }) => {
+  await unlock(page);
+  await page.goto('/engineering/adoption');
+  const buttons = page.getByRole('group', { name: 'Choose a stack' }).getByRole('button');
+  await expect(buttons).toHaveCount(3);
+  await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
+  await buttons.nth(2).focus();
+  await page.keyboard.press('Enter');
+  await expect(buttons.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(buttons.first()).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Areas and the roles that own them')).toBeVisible();
+});

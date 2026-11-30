@@ -271,7 +271,14 @@ turn; nothing loops, retries or runs in the background.
   the raw output, the structured result, taking proposed checks, the phase walk to
   Approve plan, Stop, a failing client, a client that is not signed in, a manual
   session, and writing and using a personal template. The new pages and a task with
-  a conversation are in the width and axe checks. `npm run e2e` runs them after the
+  a conversation are in the width and axe checks. Every engineering reference page,
+  listed in `e2e/engineering-routes.ts` with two configuration details, is in the width,
+  landmark and axe checks at every width and in both schemes, and is reachable from the
+  navigation sheet. `engineering.spec.ts` covers the sidebar group, the section tabs, and
+  the keyboard use of definition lists and the adoption simulator. A unit test keeps the
+  sidebar's sections, the pages on disk and that route list in agreement, and the boundary
+  test follows a client component's imports transitively so none reaches the harness,
+  server code or a Node built-in through another module. `npm run e2e` runs them after the
   console's.
 
   They found three defects that unit tests could not: the saved confirmation was
