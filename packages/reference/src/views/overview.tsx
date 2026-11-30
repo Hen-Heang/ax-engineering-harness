@@ -142,9 +142,9 @@ export function OverviewView(_props: { base: string }) {
       <section className="flex flex-col gap-3 rounded-lg border border-dashed px-4 py-4" aria-labelledby="limits">
         <h2 id="limits" className="text-sm font-semibold tracking-tight">What this does not do</h2>
         <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          <li>This console runs nothing. Gate execution lives in the command line tool.</li>
+          <li>This reference runs nothing. Gate execution lives in the command line tool.</li>
           <li>It executes no agent and runs no evaluation, and connects to no tool.</li>
-          <li>It reads no repository file. This console renders an allowlisted catalog only.</li>
+          <li>It reads no repository file. This reference renders an allowlisted catalog only.</li>
           <li>It reports no measurement that was not taken, and labels every example as one.</li>
         </ul>
       </section>

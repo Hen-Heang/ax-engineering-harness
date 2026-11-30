@@ -23,16 +23,23 @@ project's `.ax/project.yaml` declares; `ax doctor` reports all six as available.
   type drift, and the architecture boundaries.
 - `packages/cli/tests/` — 7 files: CLI surface, migrate, claude-skill, run,
   end-to-end invocation, boundaries, and more.
-- `apps/workbench/tests/` — 13 files: access, routes, sessions, store, providers,
-  presentation, the engineering catalog, definitions, graph, simulation and sections,
-  and the boundaries (local only, no public deployment, no client reach into server code).
+- `apps/workbench/tests/` — 9 files: access, routes, session routes, sessions, roots
+  and store, providers, presentation, engineering sections, and the boundaries (local
+  only, no public deployment of Axweft, no client reach into server code — followed into
+  the reference package).
 - `apps/workbench/e2e/` — Playwright at six widths: `access`, `journey`, `keyboard`,
   `shell`, `sessions`, `engineering`, `responsive`, `accessibility`.
+- `packages/reference/tests/` — catalog, definitions, graph and simulation, and a scan of
+  the whole package for filesystem APIs.
+- `apps/showcase/tests/` and `e2e/` — the static-export guarantees (no server routes,
+  actions, environment reads or Axweft imports), and Playwright against the exported
+  files at 1440, 768 and 390 px in light and dark.
 
 ## What must pass before a change is proposed
 
-`npm run check` runs the whole thing in order: build (core, CLI, Axweft) → typecheck
-all three workspaces → lint → test all three → e2e.
+`npm run check` runs the whole thing in order: build (core, CLI, Axweft, showcase) →
+typecheck all five workspaces → lint (Axweft, showcase) → test all five → e2e (Axweft,
+showcase).
 
 **It takes roughly 20 minutes, and piping it hides the real exit code.** Run it
 unpiped and read the exit code.

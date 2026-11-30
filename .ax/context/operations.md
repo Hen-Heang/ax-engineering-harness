@@ -18,12 +18,15 @@ none. Flags: `--ref`, `--install-dir`, `--source`, `--skip-skill`, `--force`.
 
 `ax claude-skill` installs that same global skill on its own.
 
-## Deployment: none
+## Deployment
 
-Nothing in this repository is deployed. Axweft (`apps/workbench`) runs only on the
-person's machine: `npm run axweft` builds if needed and starts it on `127.0.0.1` with a
-per-run access secret. A test fails if `apps/web`, `vercel.json`, `.vercel` or
-`.vercelignore` reappears or any workspace declares a `vercel-build` script.
+Axweft (`apps/workbench`) is never deployed: it runs only on the person's machine, and
+`npm run axweft` builds if needed and starts it on `127.0.0.1` with a per-run access
+secret. The only public surface is the static showcase (`apps/showcase`, see
+`docs/showcase.md`), exported to plain files and published by uploading them — never by
+a hosted build of this repository. It is built and tested but **not yet deployed**. A
+test fails if `apps/web`, `vercel.json`, `.vercel` or `.vercelignore` reappears or any
+workspace declares a `vercel-build` script.
 
 Until 2026-11-30 the public AX Engineering Console was deployed by a Vercel project
 (`ax-engineering-harness-web`, root directory `apps/web`, Git integration on `main`).
