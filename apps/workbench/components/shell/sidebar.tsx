@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useId, useState } from 'react';
 import {
-  BookText, Bot, CheckCheck, FileDiff, FolderGit2, House, Library, ListTodo, Plug, Settings, Waypoints, type LucideIcon,
+  BookText, Bot, ChevronRight, FolderGit2, House, Library, ListTodo, Settings, Waypoints, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ENGINEERING_ROOT, ENGINEERING_SECTIONS, activeSection, isEngineeringPath } from './engineering-sections';
 import { ThemeToggle } from './theme-toggle';
 
 interface Item {
@@ -16,34 +18,16 @@ interface Item {
   match?: (path: string) => boolean;
 }
 
-const GROUPS: { label: string; items: Item[] }[] = [
-  {
-    label: 'Workspace',
-    items: [
-      { label: 'Home', Icon: House, href: '/', match: path => path === '/' },
-      { label: 'Tasks', Icon: ListTodo, href: '/tasks', match: path => path === '/tasks' || path.startsWith('/tasks/') },
-      { label: 'Projects', Icon: FolderGit2, href: '/projects', match: path => path === '/projects' || path.startsWith('/projects/') },
-      { label: 'AI Sessions', Icon: Bot, href: '/sessions', match: path => path === '/sessions' },
-      { label: 'Prompt Library', Icon: BookText, href: '/prompts', match: path => path === '/prompts' },
-      { label: 'Workflows', Icon: Waypoints },
-    ],
-  },
-  {
-    label: 'Reference',
-    items: [
-      { label: 'Engineering', Icon: Library, href: '/engineering', match: path => path === '/engineering' || path.startsWith('/engineering/') },
-    ],
-  },
-  {
-    label: 'Tools',
-    items: [
-      { label: 'Changes', Icon: FileDiff },
-      { label: 'Verification', Icon: CheckCheck },
-      { label: 'Connections', Icon: Plug },
-      { label: 'Knowledge', Icon: Library },
-    ],
-  },
+const WORKSPACE: Item[] = [
+  { label: 'Home', Icon: House, href: '/', match: path => path === '/' },
+  { label: 'Tasks', Icon: ListTodo, href: '/tasks', match: path => path === '/tasks' || path.startsWith('/tasks/') },
+  { label: 'Projects', Icon: FolderGit2, href: '/projects', match: path => path === '/projects' || path.startsWith('/projects/') },
+  { label: 'AI Sessions', Icon: Bot, href: '/sessions', match: path => path === '/sessions' },
+  { label: 'Prompt Library', Icon: BookText, href: '/prompts', match: path => path === '/prompts' },
+  { label: 'Workflows', Icon: Waypoints },
 ];
+
+const GROUP_LABEL = 'text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase';
 
 const FOOTER: Item = { label: 'Settings', Icon: Settings, href: '/settings', match: path => path === '/settings' };
 
@@ -82,6 +66,54 @@ function NavItem({ item, pathname }: { item: Item; pathname: string }) {
 }
 
 /**
+ * The read-only engineering reference: a group that starts open on its own pages and
+ * closed elsewhere, so the workspace stays the first thing a person sees. The icon rail
+ * has room for one entry, which opens the overview.
+ */
+function EngineeringGroup({ pathname }: { pathname: string }) {
+  const inside = isEngineeringPath(pathname);
+  const [open, setOpen] = useState(inside);
+  // Opening a reference page from anywhere reveals where it sits; leaving keeps the choice.
+  const [wasInside, setWasInside] = useState(inside);
+  if (inside !== wasInside) {
+    setWasInside(inside);
+    if (inside) setOpen(true);
+  }
+  const listId = useId();
+  const current = activeSection(pathname);
+  return (
+    <div className="mb-4">
+      <ul className="hidden collapsed:grid">
+        <NavItem item={{ label: 'Engineering', Icon: Library, href: ENGINEERING_ROOT, match: isEngineeringPath }} pathname={pathname} />
+      </ul>
+      <div className="collapsed:hidden">
+        <h2 className="mb-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen(value => !value)}
+            className={cn(GROUP_LABEL, 'flex h-6 w-full items-center gap-1 rounded-md px-2 outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring')}
+          >
+            <span className="flex-1 text-left">Engineering</span>
+            <ChevronRight className={cn('size-3.5 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
+          </button>
+        </h2>
+        <ul id={listId} hidden={!open} className="grid grid-cols-1 gap-0.5">
+          {ENGINEERING_SECTIONS.map(section => (
+            <NavItem
+              key={section.label}
+              item={{ label: section.label, Icon: section.Icon, href: section.pages[0]!.href, match: () => section === current }}
+              pathname={pathname}
+            />
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Navigation shared by the desktop sidebar and the mobile sheet. Only implemented
  * screens are links; planned ones say so.
  */
@@ -90,14 +122,13 @@ export function SidebarNav() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-        {GROUPS.map(group => (
-          <div key={group.label} className="mb-4">
-            <h2 className="mb-1 px-2 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase collapsed:sr-only">{group.label}</h2>
-            <ul className="grid grid-cols-1 gap-0.5">
-              {group.items.map(item => <NavItem key={item.label} item={item} pathname={pathname} />)}
-            </ul>
-          </div>
-        ))}
+        <div className="mb-4">
+          <h2 className={cn(GROUP_LABEL, 'mb-1 px-2 collapsed:sr-only')}>Workspace</h2>
+          <ul className="grid grid-cols-1 gap-0.5">
+            {WORKSPACE.map(item => <NavItem key={item.label} item={item} pathname={pathname} />)}
+          </ul>
+        </div>
+        <EngineeringGroup pathname={pathname} />
       </nav>
       <div className="grid grid-cols-1 gap-2 border-t border-sidebar-border px-3 py-3 collapsed:justify-items-center collapsed:px-0">
         <ul><NavItem item={FOOTER} pathname={pathname} /></ul>

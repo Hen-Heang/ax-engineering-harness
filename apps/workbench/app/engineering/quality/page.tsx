@@ -24,7 +24,7 @@ export default async function QualityPage() {
   const pipelineEntry = catalog.pipeline[0];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Quality gates">
         <p>
           An ordered pipeline, cheapest checks first, so an expensive stage is only

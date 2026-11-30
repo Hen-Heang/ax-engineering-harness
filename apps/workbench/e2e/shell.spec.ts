@@ -11,12 +11,13 @@ test.beforeEach(async ({ page }) => {
 
 test('only implemented screens are links; planned ones say so and cannot be focused', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const name of ['Home', 'Tasks', 'Projects', 'AI Sessions', 'Prompt Library', 'Engineering']) await expect(nav.getByRole('link', { name })).toBeVisible();
+  const sidebar = page.getByRole('complementary', { name: 'Axweft' });
+  for (const name of ['Home', 'Tasks', 'Projects', 'AI Sessions', 'Prompt Library']) await expect(nav.getByRole('link', { name })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
-  for (const name of ['Workflows', 'Changes', 'Verification', 'Connections', 'Knowledge']) {
-    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
-    await expect(page.getByRole('complementary', { name: 'Axweft' }).getByText(name, { exact: true })).toBeVisible();
-  }
+  await expect(page.getByRole('link', { name: 'Workflows', exact: true })).toHaveCount(0);
+  await expect(sidebar.getByText('Workflows', { exact: true })).toBeVisible();
+  // Planned tools that have no screen yet are left out of the navigation entirely.
+  for (const name of ['Changes', 'Verification', 'Connections', 'Knowledge']) await expect(sidebar.getByText(name, { exact: true })).toHaveCount(0);
   await nav.getByRole('link', { name: 'Tasks' }).click();
   await expect(nav.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
@@ -33,6 +34,9 @@ test('the sidebar collapses to an icon rail and stays collapsed after a reload',
   // Icons keep their names for assistive technology, and planned items leave the rail.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' })).toBeVisible();
   await expect(sidebar.getByText('Workflows', { exact: true })).toBeHidden();
+  // The engineering reference is one icon in the rail, opening its overview.
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Engineering' })).toHaveAttribute('href', '/engineering');
+  await expect(page.getByRole('button', { name: 'Engineering' })).toBeHidden();
 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
