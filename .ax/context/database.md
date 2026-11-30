@@ -30,8 +30,8 @@ false` with `mode: metadata-only`, and `permissions.database_write: false`.
 
 ## Boundary
 
-The four preserved trees under `projects/` are independent Java/Spring projects that
-do carry their own persistence configuration. `docs/repository-audit.md` records
+The four Java/Spring trees that lived under `projects/` until 2026-11-30 (now moved
+out of the repository) carried their own persistence configuration. `docs/repository-audit.md` records
 that some of their configuration is credential-related and that some of their tests
 require a database. **Those were not inspected in this pass and must not be read,
 run, migrated, or published as part of harness work.** They are outside the npm

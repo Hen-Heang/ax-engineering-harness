@@ -36,10 +36,6 @@ at the root is documentation, installers, or preserved legacy code.
   `app/`, presentation components in `components/console/` and shadcn-style
   primitives in `components/ui/`. It reads the harness through `lib/definitions.ts`
   and `lib/catalog.ts`, never the filesystem.
-- `projects/` — four preserved Java/Spring trees (`AuthHub`, `heang-api-center`,
-  `heang-dev-lab`, `spring-boot-lab`). Deliberately outside the npm workspaces and
-  outside the Vercel upload (`.vercelignore`). Nothing in the harness builds, tests,
-  or reads them.
 
 ## Decisions that shape everything else
 

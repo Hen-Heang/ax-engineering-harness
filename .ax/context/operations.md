@@ -55,8 +55,9 @@ three workspaces would consume it. `.gitignore` excludes `.env`, `.env.*`, and
 
 From `AGENTS.md` and this project's declared permissions, all `false`: no direct
 push to `main`, no force push, no production deploy, no database write, no secrets
-access. High-impact actions need human approval. Do not move, merge, refactor, or
-build the four preserved trees under `projects/` without separate explicit approval.
+access. High-impact actions need human approval. The former Java/Spring trees under
+`projects/` were moved out on 2026-11-30; do not bring them back without explicit
+approval.
 
 ## Unknown
 

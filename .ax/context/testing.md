@@ -65,9 +65,6 @@ this project's declaration.
 
 - `lint` only runs on `apps/web`; `@ax-harness/core` and `@ax-harness/cli` declare no
   lint script. A green lint run says nothing about those two.
-- The four preserved trees under `projects/` are never built or tested here, and the
-  original audit never established that their builds pass. A green `npm run check`
-  is not evidence about them.
 - Per `docs/claude-handoff.md`, verification has been on Windows only. Linux, macOS,
   and the Node 24 LTS pinned in `.nvmrc` have not been separately verified here.
 - A gate that is unavailable, disabled, or unrun is reported as such. It is never

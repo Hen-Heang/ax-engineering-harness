@@ -5,15 +5,12 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 ## Scope and preservation
 
 - Evolve this repository; never create a replacement repository.
-- Preserve `projects/AuthHub/`, `projects/heang-api-center/`,
-  `projects/heang-dev-lab/`, and all of `projects/spring-boot-lab/`, including
-  its divergent AuthHub copy. Do not merge, delete, or refactor these projects
-  as part of Harness implementation.
-- The four trees were relocated under `projects/` on 2026-09-22 with the user's
-  explicit approval. That was a container move only: no file inside them was
-  renamed, edited, or removed, and no build file changed. Do not move them again
-  without the same explicit approval.
-- Project-local instructions apply when working inside those projects.
+- The four pre-harness Java/Spring projects (`AuthHub`, `heang-api-center`,
+  `heang-dev-lab`, `spring-boot-lab`) were moved out of this repository on
+  2026-11-30 with the user's explicit approval, because the project no longer
+  focuses on Spring. They remain unchanged outside the repository and in git
+  history before that date. Do not bring them back without explicit approval.
+- The `java-spring` profile stays: it serves adopting projects, not this one.
 - Keep changes and commits scoped to the current implementation phase.
 - Do not recursively run legacy applications, tests, database setup, or migrations.
 

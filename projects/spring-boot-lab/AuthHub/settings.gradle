@@ -1,5 +1,0 @@
-rootProject.name = 'AuthHub'
-include 'security-api'
-include 'todoapi'
-include 'common-api'
-
