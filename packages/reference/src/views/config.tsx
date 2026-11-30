@@ -15,7 +15,7 @@ export function ConfigView({ base }: { base: string }) {
         <p>
           <strong className="font-medium text-foreground">This tree is not a filesystem.</strong>{' '}
           Every branch is a catalog kind and every leaf a definition the allowlist already
-          exposes, so nothing here can name a path on disk or reach a file the console is
+          exposes, so nothing here can name a path on disk or reach a file this reference is
           not allowed to show.
         </p>
       </PageHeader>
@@ -34,5 +34,5 @@ export function ConfigView({ base }: { base: string }) {
 
 export const meta = {
   title: 'Config explorer',
-  description: 'Browse every definition the console is allowed to show, with its real source.',
+  description: 'Browse every definition this reference is allowed to show, with its real source.',
 };

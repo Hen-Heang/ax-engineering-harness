@@ -241,11 +241,12 @@ Repository verification:
 ```sh
 npm run axweft              # build if needed, start Axweft on 127.0.0.1 and open it
 npm run dev                 # develop Axweft locally
-npm run build               # core, CLI and Axweft
+npm run build               # core, CLI, Axweft and the static showcase
 npm test                    # core, CLI and Axweft unit tests
 npm run typecheck
 npm run lint
-npm run e2e                 # Axweft browser tests at six widths, with accessibility checks
+npm run e2e                 # Axweft and showcase browser tests, with accessibility checks
+npm run showcase            # export the static showcase to apps/showcase/out/
 npm run check               # build, typecheck, lint, test, e2e, in that order
 ```
 
@@ -450,6 +451,7 @@ harness/runs/         Example run records, never real executions
 packages/cli/         The `ax` command, its tests, and its stack fixtures
 packages/reference/   The read-only engineering reference (catalog, views, UI), shared and pure
 apps/workbench/       Axweft, the local-only application and its engineering reference (never deployed)
+apps/showcase/        The static public showcase: landing page and reference views, plain files only
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface
@@ -527,8 +529,9 @@ CLI, not here. Example runs and evals stay labelled as examples.
 The public **AX Engineering Console** (`apps/web`) that first showed these views was
 retired on 2026-11-30, when Axweft took them over. Its last version is the tag
 `archive/web-console-v0.3.0`, and [its documentation](docs/web-console.md) is kept as a
-record. There is no public deployment of this repository; a public showcase, if one is
-wanted, would be a separate static-only site that never reads records.
+record. Its public role passes to the static [showcase](docs/showcase.md)
+(`apps/showcase`): a landing page and the same reference views, exported as plain files
+with no server, records or AI, and tested to stay that way.
 
 The [implementation plan](docs/implementation-plan.md) tracks sixteen phases, all
 implemented. Quality gate execution and recorded runs have since arrived. What

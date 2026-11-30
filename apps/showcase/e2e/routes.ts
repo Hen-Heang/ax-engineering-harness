@@ -1,0 +1,20 @@
+/** Every page the showcase publishes, written out so a page added without a check shows in a diff. */
+export const ROUTES = [
+  '/',
+  '/reference/',
+  '/reference/architecture/',
+  '/reference/workflow/',
+  '/reference/agents/',
+  '/reference/skills/',
+  '/reference/profiles/',
+  '/reference/policies/',
+  '/reference/tools/',
+  '/reference/quality/',
+  '/reference/evals/',
+  '/reference/runs/',
+  '/reference/adoption/',
+  '/reference/config/',
+  '/reference/config/agent/planner/',
+  '/reference/config/profile/nextjs-react/',
+  '/reference/docs/',
+] as const;
