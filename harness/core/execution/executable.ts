@@ -32,10 +32,17 @@ export function toArgv(command: string): ArgvResult {
   return { ok: true, argv: [parsed.command.program, ...parsed.command.args] };
 }
 
-async function isExecutableFile(candidate: string): Promise<boolean> {
+/**
+ * Whether a candidate can be started on the platform being resolved for.
+ *
+ * Windows has no execute bit, so a regular file is enough there. The check follows
+ * the requested platform rather than the host's, so resolving for Windows behaves the
+ * same on any machine; when no platform is given the two are the same.
+ */
+async function isExecutableFile(candidate: string, platform: NodeJS.Platform): Promise<boolean> {
   try {
     if (!(await stat(candidate)).isFile()) return false;
-    if (process.platform !== 'win32') await access(candidate, constants.X_OK);
+    if (platform !== 'win32') await access(candidate, constants.X_OK);
     return true;
   } catch {
     return false;
@@ -123,7 +130,7 @@ export async function resolveExecutable(
       : join(root, name);
     for (const extension of extensions) {
       const candidate = `${base}${extension}`;
-      if (await isExecutableFile(candidate)) return candidate;
+      if (await isExecutableFile(candidate, platform)) return candidate;
     }
   }
   return null;

@@ -27,7 +27,11 @@ async function project(
   const root = join(base, directory);
   const { mkdir } = await import('node:fs/promises');
   await mkdir(root, { recursive: true });
-  for (const [name, body] of Object.entries(files)) await writeFile(join(root, name), body);
+  // A wrapper script is executable in a real checkout (git records mvnw as 100755);
+  // without the bit, POSIX rightly reports it as not installed.
+  for (const [name, body] of Object.entries(files)) {
+    await writeFile(join(root, name), body, /^(mvnw|gradlew)$/.test(name) ? { mode: 0o755 } : undefined);
+  }
   return root;
 }
 
