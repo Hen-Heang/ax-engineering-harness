@@ -20,7 +20,7 @@ export default async function RunsPage() {
   const runs = catalog.run.map(entry => ({ entry, record: entry.definition as RunRecord }));
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Runs">
         <p>
           A run record describes one task execution: what was asked, which role owned

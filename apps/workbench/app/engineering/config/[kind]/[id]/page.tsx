@@ -30,7 +30,7 @@ export default async function ConfigEntryPage({ params }: Params) {
   if (!detail) notFound();
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-6xl flex-col gap-8 px-4 py-6 lg:px-6">
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="lg:border-r lg:pr-4">
           <ConfigTree activeKind={detail.kind} activeId={detail.id} />
@@ -42,7 +42,7 @@ export default async function ConfigEntryPage({ params }: Params) {
               {detail.kind} / {detail.id}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
+              <h1 className="text-xl font-semibold tracking-tight text-balance">
                 {detail.title}
               </h1>
               <StatusBadge status={detail.status} />

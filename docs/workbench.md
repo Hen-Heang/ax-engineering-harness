@@ -4,7 +4,7 @@ Axweft is the product name of the local AI engineering workspace. Package names,
 
 ## Unified engineering reference
 
-Run `npm run axweft` or the compatible `npm run workbench`. Open **Engineering** in the sidebar to browse the former console's reference views inside the local application. The reference routes are namespaced under `/engineering` so they do not conflict with local projects or tasks. They use the existing allowlisted catalog and do not read project records or execute tools. Each page checks the local access guard. Example runs, evaluations and simulations remain examples, not evidence of actual execution.
+Run `npm run axweft` or the compatible `npm run workbench`. Open the **Engineering** group in the sidebar to browse the former console's reference views inside the local application. They are grouped into ten sections (Overview, Architecture, Agents, Skills, Profiles, Policies & Tools, Quality, Adoption, Configuration, Docs); a section with several pages, such as Quality (gates, evals, example runs), shows tabs between them. The reference routes are namespaced under `/engineering` so they do not conflict with local projects or tasks. They use the existing allowlisted catalog and do not read project records or execute tools. Each page checks the local access guard. Example runs, evaluations and simulations remain examples, not evidence of actual execution.
 
 The public `apps/web` console is retained for migration verification and existing deployments. It must not import the local application. Retire it only in a follow-up after reviewing full build, browser and deployment checks. `npm run dev` now starts Axweft; `npm run dev:console` starts the legacy showcase. The existing root build and all-package checks remain compatible.
 
@@ -93,9 +93,12 @@ through the same launcher.
 ## Screens
 
 A persistent sidebar (collapsible to an icon rail from 1024 px, a sheet below that)
-holds the navigation. Only implemented screens are links. AI Sessions, Prompt Library,
-Workflows, Changes, Verification, Connections, Knowledge and Settings are listed as
-*Planned*: plain text that cannot be focused or followed.
+holds the navigation. **Workspace** lists the screens for your own work: Home, Tasks,
+Projects, AI Sessions and Prompt Library, with Workflows shown as *Planned* (plain text
+that cannot be focused or followed). **Engineering** is a collapsible group for the
+read-only reference; it starts open on its own pages and closed elsewhere, and is a single
+icon in the collapsed rail. Settings sits at the foot. Planned tools without a screen
+(changes, verification, connections, knowledge) are not listed.
 
 | Route | What it is for |
 | --- | --- |

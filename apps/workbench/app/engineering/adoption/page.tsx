@@ -6,7 +6,7 @@ import { StackSimulator } from '@/components/console/stack-simulator';
 import { simulations, stackNeutral } from '@/lib/simulation';
 
 export const metadata: Metadata = {
-  title: 'Projects · Engineering reference',
+  title: 'Adoption · Engineering reference',
   description: 'How a repository adopts the harness, and what each stack would activate.',
 };
 
@@ -33,8 +33,8 @@ export default async function ProjectsPage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
-      <PageHeader title="Projects">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
+      <PageHeader title="Adoption">
         <p>
           A repository adopts the harness by declaring what it is and what may be done
           to it. The harness holds no project-specific settings: everything particular

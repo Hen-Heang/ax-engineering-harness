@@ -13,9 +13,9 @@ export default async function ArchitecturePage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-6xl flex-col gap-8 px-4 py-6 lg:px-6">
       <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">Architecture</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-balance">Architecture</h1>
         <p className="max-w-2xl text-sm text-muted-foreground text-pretty">
           How a request moves through the harness, from a person asking for something to
           a reviewed change and what the harness learns from it. The map is built from
