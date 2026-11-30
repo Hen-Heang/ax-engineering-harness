@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Hen-Heang/ax-engineering-harness/schemas/task/v1",
+  "title": "TaskRecord",
+  "description": "AX Harness v1 task. One piece of work on one project, tracked across tools. The phase is a lifecycle state identifier, so a task moves through the same lifecycle the harness already defines rather than a second one. Acceptance-check states are recorded by a person; they are not evidence that a check ran.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "projectId", "title", "description", "phase", "status", "acceptanceChecks", "createdAt", "updatedAt"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/definitions/identifier" },
+    "projectId": { "$ref": "#/definitions/identifier" },
+    "title": { "$ref": "#/definitions/text" },
+    "description": {
+      "type": "string",
+      "maxLength": 8000,
+      "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]*$",
+      "description": "Free text. May be empty. Line breaks and tabs are allowed; other control characters are not."
+    },
+    "phase": { "$ref": "#/definitions/identifier", "description": "A state identifier from the harness lifecycle." },
+    "status": { "enum": ["open", "blocked", "done", "abandoned"] },
+    "acceptanceChecks": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/definitions/acceptanceCheck" }
+    },
+    "createdAt": { "$ref": "#/definitions/timestamp" },
+    "updatedAt": { "$ref": "#/definitions/timestamp" }
+  },
+  "definitions": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" },
+    "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$" },
+    "acceptanceCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "state"],
+      "properties": {
+        "id": { "$ref": "#/definitions/identifier" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 320, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" },
+        "state": {
+          "enum": ["unrun", "passed", "failed", "unavailable"],
+          "description": "Recorded by a person. Unrun is the starting state and is never a pass."
+        }
+      }
+    }
+  }
+}

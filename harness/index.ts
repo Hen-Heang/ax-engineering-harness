@@ -118,6 +118,15 @@ export type {
 } from './core/doctor/inspect.js';
 export { checkHandoffDocument, requiredHandoffSections, validateHandoffRecord } from './core/handoff/check.js';
 export type { HandoffValidation } from './core/handoff/check.js';
+export {
+  ACCEPTANCE_STATES, applyTaskUpdate, createTaskRecord, isIdentifier, MAX_ACCEPTANCE_CHECKS, nextPhases,
+  phaseTitle, TASK_STATUSES, validateTaskRecord, validateWorkbenchProject,
+} from './core/tasks/task.js';
+export type {
+  AcceptanceCheckInput, NewTaskInput, ProjectValidation, TaskUpdate, TaskUpdateResult, TaskValidation,
+} from './core/tasks/task.js';
+export type { AcceptanceCheck, TaskRecord } from './config/task.generated.js';
+export type { WorkbenchProject } from './config/workbench-project.generated.js';
 export type { PipelineDefinition } from './config/pipeline.generated.js';
 export type { WorkflowDefinition } from './config/workflow.generated.js';
 export type { EvalDefinition } from './config/eval.generated.js';
