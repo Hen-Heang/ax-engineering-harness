@@ -4,8 +4,9 @@
 > `apps/workbench`, took over these views under `/engineering`; see
 > [Axweft](workbench.md). Its last version is the tag `archive/web-console-v0.3.0`. This
 > page is kept as a record of what the console was and how it was verified. Commands and
-> paths below refer to that tag, not to the current tree. Its Vercel project built from
-> `apps/web`, so it no longer builds from `main`.
+> paths below refer to that tag, not to the current tree. Its Vercel project
+> (`ax-engineering-harness-web`) was deleted on 2026-11-30 with all its deployments, so
+> nothing serves the console any more.
 
 Implemented: every page of the console, and browser verification of all of them at
 four widths with automated accessibility checks, run as part of `npm run check`.
