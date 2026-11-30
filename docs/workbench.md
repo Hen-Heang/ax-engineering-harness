@@ -1,4 +1,12 @@
-# AX Workbench (Experimental)
+# Axweft (Experimental)
+
+Axweft is the product name of the local AI engineering workspace. Package names, data directories, environment variables, session records and API routes remain unchanged.
+
+## Unified engineering reference
+
+Run `npm run axweft` or the compatible `npm run workbench`. Open **Engineering** in the sidebar to browse the former console's reference views inside the local application. The reference routes are namespaced under `/engineering` so they do not conflict with local projects or tasks. They use the existing allowlisted catalog and do not read project records or execute tools. Each page checks the local access guard. Example runs, evaluations and simulations remain examples, not evidence of actual execution.
+
+The public `apps/web` console is retained for migration verification and existing deployments. It must not import the local application. Retire it only in a follow-up after reviewing full build, browser and deployment checks. `npm run dev` now starts Axweft; `npm run dev:console` starts the legacy showcase. The existing root build and all-package checks remain compatible.
 
 A local AI development workspace for one person. You register local repositories,
 capture a task, and talk to an assistant about it in a session that starts from a

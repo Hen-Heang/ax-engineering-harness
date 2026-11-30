@@ -5,8 +5,8 @@ import { PRE_PAINT } from '@/components/shell/pre-paint';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'AX Workbench', template: '%s · AX Workbench' },
-  description: 'Local task workspace for the AX Engineering Harness.',
+  title: { default: 'Axweft', template: '%s · Axweft' },
+  description: 'Your local AI engineering workspace, powered by AX Engineering Harness.',
   robots: { index: false, follow: false },
 };
 

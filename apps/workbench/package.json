@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "AX Workbench: a local-only task workspace. Never deployed; serves 127.0.0.1 only.",
+  "description": "Axweft: local-only AI engineering workspace. Never deployed; serves 127.0.0.1 only.",
   "scripts": {
     "dev": "node scripts/launch.mjs dev",
     "build": "next build",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@ax-harness/core": "*",
+    "@xyflow/react": "12.11.6",
     "class-variance-authority": "0.7.1",
     "cn": "0.2.6",
     "lucide-react": "1.44.0",
