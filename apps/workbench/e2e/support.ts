@@ -8,11 +8,16 @@ import { expect, type Page } from '@playwright/test';
  * Everything lives under one throwaway directory, so a browser run never touches the
  * person's real workbench records, and it uses its own port so it never talks to a
  * workbench they have open.
+ *
+ * AX_WORKBENCH_E2E_PORT shifts both the port and the scratch directory, so two
+ * checkouts (for example two git worktrees) can run their browser tests at the same
+ * time without one emptying the other's records.
  */
-export const PORT = 4318;
+const portOverride = Number(process.env['AX_WORKBENCH_E2E_PORT']);
+export const PORT = Number.isInteger(portOverride) && portOverride >= 1024 && portOverride <= 65535 ? portOverride : 4318;
 export const ORIGIN = `http://127.0.0.1:${PORT}`;
 export const TOKEN = `e2e-${'0123456789abcdef'.repeat(4)}`;
-export const SCRATCH = join(tmpdir(), 'ax-workbench-e2e');
+export const SCRATCH = join(tmpdir(), PORT === 4318 ? 'ax-workbench-e2e' : `ax-workbench-e2e-${PORT}`);
 export const HOME = join(SCRATCH, 'home');
 export const REPOS = join(SCRATCH, 'repos');
 
@@ -50,4 +55,28 @@ export async function seed(page: Page, name: string, options: { root?: string; t
   expect(created.status(), await created.text()).toBe(201);
   const { task } = (await created.json()) as { task: { id: string } };
   return { project, task };
+}
+
+/** Moves a task through lifecycle states with the API, one permitted step at a time. */
+export async function advance(page: Page, taskId: string, phases: string[]): Promise<void> {
+  for (const phase of phases) {
+    const moved = await page.request.patch(`/api/tasks/${taskId}`, { headers: { origin: ORIGIN }, data: { phase } });
+    expect(moved.status(), await moved.text()).toBe(200);
+  }
+}
+
+/** The register form sits behind a disclosure that is open only while there are no projects. */
+export async function openRegisterForm(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Register project' });
+  if (await toggle.isVisible()) await toggle.click();
+  await expect(page.getByLabel('Repository path')).toBeVisible();
+}
+
+export function breadcrumb(page: Page) {
+  return page.getByRole('navigation', { name: 'Breadcrumb' });
+}
+
+/** The exact lifecycle state the task page reports. */
+export function lifecycleState(page: Page) {
+  return page.getByTestId('lifecycle-state');
 }

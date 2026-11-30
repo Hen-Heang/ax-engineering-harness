@@ -1,15 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { seed, unlock } from './support';
+import { openRegisterForm, seed, unlock } from './support';
 
 /**
- * Automated accessibility checks on every page, in both colour schemes, at every
- * width. axe finds a real subset of problems, not all of them: passing means no
- * automatically detectable WCAG 2.1 A/AA violation, not that the workbench is fully
- * accessible.
+ * Automated accessibility checks on every screen, in both colour schemes, at every
+ * width, including the states a person reaches by acting: an open editor, an error,
+ * the navigation sheet. axe finds a real subset of problems, not all of them: passing
+ * means no automatically detectable WCAG 2.2 A/AA violation, not that the workbench is
+ * fully accessible.
  */
 async function violations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   return results.violations.map(violation => ({
     id: violation.id,
     impact: violation.impact,
@@ -18,22 +19,40 @@ async function violations(page: Page) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`every page has no detectable violations (${scheme})`, async ({ page }, info) => {
+  test(`every screen has no detectable violations (${scheme})`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: scheme });
     await unlock(page);
-    const { project, task } = await seed(page, `A11y ${scheme} ${info.project.name}`, { task: { title: 'Accessible task', checks: ['First check'] } });
+    const { project, task } = await seed(page, `A11y ${scheme} ${info.project.name}`, {
+      task: { title: 'Accessible task', checks: ['First check'] },
+    });
 
-    for (const path of ['/', `/projects/${project.id}`, `/tasks/${task!.id}`]) {
+    for (const path of ['/', '/tasks', '/projects', `/projects/${project.id}`, `/tasks/${task!.id}`]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
       expect(await violations(page), `${path} (${scheme})`).toEqual([]);
     }
 
-    // The error state is part of the page too.
-    await page.goto('/');
+    // The editor is part of the task screen.
+    await page.getByRole('button', { name: 'Edit task' }).click();
+    await expect(page.getByLabel('Title')).toBeVisible();
+    expect(await violations(page), `task editor (${scheme})`).toEqual([]);
+
+    // So is the error state of a form.
+    await page.goto('/projects');
+    await openRegisterForm(page);
     await page.getByLabel('Repository path').fill('relative');
     await page.getByRole('button', { name: 'Add project' }).click();
     await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
     expect(await violations(page), `error state (${scheme})`).toEqual([]);
+
+    // Below the desktop width, the navigation is a sheet.
+    const open = page.getByRole('button', { name: 'Open navigation' });
+    if (await open.isVisible()) {
+      await open.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      // Measure the open sheet, not its fade-in: half-transparent text is not what a person reads.
+      await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
+      expect(await violations(page), `navigation sheet (${scheme})`).toEqual([]);
+    }
   });
 }

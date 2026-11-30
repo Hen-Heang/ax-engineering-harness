@@ -3,7 +3,7 @@ import { HOME, ORIGIN, PORT, TOKEN } from './e2e/support';
 
 const chrome = devices['Desktop Chrome'];
 const everyWidth = /(responsive|accessibility)\.spec\.ts/;
-const once = /(access|journey|keyboard)\.spec\.ts/;
+const once = /(access|journey|keyboard|shell)\.spec\.ts/;
 
 /**
  * Browser verification for the workbench.
@@ -15,7 +15,8 @@ const once = /(access|journey|keyboard)\.spec\.ts/;
  *
  * The workbench keeps state on disk, so tests run one at a time against one server and
  * each creates its own uniquely named projects rather than depending on order.
- * The widths are the ones the UI rule names: 1440, 1024, 768 and 375.
+ * Widths: the UI rule's 1440, 1024 and 768, plus 1920, 1280 (where the task page's
+ * context panel appears) and 390 for a current phone.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -30,9 +31,11 @@ export default defineConfig({
   use: { baseURL: ORIGIN, trace: 'off' },
   projects: [
     { name: 'desktop', testMatch: [everyWidth, once], use: { ...chrome, viewport: { width: 1440, height: 900 } } },
+    { name: 'wide', testMatch: [everyWidth], use: { ...chrome, viewport: { width: 1920, height: 1080 } } },
+    { name: 'laptop-1280', testMatch: [everyWidth], use: { ...chrome, viewport: { width: 1280, height: 800 } } },
     { name: 'laptop', testMatch: [everyWidth], use: { ...chrome, viewport: { width: 1024, height: 768 } } },
     { name: 'tablet', testMatch: [everyWidth], use: { ...chrome, viewport: { width: 768, height: 1024 } } },
-    { name: 'mobile', testMatch: [everyWidth], use: { ...chrome, viewport: { width: 375, height: 812 } } },
+    { name: 'mobile', testMatch: [everyWidth], use: { ...chrome, viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
     command: `npx next start --hostname 127.0.0.1 --port ${PORT}`,

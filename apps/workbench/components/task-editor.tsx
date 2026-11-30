@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, type SubmitEvent } from 'react';
+import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowRight, Pencil, Undo2 } from 'lucide-react';
 import type { AcceptanceCheck, TaskRecord } from '@ax-harness/core';
 import { Button } from '@/components/ui/button';
 import { Field, FormError, Select, TextArea, TextInput } from '@/components/fields';
@@ -23,7 +24,103 @@ export interface PhaseOption {
   failurePath: boolean;
 }
 
-export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOptions: PhaseOption[] }) {
+/**
+ * The editable part of a task page.
+ *
+ * Reading comes first: the server renders the requirement and checks as text, passed
+ * in as `children`. "Edit task" swaps them for the form. The one routine action, moving
+ * to the next lifecycle state, is a button of its own and needs no form; it is hidden
+ * while the form is open so the two cannot overwrite each other's phase.
+ */
+export function TaskDetails({ task, phaseOptions, children }: { task: TaskRecord; phaseOptions: PhaseOption[]; children: ReactNode }) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      {editing ? (
+        <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">Finish editing to move the task to another phase.</p>
+      ) : (
+        <NextAction task={task} options={phaseOptions.filter(option => option.id !== task.phase)} />
+      )}
+
+      <section aria-labelledby="details-heading" className="grid grid-cols-1 gap-3">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <h2 id="details-heading" className="text-sm font-semibold">{editing ? 'Edit task' : 'Requirement'}</h2>
+          <div className="flex items-center gap-3">
+            {saved && !editing ? <span role="status" className="text-xs text-muted-foreground">{saved}</span> : null}
+            {editing ? null : (
+              <Button variant="outline" size="sm" onClick={() => { setSaved(null); setEditing(true); }}>
+                <Pencil aria-hidden /> Edit task
+              </Button>
+            )}
+          </div>
+        </div>
+        {editing ? (
+          <TaskEditor
+            task={task}
+            phaseOptions={phaseOptions}
+            onDone={message => { setEditing(false); setSaved(message); }}
+          />
+        ) : children}
+      </section>
+    </div>
+  );
+}
+
+function NextAction({ task, options }: { task: TaskRecord; options: PhaseOption[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function move(option: PhaseOption) {
+    setBusy(option.id);
+    setError(null);
+    const result = await send('PATCH', `/api/tasks/${task.id}`, { phase: option.id });
+    setBusy(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.refresh();
+  }
+
+  const closed = task.status === 'done' || task.status === 'abandoned';
+  const forward = options.filter(option => !option.failurePath);
+  const back = options.filter(option => option.failurePath);
+
+  return (
+    <section aria-labelledby="next-heading" className="grid grid-cols-1 gap-3 rounded-lg border bg-card p-4">
+      <h2 id="next-heading" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Next step</h2>
+      {closed ? (
+        <p className="text-sm">This task is {task.status}. Change its status with Edit task to continue working on it.</p>
+      ) : options.length === 0 ? (
+        <p className="text-sm">This is the end of the lifecycle. Nothing follows this state.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {forward.map(option => (
+              <Button key={option.id} onClick={() => move(option)} disabled={busy !== null}>
+                {busy === option.id ? 'Moving…' : <>Move to {option.title} <ArrowRight aria-hidden /></>}
+              </Button>
+            ))}
+            {back.map(option => (
+              <Button key={option.id} variant="outline" onClick={() => move(option)} disabled={busy !== null}>
+                <Undo2 aria-hidden /> {busy === option.id ? 'Moving…' : `Return to ${option.title}`}
+              </Button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Only the moves the lifecycle permits are offered.{back.length > 0 ? ' Returning is the failure path: use it when this step found a problem.' : ''}
+          </p>
+        </>
+      )}
+      <FormError message={error} />
+    </section>
+  );
+}
+
+function TaskEditor({ task, phaseOptions, onDone }: { task: TaskRecord; phaseOptions: PhaseOption[]; onDone: (message: string | null) => void }) {
   const router = useRouter();
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
@@ -32,7 +129,6 @@ export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOpti
   const [checks, setChecks] = useState<DraftCheck[]>(task.acceptanceChecks.map(check => ({ ...check, key: check.id })));
   const [newCheck, setNewCheck] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function updateCheck(key: string, change: Partial<DraftCheck>) {
@@ -50,7 +146,6 @@ export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOpti
     event.preventDefault();
     setBusy(true);
     setError(null);
-    setSaved(null);
     const result = await send<{ task: TaskRecord }>('PATCH', `/api/tasks/${task.id}`, {
       title,
       description,
@@ -60,11 +155,11 @@ export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOpti
     });
     setBusy(false);
     if (!result.ok) {
+      // Everything typed stays in the form.
       setError(result.error);
       return;
     }
-    setChecks(result.data.task.acceptanceChecks.map(check => ({ ...check, key: check.id })));
-    setSaved(`Saved ${new Date(result.data.task.updatedAt).toLocaleTimeString()}`);
+    onDone(`Saved ${new Date(result.data.task.updatedAt).toLocaleTimeString()}`);
     router.refresh();
   }
 
@@ -73,11 +168,11 @@ export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOpti
       <Field label="Title" htmlFor="edit-title">
         <TextInput id="edit-title" value={title} onChange={event => setTitle(event.target.value)} maxLength={200} required />
       </Field>
-      <Field label="Description" htmlFor="edit-description">
-        <TextArea id="edit-description" value={description} onChange={event => setDescription(event.target.value)} maxLength={8000} className="min-h-32" />
+      <Field label="Description" htmlFor="edit-description" hint="Requirement, scope and constraints. Keep confidential details out of personal records.">
+        <TextArea id="edit-description" value={description} onChange={event => setDescription(event.target.value)} maxLength={8000} className="min-h-40" />
       </Field>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         <Field label="Phase" htmlFor="edit-phase" hint="Only moves the lifecycle permits are offered.">
           <Select id="edit-phase" value={phase} onChange={event => setPhase(event.target.value)}>
             {phaseOptions.map(option => (
@@ -94,16 +189,16 @@ export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOpti
         </Field>
       </div>
 
-      <fieldset className="grid gap-2">
+      <fieldset className="grid grid-cols-1 gap-2">
         <legend className="text-sm font-medium">Acceptance checks</legend>
         <p className="text-xs text-muted-foreground">
           States are what you record. They are not evidence that a check ran; linking real results arrives in a later phase.
         </p>
         {checks.length === 0 ? <p className="text-sm text-muted-foreground">No acceptance checks yet.</p> : null}
-        <ul className="grid gap-2">
+        <ul className="grid grid-cols-1 gap-2 sm:gap-1.5">
           {checks.map((check, index) => (
-            <li key={check.key} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-center">
-              <TextInput aria-label={`Check ${index + 1} text`} value={check.text} onChange={event => updateCheck(check.key, { text: event.target.value })} maxLength={320} required />
+            <li key={check.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_8.5rem_auto] sm:items-center">
+              <TextInput aria-label={`Check ${index + 1} text`} value={check.text} onChange={event => updateCheck(check.key, { text: event.target.value })} maxLength={320} required className="col-span-2 sm:col-span-1" />
               <Select aria-label={`Check ${index + 1} state`} value={check.state} onChange={event => updateCheck(check.key, { state: event.target.value as AcceptanceCheck['state'] })}>
                 {CHECK_STATES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
               </Select>
@@ -121,9 +216,9 @@ export function TaskEditor({ task, phaseOptions }: { task: TaskRecord; phaseOpti
       </fieldset>
 
       <FormError message={error} />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</Button>
-        {saved ? <span role="status" className="text-sm text-muted-foreground">{saved}</span> : null}
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => onDone(null)}>Cancel</Button>
       </div>
     </form>
   );
