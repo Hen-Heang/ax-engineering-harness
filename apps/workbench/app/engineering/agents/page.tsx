@@ -15,7 +15,7 @@ export default async function AgentsPage() {
   if (!access.ok) return <Denied reason={access.reason} />;
   const agents = detailsOfKind('agent');
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Agents">
         <p>
           An agent is a role with bounded responsibilities, not a running process.

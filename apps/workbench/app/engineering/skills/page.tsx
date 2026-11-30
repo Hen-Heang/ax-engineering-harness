@@ -15,7 +15,7 @@ export default async function SkillsPage() {
   if (!access.ok) return <Denied reason={access.reason} />;
   const skills = detailsOfKind('skill');
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Skills">
         <p>
           A skill is a procedure, not a worker. Where an agent answers <em>who owns

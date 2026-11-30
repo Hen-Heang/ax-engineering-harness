@@ -15,7 +15,7 @@ export default async function ProfilesPage() {
   if (!access.ok) return <Denied reason={access.reason} />;
   const profiles = detailsOfKind('profile');
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Profiles">
         <p>
           A profile holds the stack assumptions that must not live in the harness core.

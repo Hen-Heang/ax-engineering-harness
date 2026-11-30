@@ -14,7 +14,7 @@ export default async function ConfigPage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-6xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Config explorer">
         <p>
           Every definition the harness holds, with the real source behind it.{' '}

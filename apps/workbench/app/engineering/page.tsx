@@ -22,14 +22,14 @@ export default async function OverviewPage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-12 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-12 px-4 py-6 lg:px-6">
       <p className="text-sm text-muted-foreground">Read-only engineering reference. Examples are not records of your local tasks or AI sessions.</p>
       <header className="flex flex-col gap-5">
         <Badge variant="outline" className="w-fit font-normal">
           Experimental · learning project
         </Badge>
         <div className="flex flex-col gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          <h1 className="text-xl font-semibold tracking-tight text-balance">
             AX Engineering Harness
           </h1>
           <p className="max-w-2xl text-base text-muted-foreground text-pretty">
