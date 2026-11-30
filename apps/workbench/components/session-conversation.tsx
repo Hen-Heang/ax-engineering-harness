@@ -99,7 +99,7 @@ function RawOutput({ sessionId, turn }: { sessionId: string; turn: number }) {
       if (response.ok) setText(await response.text());
       else setError(((await response.json().catch(() => ({}))) as { error?: string }).error ?? 'The output could not be loaded.');
     } catch {
-      setError('The workbench did not respond.');
+      setError('Axweft did not respond.');
     }
   }
   return (
