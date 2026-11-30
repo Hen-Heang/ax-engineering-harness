@@ -5,7 +5,7 @@ there is no production service with users behind it.
 
 ## What discovery found
 
-- package.json declares a "start" script — `apps/web/package.json`
+- package.json declares a "start" script — `apps/workbench/package.json` (the loopback launcher)
 
 ## How the CLI is distributed
 
@@ -18,25 +18,27 @@ none. Flags: `--ref`, `--install-dir`, `--source`, `--skip-skill`, `--force`.
 
 `ax claude-skill` installs that same global skill on its own.
 
-## How the console is deployed
+## Deployment: none
 
-Vercel. `.vercel/project.json` is present and gitignored. `apps/web` builds with
-`vercel-build`, which builds `@ax-harness/core` from the workspace root first
-because Vercel would otherwise treat `apps/web` as the project root;
-`next.config.ts` sets `turbopack.root` to the workspace root for the same reason.
+Nothing in this repository is deployed. Axweft (`apps/workbench`) runs only on the
+person's machine: `npm run axweft` builds if needed and starts it on `127.0.0.1` with a
+per-run access secret. A test fails if `apps/web`, `vercel.json`, `.vercel` or
+`.vercelignore` reappears or any workspace declares a `vercel-build` script.
 
-`.vercelignore` excludes `projects/` from the upload, so "the console publishes
-nothing from the preserved projects" is true of the deployment artifact and not only
-of the rendered pages. It also excludes `.next`, `harness/dist`, `test-results`, and
-`playwright-report`.
+Until 2026-11-30 the public AX Engineering Console was deployed by a Vercel project
+(`ax-engineering-harness-web`, root directory `apps/web`, Git integration on `main`).
+The console was retired that day and is kept as the tag `archive/web-console-v0.3.0`.
+Retiring the Vercel project itself (deleting it or disconnecting its Git integration) is
+an action on the owner's Vercel account, outside this repository.
 
 ## Runtime configuration and credentials
 
-**No source file in `harness/`, `packages/cli/`, or `apps/web/` reads a configuration
-or secret environment variable.** The only `process.env` uses are
+**No source file in `harness/` or `packages/cli/` reads a configuration or secret
+environment variable.** Axweft reads only its own `AX_WORKBENCH_*` settings (access
+secret, port, data home, test switches), never a credential. The only `process.env` uses are
 `npm_lifecycle_event` in `packages/cli/src/invocation.ts` (to print the right
-invocation in help text) and its counterparts in the CLI tests. The console's content
-is compiled in, so there is nothing to configure at request time.
+invocation in help text) and its counterparts in the CLI tests. The engineering
+reference's content is compiled in, so there is nothing to configure at request time.
 
 A gitignored `.env.local` exists at the root. It was not read, and nothing in the
 three workspaces would consume it. `.gitignore` excludes `.env`, `.env.*`, and

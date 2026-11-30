@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 /**
  * The workbench is a local application. It is started by `scripts/launch.mjs`, which
  * binds 127.0.0.1 and supplies the per-run access secret, and it has no deployment
- * configuration. Unlike the public console it reads the person's local records and
+ * configuration. It reads the person's local records and
  * registered project directories, so it must never be hosted.
  */
 const workspaceRoot = fileURLToPath(new URL('../../', import.meta.url));

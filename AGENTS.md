@@ -21,11 +21,16 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 - `harness/core/**` may import adapter *definitions* (`adapters/*/adapter.json`,
   which are catalog data) but never adapter *behaviour*. A vendor surface reaches an
   adoption as an argument the CLI passes, never as an import core makes.
-- `@ax-harness/cli` and `@ax-harness/web` both depend on `@ax-harness/core`, and
-  core depends on neither. Do not put CLI or console code in the core package.
-- `apps/workbench` is a local-only application that reads the person's records and
-  registered project roots. Never deploy it, never bind it beyond 127.0.0.1, and never
-  let `apps/web` import it. See `docs/workbench.md`.
+- `@ax-harness/cli` and `@ax-harness/workbench` both depend on `@ax-harness/core`, and
+  core depends on neither. Do not put CLI or application code in the core package.
+- `apps/workbench` is **Axweft**, the one application: a local-only workspace that reads
+  the person's records and registered project roots, with the read-only engineering
+  reference under `/engineering`. Never deploy it, never bind it beyond 127.0.0.1, and
+  never add deployment configuration. See `docs/workbench.md`.
+- The public AX Engineering Console (`apps/web`) was retired on 2026-11-30 and is kept
+  only as the tag `archive/web-console-v0.3.0`. Do not restore it or any public
+  deployment without explicit approval; a public showcase would be a separate,
+  static-only site that never reads records.
 - The workbench starts the person's own `claude` only on their click, with a fixed
   read-only argument vector, the prompt on stdin, and API keys withheld. Never add
   shell execution, request-supplied arguments, `bypassPermissions`/`acceptEdits`,
@@ -33,7 +38,7 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 - Agent means role; skill means procedure. Do not introduce automatic parallel
   agent execution merely because multiple roles are defined.
 - JSON Schema is authoritative for configuration. Regenerate types after edits.
-- Keep the public website dependent on explicitly allowlisted safe definitions.
+- Keep the engineering reference dependent on explicitly allowlisted safe definitions.
   Never publish arbitrary repository files or local run artifacts.
 
 ## Verification and permissions

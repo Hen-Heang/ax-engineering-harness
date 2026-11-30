@@ -3,14 +3,14 @@
 The vendor-neutral core of the
 [AX Engineering Harness](https://github.com/Hen-Heang/ax-engineering-harness).
 
-It owns the contracts and depends on nothing above it. The `ax` CLI and the AX
-Engineering Console both consume this package; neither is consumed by it.
+It owns the contracts and depends on nothing above it. The `ax` CLI and Axweft, the
+local application, both consume this package; neither is consumed by it.
 
 ```text
             @ax-harness/core
                     ▲
         ┌───────────┴───────────┐
-   @ax-harness/cli       @ax-harness/web
+   @ax-harness/cli       @ax-harness/workbench
 ```
 
 ## What is in it

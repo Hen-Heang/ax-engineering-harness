@@ -4,7 +4,8 @@ Copyright (c) 2026 Hen Heang
 The MIT licence in LICENSE covers the work written for this project:
 
   harness/        the vendor-neutral harness package and its definitions
-  apps/web/       the AX Engineering Console
+  packages/cli/   the ax command
+  apps/workbench/ Axweft, the local application
   docs/           the project documentation
   .ax/            this repository's own declaration
   root tooling    package.json, tsconfig.base.json, and similar files

@@ -27,8 +27,8 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
 - Quality pipeline planning that keeps passed, failed, unavailable and unrun
   distinct, a lifecycle with bounded retries, eval scoring, and handoff checking.
 - An installable `ax` command with `--help`, `--version`, and a usage exit code for
-  anything it does not recognise, published from its own package so the library the
-  console consumes carries no CLI code.
+  anything it does not recognise, published from its own package so the library Axweft
+  consumes carries no CLI code.
 - `ax init` creates a complete starter surface for Claude Code: entrypoint,
   conservative settings, project metadata, rules, ten `ax-` prefixed commands,
   seven role prompts, and a documentation index, while preserving existing files.
@@ -47,14 +47,16 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
 - Profile confirmation for build systems that more than one profile could serve: a
   `package.json` alone no longer selects a stack, and an unconfirmed root says what
   it looked for instead of guessing.
-- Browser verification of every console page at four widths, with automated
-  accessibility checks, run as part of `npm run check`.
-- An `apps/web` console with persistent navigation, a mobile sheet, an Overview page
-  whose status labels come from the definitions, read-only architecture and workflow
+- A read-only **engineering reference** inside Axweft, under `/engineering`: an
+  overview whose status labels come from the definitions, architecture and workflow
   diagrams with a full text alternative, pages for every building block, a
-  configuration explorer, quality, evals, runs, adoption with a stack simulator, and
-  docs. Tests assert the console can reach no repository file.
-- **Axweft (Experimental, formerly AX Workbench).** `npm run workbench` starts a local-only AI
+  configuration explorer, quality, evals, example runs, adoption with a stack
+  simulator, and docs. It renders an allowlisted catalog, and tests assert it can reach
+  no repository file. It replaced the public AX Engineering Console, retired on
+  2026-11-30 (kept as the tag `archive/web-console-v0.3.0`).
+- Browser verification of every Axweft screen and engineering page at six widths, with
+  automated accessibility checks in light and dark, run as part of `npm run check`.
+- **Axweft (Experimental, formerly AX Workbench).** `npm run axweft` starts a local-only AI
   development workspace on `127.0.0.1` and opens it. Capture a task, start a session
   from a prompt template generated from the harness skills (or your own), and talk to
   your installed Claude Code about it in read-only plan mode. You can also copy the
@@ -68,7 +70,7 @@ The harness **runs the quality gates a project declares** through
 `ax quality --execute`, and **carries out Git, pull request and deployment plans** a
 person previewed through `ax git`, `ax pr` and `ax deploy`, each checking its
 capability first. Those are the things it executes. Defining a role still starts no agent, no evaluation runs, no MCP
-tool is connected, and the console itself runs nothing. Reporting is the default:
+tool is connected, and the engineering reference itself runs nothing. Reporting is the default:
 `ax quality` without `--execute` changes nothing. No production maturity or live
 metrics are claimed.
 
@@ -88,8 +90,8 @@ Core owns the contracts and depends on nothing above it:
            quality, workflow, evals, runs)
                     ▲
         ┌───────────┴───────────┐
-   @ax-harness/cli       @ax-harness/web
-      (the ax command)      (the console)
+   @ax-harness/cli       @ax-harness/workbench
+      (the ax command)      (Axweft, local only)
 ```
 
 Adapters translate the neutral contracts for one client and are never the source of
@@ -199,7 +201,7 @@ Run `npx playwright install chromium` once before the browser tests can run.
 git clone https://github.com/Hen-Heang/ax-engineering-harness
 cd ax-engineering-harness
 npm ci
-npm run build                 # core, CLI, and the console
+npm run build                 # core, CLI, and Axweft
 npm link --workspace @ax-harness/cli
 ```
 
@@ -237,15 +239,17 @@ rather than telling you to type a command you have not installed.
 Repository verification:
 
 ```sh
-npm test                    # core, CLI, and console unit tests
+npm run axweft              # build if needed, start Axweft on 127.0.0.1 and open it
+npm run dev                 # develop Axweft locally
+npm run build               # core, CLI and Axweft
+npm test                    # core, CLI and Axweft unit tests
 npm run typecheck
 npm run lint
-npm run e2e                 # browser tests at four widths, with accessibility checks
-npm run check               # everything above, in order
-npm run dev                   # develop Axweft locally
-npm run axweft                # start the unified local application
-npm run dev:console           # legacy public console preview
+npm run e2e                 # Axweft browser tests at six widths, with accessibility checks
+npm run check               # build, typecheck, lint, test, e2e, in that order
 ```
+
+`npm run workbench` still works and is the same as `npm run axweft`.
 
 `check` runs the Harness typecheck, tests, and build, not legacy Java builds.
 
@@ -444,8 +448,7 @@ harness/architecture/ Architecture map definition
 harness/evals/        Evaluation definitions
 harness/runs/         Example run records, never real executions
 packages/cli/         The `ax` command, its tests, and its stack fixtures
-apps/web/             AX Engineering Console, rendering the allowlisted catalog
-apps/workbench/       Axweft, a local-only AI development workspace (never deployed)
+apps/workbench/       Axweft, the local-only application and its engineering reference (never deployed)
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface
@@ -500,24 +503,31 @@ as a passed one — not prevent an action at the operating-system level. Run
 
 Profiles may only contribute commands; they cannot relax a permission or mark an
 unsupplied gate as satisfied. Never put credentials in configuration; neither
-installer contains one, and neither asks for one. The public catalog only includes
-explicitly allowlisted safe files.
+installer contains one, and neither asks for one. The engineering reference only
+includes explicitly allowlisted safe files.
 
 
 
 ### Unified local workspace
 
-Start Axweft with `npm run axweft` (the existing `npm run workbench` command also works). The **Engineering** navigation entry contains the former console's reference pages, including architecture, workflows, profiles, agents, skills, tools, policies, quality gates, evals, example runs, adoption, configuration and documentation. These views are read-only references, not live task evidence. The existing public `apps/web` console and its build configuration remain as a temporary compatibility path until migration checks and deployment implications have been reviewed; never deploy `apps/workbench`.
+Start Axweft with `npm run axweft` (`npm run workbench` also works). The **Engineering**
+group in the sidebar holds the read-only reference: overview, architecture and workflow,
+agents, skills, profiles, policies and tools, quality gates, evals and example runs,
+adoption, configuration and docs. These views describe the harness; they are not
+evidence about your tasks. Axweft is local only: never deploy it.
 
-## Web showcase and roadmap
+## Engineering reference and roadmap
 
-The **AX Engineering Console** in `apps/web` renders an explicit allowlisted
-catalog built from the real definitions, so the site cannot drift from the harness.
-It reads no repository file, runs no command, and records no execution, and tests
-enforce that. Gate execution lives in the CLI, not here. Navigation, the
-architecture and workflow diagrams, the configuration explorer and the adoption
-simulator have all landed; demo runs and evals stay labelled as examples. See
-[the console](docs/web-console.md).
+The engineering reference renders an explicit allowlisted catalog built from the real
+definitions, so it cannot drift from the harness. It reads no repository file, runs no
+command, and records no execution, and tests enforce that. Gate execution lives in the
+CLI, not here. Example runs and evals stay labelled as examples.
+
+The public **AX Engineering Console** (`apps/web`) that first showed these views was
+retired on 2026-11-30, when Axweft took them over. Its last version is the tag
+`archive/web-console-v0.3.0`, and [its documentation](docs/web-console.md) is kept as a
+record. There is no public deployment of this repository; a public showcase, if one is
+wanted, would be a separate static-only site that never reads records.
 
 The [implementation plan](docs/implementation-plan.md) tracks sixteen phases, all
 implemented. Quality gate execution and recorded runs have since arrived. What
@@ -533,8 +543,8 @@ production-adoption claim.
 
 MIT — see [LICENSE](LICENSE).
 
-That covers the work written for this project: `harness/`, `apps/web/`, `docs/`,
-`.ax/` and the root tooling. It does not extend to the learning projects that
+That covers the work written for this project: `harness/`, `packages/cli/`,
+`apps/workbench/`, `docs/`, `.ax/` and the root tooling. It does not extend to the learning projects that
 lived under `projects/` in earlier history — `AuthHub/`, `heang-api-center/`,
 `heang-dev-lab/` and `spring-boot-lab/` — which predate the harness and contain
 material derived from tutorials and framework documentation. Those keep whatever
