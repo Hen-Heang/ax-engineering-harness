@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ENGINEERING_ROUTES } from './engineering-routes';
 import { ORIGIN, seed, unlock } from './support';
 
 /**
@@ -98,4 +99,43 @@ test('a task with a conversation and a result fits the viewport', async ({ page 
   await page.goto(`/tasks/${task!.id}`);
   await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Found');
   await noSidewaysScroll(page, 'task with a session');
+});
+
+test('every engineering page fits the viewport, with one main landmark and one heading', async ({ page }) => {
+  await unlock(page);
+  for (const path of ENGINEERING_ROUTES) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    await noSidewaysScroll(page, path);
+    await expect(page.locator('main'), path).toHaveCount(1);
+    await expect(page.locator('h1'), path).toHaveCount(1);
+    await expect(page.locator('h1'), path).not.toBeEmpty();
+  }
+});
+
+test('the engineering reference is reachable from the navigation sheet', async ({ page }) => {
+  await unlock(page);
+  const open = page.getByRole('button', { name: 'Open navigation' });
+  if (page.viewportSize()!.width >= 1024) {
+    await expect(open).toBeHidden();
+    return;
+  }
+  await page.goto('/engineering/policies');
+  await open.click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  // On an engineering page the group is already open in the sheet, and marks the section.
+  await expect(sheet.getByRole('button', { name: 'Engineering' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(sheet.getByRole('link', { name: 'Policies & Tools' })).toHaveAttribute('aria-current', 'page');
+  await sheet.getByRole('link', { name: 'Quality', exact: true }).click();
+  await expect(page).toHaveURL(/\/engineering\/quality$/);
+  await expect(sheet).toBeHidden();
+  await noSidewaysScroll(page, 'quality after the sheet');
+
+  // Escape closes the sheet and hands focus back to its trigger.
+  await open.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(open).toBeFocused();
 });
