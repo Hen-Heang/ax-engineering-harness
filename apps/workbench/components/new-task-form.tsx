@@ -33,7 +33,7 @@ export function NewTaskForm({ projectId }: { projectId: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3" aria-label="New task">
+    <form onSubmit={submit} className="grid grid-cols-1 gap-3" aria-label="New task">
       <Field label="Title" htmlFor="task-title">
         <TextInput id="task-title" value={title} onChange={event => setTitle(event.target.value)} maxLength={200} required />
       </Field>

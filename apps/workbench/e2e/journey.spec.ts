@@ -1,7 +1,7 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { freshRepo, HOME, ORIGIN, REPOS, seed, unlock } from './support';
+import { advance, breadcrumb, freshRepo, HOME, lifecycleState, openRegisterForm, ORIGIN, REPOS, seed, unlock } from './support';
 
 test.beforeEach(async ({ page }) => {
   await unlock(page);
@@ -9,11 +9,15 @@ test.beforeEach(async ({ page }) => {
 
 test('adding a project explains every refusal, then lists the project', async ({ page }) => {
   const root = await freshRepo('journey');
+  await page.goto('/projects');
+  await openRegisterForm(page);
   const path = page.getByLabel('Repository path');
   const name = page.getByLabel('Name (optional)');
   const add = page.getByRole('button', { name: 'Add project' });
   const error = page.getByRole('main').getByRole('alert');
 
+  // The data home exists once anything is stored; create it so this test does not depend on order.
+  await mkdir(HOME, { recursive: true });
   const file = join(REPOS, 'not-a-directory.txt');
   await writeFile(file, 'x');
   const refusals: [string, RegExp][] = [
@@ -37,7 +41,8 @@ test('adding a project explains every refusal, then lists the project', async ({
   const listed = page.getByRole('link', { name: /Journey service/ });
   await expect(listed).toBeVisible();
   await expect(listed).toContainText('0 open');
-  await expect(listed).toContainText(root);
+  // The list shows a shortened path; the full one is its title, and the copy button copies it.
+  await expect(listed.getByTitle(root, { exact: true })).toHaveCount(1);
 
   await path.fill(root);
   await add.click();
@@ -48,11 +53,11 @@ test('a task goes from creation through edits, and every change survives a reloa
   const { project } = await seed(page, 'Lifecycle service');
   await page.goto(`/projects/${project.id}`);
 
-  await expect(page.getByRole('heading', { name: 'Lifecycle service' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lifecycle service', level: 1 })).toBeVisible();
   await expect(page.getByText('No tasks for this project yet.')).toBeVisible();
   await expect(page.getByText('Java sources live in src/main/java')).toBeVisible();
 
-  // The browser itself refuses an empty title before anything is sent.
+  // With no tasks the form is already open. The browser refuses an empty title.
   await page.getByRole('button', { name: 'Create task' }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
 
@@ -63,10 +68,17 @@ test('a task goes from creation through edits, and every change survives a reloa
 
   await expect(page).toHaveURL(/\/tasks\/task-[0-9a-f]{10}$/);
   const taskUrl = page.url();
-  await expect(page.getByRole('heading', { name: 'Add order cancellation' })).toBeVisible();
-  await expect(page.getByLabel('Description')).toHaveValue('Cancel before shipping.\nService layer only.');
-  await expect(page.locator('[aria-current="step"]')).toHaveText('Requirement');
+  const main = page.getByRole('main');
+  await expect(page.getByRole('heading', { name: 'Add order cancellation', level: 1 })).toBeVisible();
+  // The task reads as text first, not as a form.
+  await expect(main).toContainText('Service layer only.');
+  await expect(page.getByLabel('Description')).toHaveCount(0);
+  await expect(lifecycleState(page)).toHaveText('Requirement');
+  await expect(page.locator('[aria-current="step"]')).toHaveText('Define');
+  await expect(page.getByRole('button', { name: 'Move to Load context' })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Edit task' }).click();
+  await expect(page.getByLabel('Description')).toHaveValue('Cancel before shipping.\nService layer only.');
   // Only the current phase and the lifecycle's permitted next step are offered.
   const phase = page.getByLabel('Phase');
   await expect(phase.locator('option')).toHaveText(['Requirement (current)', 'Load context']);
@@ -74,6 +86,8 @@ test('a task goes from creation through edits, and every change survives a reloa
   await expect(page.getByLabel('Check 2 text')).toHaveValue('No unrelated edits');
   await expect(page.getByLabel('Check 1 state')).toHaveValue('unrun');
   await expect(page.getByLabel('Check 3 text')).toHaveCount(0);
+  // The next-step buttons stand down while the form is open, so they cannot race it.
+  await expect(page.getByRole('button', { name: 'Move to Load context' })).toHaveCount(0);
 
   await phase.selectOption('load-context');
   await page.getByLabel('Status').selectOption('blocked');
@@ -83,13 +97,17 @@ test('a task goes from creation through edits, and every change survives a reloa
   await page.getByLabel('New acceptance check').press('Enter');
   await expect(page.getByLabel('Check 3 text')).toHaveValue('Docs updated');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('status')).toHaveText(/^Saved /);
+  await expect(page.getByRole('status').filter({ hasText: /^Saved / })).toBeVisible();
+  await expect(page.getByLabel('Title')).toHaveCount(0);
 
   await page.reload();
-  await expect(page.locator('[aria-current="step"]')).toHaveText('Load context');
+  await expect(lifecycleState(page)).toHaveText('Load context');
+  await expect(page.locator('[data-slot="badge"]', { hasText: 'Blocked' })).toBeVisible();
+  const checks = page.getByRole('region', { name: 'Acceptance checks' }).getByRole('listitem');
+  await expect(checks).toHaveText([/Unit tests pass\s*Passed/, /No unrelated edits\s*Failed/, /Docs updated\s*Unrun/]);
+  await page.getByRole('button', { name: 'Edit task' }).click();
   await expect(page.getByLabel('Phase').locator('option')).toHaveText(['Load context (current)', 'Investigate']);
   await expect(page.getByLabel('Status')).toHaveValue('blocked');
-  await expect(page.locator('[data-slot="badge"]', { hasText: 'Blocked' })).toBeVisible();
   await expect(page.getByLabel('Check 1 state')).toHaveValue('passed');
   await expect(page.getByLabel('Check 2 state')).toHaveValue('failed');
   await expect(page.getByLabel('Check 3 state')).toHaveValue('unrun');
@@ -97,21 +115,51 @@ test('a task goes from creation through edits, and every change survives a reloa
   // Removing a check and saving removes it for good.
   await page.getByRole('button', { name: 'Remove' }).nth(1).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('status')).toHaveText(/^Saved /);
+  await expect(page.getByRole('status').filter({ hasText: /^Saved / })).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Edit task' }).click();
   await expect(page.getByLabel('Check 2 text')).toHaveValue('Docs updated');
   await expect(page.getByLabel('Check 3 text')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
-  // The project and project list summarise the task truthfully.
-  await page.getByRole('link', { name: '← Lifecycle service' }).click();
+  // The next step is one click, without the form.
+  await page.getByRole('button', { name: 'Move to Investigate' }).click();
+  await expect(lifecycleState(page)).toHaveText('Investigate');
+  await expect(page.locator('[aria-current="step"]')).toHaveText('Investigate');
+
+  // The project, the project list and the task list summarise the task truthfully.
+  await breadcrumb(page).getByRole('link', { name: 'Lifecycle service' }).click();
   const row = page.getByRole('link', { name: /Add order cancellation/ });
   await expect(row).toContainText('Blocked');
-  await expect(row).toContainText('Load context · 1/2 checks marked passed');
-  await page.getByRole('link', { name: '← Projects' }).click();
+  await expect(row).toContainText('Investigate · 1/2 checks marked passed');
+  await breadcrumb(page).getByRole('link', { name: 'Projects' }).click();
   await expect(page.getByRole('link', { name: /Lifecycle service/ })).toContainText('1 open');
+  await page.goto(`/tasks?status=blocked&project=${project.id}`);
+  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toBeVisible();
+  await page.goto(`/tasks?status=done&project=${project.id}`);
+  await expect(page.getByText('No tasks match these filters')).toBeVisible();
 
   await page.goto(taskUrl);
-  await expect(page.getByRole('heading', { name: 'Add order cancellation' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add order cancellation', level: 1 })).toBeVisible();
+});
+
+test('home opens on the most recently changed open task', async ({ page }) => {
+  const { task } = await seed(page, 'Home service', { task: { title: 'Most recent work' } });
+  await page.goto('/');
+  const resume = page.getByRole('region', { name: 'Continue' });
+  await expect(resume).toContainText('Most recent work');
+  await expect(resume).toContainText('Home service');
+  await resume.getByRole('link', { name: 'Open task' }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${task!.id}$`));
+});
+
+test('a failure path is offered as a return, separately from the next step', async ({ page }) => {
+  const { task } = await seed(page, 'Failure path service', { task: { title: 'Verify me' } });
+  await advance(page, task!.id, ['load-context', 'investigate', 'plan', 'implement', 'verify']);
+  await page.goto(`/tasks/${task!.id}`);
+  await expect(page.getByRole('button', { name: 'Move to Review' })).toBeVisible();
+  await page.getByRole('button', { name: 'Return to Implement' }).click();
+  await expect(lifecycleState(page)).toHaveText('Implement');
 });
 
 test('the server refuses a phase skip even if a request asks for one', async ({ page }) => {
@@ -120,12 +168,13 @@ test('the server refuses a phase skip even if a request asks for one', async ({ 
   expect(skipped.status()).toBe(400);
   expect(((await skipped.json()) as { error: string }).error).toMatch(/does not permit moving/);
   await page.goto(`/tasks/${task!.id}`);
-  await expect(page.locator('[aria-current="step"]')).toHaveText('Requirement');
+  await expect(lifecycleState(page)).toHaveText('Requirement');
 });
 
 test('a save that fails shows why and keeps what was typed', async ({ page }) => {
   const { task } = await seed(page, 'Failure service', { task: { title: 'Will fail to save' } });
   await page.goto(`/tasks/${task!.id}`);
+  await page.getByRole('button', { name: 'Edit task' }).click();
   await page.route(`**/api/tasks/${task!.id}`, route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"The task could not be saved."}' }));
   await page.getByLabel('Title').fill('Edited but not saved');
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -134,10 +183,21 @@ test('a save that fails shows why and keeps what was typed', async ({ page }) =>
   await page.unroute(`**/api/tasks/${task!.id}`);
 });
 
+test('a phase move that fails says why and leaves the task where it was', async ({ page }) => {
+  const { task } = await seed(page, 'Move failure service', { task: { title: 'Will fail to move' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.route(`**/api/tasks/${task!.id}`, route => route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"The task changed since this page loaded."}' }));
+  await page.getByRole('button', { name: 'Move to Load context' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('The task changed since this page loaded.');
+  await expect(lifecycleState(page)).toHaveText('Requirement');
+  await page.unroute(`**/api/tasks/${task!.id}`);
+});
+
 test('a missing task or project is a not-found page', async ({ page }) => {
   for (const path of ['/tasks/task-0000000000', '/projects/nobody-000000']) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
   }
 });
 
@@ -146,9 +206,12 @@ test('a damaged record is reported on the page, not hidden', async ({ page }) =>
   const damaged = join(HOME, 'tasks', 'task-damaged.json');
   await writeFile(damaged, '{ this is not json');
   try {
+    for (const path of [`/projects/${project.id}`, '/', '/tasks']) {
+      await page.goto(path);
+      await expect(page.getByRole('main').getByRole('alert'), path).toContainText('Some stored records could not be read');
+      await expect(page.getByRole('main').getByRole('alert'), path).toContainText('task-damaged.json');
+    }
     await page.goto(`/projects/${project.id}`);
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('Some stored records could not be read');
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('task-damaged.json');
     await expect(page.getByRole('link', { name: /Still readable/ })).toBeVisible();
   } finally {
     const { rm } = await import('node:fs/promises');
