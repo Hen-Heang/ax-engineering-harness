@@ -26,6 +26,10 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 - `apps/workbench` is a local-only application that reads the person's records and
   registered project roots. Never deploy it, never bind it beyond 127.0.0.1, and never
   let `apps/web` import it. See `docs/workbench.md`.
+- The workbench starts the person's own `claude` only on their click, with a fixed
+  read-only argument vector, the prompt on stdin, and API keys withheld. Never add
+  shell execution, request-supplied arguments, `bypassPermissions`/`acceptEdits`,
+  automatic or looping turns, or reads of a client's credential or transcript files.
 - Agent means role; skill means procedure. Do not introduce automatic parallel
   agent execution merely because multiple roles are defined.
 - JSON Schema is authoritative for configuration. Regenerate types after edits.

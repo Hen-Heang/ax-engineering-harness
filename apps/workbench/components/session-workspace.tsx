@@ -1,0 +1,282 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { SessionEvent, SessionRecord, TaskRecord } from '@ax-harness/core';
+import { Conversation } from '@/components/session-conversation';
+import { SessionResult } from '@/components/session-result';
+import { SessionStart } from '@/components/session-start';
+import { Button } from '@/components/ui/button';
+import { Field, FormError, Select, TextArea } from '@/components/fields';
+import { get, send } from '@/lib/client/api';
+import type { ProviderStatus, SessionDetail, TemplateSummary } from '@/lib/client/types';
+
+/**
+ * The AI session workspace for one task: pick or start a session, follow the
+ * conversation as it streams, send follow-ups, stop, and ask for the structured
+ * result. Everything shown comes from the session record or the client's recorded
+ * output; while a turn runs, its events arrive over server-sent events.
+ */
+
+const SESSION_STATUS: Record<SessionRecord['status'], string> = {
+  running: 'Running',
+  idle: 'Ready for a follow-up',
+  failed: 'Last turn failed',
+  cancelled: 'Stopped',
+};
+
+function sessionLabel(session: SessionRecord): string {
+  const who = session.provider === 'manual' ? 'Manual' : 'Claude Code';
+  return `${who} · ${session.template?.id ?? 'no template'} · ${new Date(session.createdAt).toLocaleString()} · ${SESSION_STATUS[session.status]}`;
+}
+
+function resultRequest(schema: unknown): string {
+  return [
+    'Summarise this session as JSON only, with exactly these fields:',
+    JSON.stringify(schema, null, 2),
+    'Report only what actually happened. Do not claim a check ran unless you ran it.',
+  ].join('\n\n');
+}
+
+export function SessionWorkspace({
+  task,
+  sessions,
+  templates,
+  providers,
+  initial,
+  resultSchema,
+}: {
+  task: TaskRecord;
+  sessions: SessionRecord[];
+  templates: TemplateSummary[];
+  providers: ProviderStatus;
+  initial: SessionDetail | null;
+  resultSchema: unknown;
+}) {
+  const router = useRouter();
+  const [detail, setDetail] = useState<SessionDetail | null>(initial);
+  const [starting, setStarting] = useState(initial === null);
+  const [liveEvents, setLiveEvents] = useState<SessionEvent[]>([]);
+  const [streaming, setStreaming] = useState('');
+  const [message, setMessage] = useState('');
+  const [reply, setReply] = useState('');
+  const [pastedResult, setPastedResult] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const source = useRef<EventSource | null>(null);
+
+  const session = detail?.session ?? null;
+  const running = session?.status === 'running';
+  const clientRunning = running && session?.provider === 'claude-code';
+
+  const load = useCallback(async (id: string) => {
+    const result = await get<SessionDetail>(`/api/sessions/${id}`);
+    if (result.ok) setDetail(result.data);
+    else setError(result.error);
+    return result.ok ? result.data : null;
+  }, []);
+
+  // Follow a running client turn over server-sent events.
+  useEffect(() => {
+    if (!session || !clientRunning) return;
+    const events = new EventSource(`/api/sessions/${session.id}/events`);
+    source.current = events;
+    // The server replays the running turn from its start after the stream opens.
+    events.onopen = () => {
+      setLiveEvents([]);
+      setStreaming('');
+    };
+    events.addEventListener('session-event', (raw: MessageEvent<string>) => {
+      const event = JSON.parse(raw.data) as SessionEvent;
+      if (event.kind === 'text-delta') {
+        setStreaming(text => text + event.text);
+        return;
+      }
+      if (event.kind === 'assistant-text') setStreaming('');
+      setLiveEvents(list => [...list, event]);
+    });
+    const finish = () => {
+      events.close();
+      void load(session.id).then(() => router.refresh());
+    };
+    events.addEventListener('turn-ended', finish);
+    events.addEventListener('idle', finish);
+    events.onerror = () => {
+      // The stream closes after turn-ended; a real error leaves the record to tell.
+      if (events.readyState === EventSource.CLOSED) finish();
+    };
+    return () => {
+      events.close();
+      source.current = null;
+    };
+  }, [session?.id, clientRunning, load, router]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function act(path: string, body: unknown, after?: () => void) {
+    if (!session) return;
+    setBusy(true);
+    setError(null);
+    const result = await send<{ session: SessionRecord }>('POST', `/api/sessions/${session.id}/${path}`, body);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    after?.();
+    await load(session.id);
+    router.refresh();
+  }
+
+  async function copy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+    } catch {
+      setCopied('Copy failed; select the text and copy it yourself.');
+    }
+  }
+
+  function choose(id: string) {
+    if (id === '') {
+      setStarting(true);
+      return;
+    }
+    setStarting(false);
+    setError(null);
+    void load(id);
+    router.replace(`/tasks/${task.id}?session=${id}`, { scroll: false });
+  }
+
+  const lastTurn = session?.turns.at(-1);
+
+  return (
+    <section aria-labelledby="sessions-heading" className="grid gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 id="sessions-heading" className="text-sm font-semibold">AI sessions</h2>
+        <div className="flex min-w-0 flex-wrap items-end gap-2">
+          {sessions.length > 0 ? (
+            <Field label="Open session" htmlFor="session-picker">
+              <Select id="session-picker" value={starting ? '' : session?.id ?? ''} onChange={event => choose(event.target.value)} className="max-w-full sm:w-96">
+                <option value="">New session…</option>
+                {sessions.map(item => <option key={item.id} value={item.id}>{sessionLabel(item)}</option>)}
+              </Select>
+            </Field>
+          ) : null}
+          {!starting ? <Button type="button" variant="outline" onClick={() => setStarting(true)} disabled={clientRunning}>New session</Button> : null}
+        </div>
+      </div>
+
+      {starting ? (
+        <SessionStart
+          task={task}
+          templates={templates}
+          providers={providers}
+          onStarted={started => {
+            setStarting(false);
+            setDetail({ session: started, history: [], live: started.status === 'running' });
+            router.replace(`/tasks/${task.id}?session=${started.id}`, { scroll: false });
+            router.refresh();
+          }}
+          {...(session ? { onCancel: () => setStarting(false) } : {})}
+        />
+      ) : null}
+
+      {!starting && session && detail ? (
+        <div className="grid grid-cols-1 gap-6">
+          <div className="grid min-w-0 content-start gap-4">
+            <p className="text-xs text-muted-foreground">
+              {session.provider === 'manual' ? 'Manual session' : 'Claude Code · read-only plan mode'} · {SESSION_STATUS[session.status]}
+              {session.template ? ` · template ${session.template.id}${session.template.edited ? ' (edited)' : ''}` : ''}
+            </p>
+            <Conversation session={session} history={detail.history} liveEvents={liveEvents} streaming={streaming} />
+
+            <FormError message={error} />
+
+            {clientRunning ? (
+              <div>
+                <Button type="button" variant="destructive" onClick={() => act('stop', {})} disabled={busy}>Stop</Button>
+              </div>
+            ) : null}
+
+            {session.provider === 'claude-code' && !running && session.status !== 'cancelled' ? (
+              <form
+                className="grid gap-2"
+                onSubmit={event => {
+                  event.preventDefault();
+                  void act('messages', { text: message }, () => setMessage(''));
+                }}
+              >
+                <Field label="Message Claude" htmlFor="session-message">
+                  <TextArea id="session-message" value={message} onChange={event => setMessage(event.target.value)} className="min-h-20" placeholder="Answer a question, narrow the scope, ask for the plan…" />
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={busy || message.trim() === '' || session.providerSessionId === null}>Send</Button>
+                  <Button type="button" variant="outline" onClick={() => act('result', {})} disabled={busy || session.providerSessionId === null}>
+                    Produce result
+                  </Button>
+                </div>
+                {session.providerSessionId === null ? (
+                  <p className="text-xs text-muted-foreground">Claude Code never reported a conversation for this session, so it cannot be continued. Start a new one.</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Produce result asks Claude for a structured summary. It is one more turn on your plan’s usage.</p>
+                )}
+              </form>
+            ) : null}
+
+            {session.provider === 'manual' && running && lastTurn ? (
+              <div className="grid gap-2 rounded-lg border p-3">
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => copy(lastTurn.prompt, 'Prompt copied.')}>Copy prompt</Button>
+                  {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
+                </div>
+                <Field label="Paste the reply" htmlFor="session-reply">
+                  <TextArea id="session-reply" value={reply} onChange={event => setReply(event.target.value)} className="min-h-28" />
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" onClick={() => act('reply', { reply }, () => setReply(''))} disabled={busy || reply.trim() === ''}>Record reply</Button>
+                  <Button type="button" variant="ghost" onClick={() => act('stop', {})} disabled={busy}>Abandon turn</Button>
+                </div>
+              </div>
+            ) : null}
+
+            {session.provider === 'manual' && !running && session.status !== 'cancelled' ? (
+              <div className="grid gap-3">
+                <form
+                  className="grid gap-2"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    void act('messages', { text: message }, () => setMessage(''));
+                  }}
+                >
+                  <Field label="Next prompt" htmlFor="session-message">
+                    <TextArea id="session-message" value={message} onChange={event => setMessage(event.target.value)} className="min-h-20" />
+                  </Field>
+                  <div><Button type="submit" disabled={busy || message.trim() === ''}>Add prompt</Button></div>
+                </form>
+                <details className="rounded-lg border p-3">
+                  <summary className="cursor-pointer text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">Paste a structured result</summary>
+                  <div className="mt-2 grid gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => copy(resultRequest(resultSchema), 'Result request copied.')}>Copy result request</Button>
+                      {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
+                    </div>
+                    <Field label="Result JSON" htmlFor="session-result-json">
+                      <TextArea id="session-result-json" value={pastedResult} onChange={event => setPastedResult(event.target.value)} className="min-h-28 font-mono text-xs" />
+                    </Field>
+                    <div><Button type="button" onClick={() => act('manual-result', { result: pastedResult }, () => setPastedResult(''))} disabled={busy || pastedResult.trim() === ''}>Record result</Button></div>
+                  </div>
+                </details>
+              </div>
+            ) : null}
+
+            {session.status === 'cancelled' ? <p className="text-sm text-muted-foreground">This session was stopped. Start a new session to continue.</p> : null}
+          </div>
+
+          <div className="min-w-0 rounded-lg border p-3">
+            <SessionResult key={session.id + (session.result?.producedAt ?? '')} session={session} task={task} />
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}

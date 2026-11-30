@@ -126,6 +126,20 @@ export type {
   AcceptanceCheckInput, NewTaskInput, ProjectValidation, TaskUpdate, TaskUpdateResult, TaskValidation,
 } from './core/tasks/task.js';
 export type { AcceptanceCheck, TaskRecord } from './config/task.generated.js';
+export {
+  createSessionRecord, finishTurn, MAX_PROMPT_LENGTH, MAX_SESSION_TURNS, parseSessionResult, RESULT_OUTPUT_SCHEMA,
+  RESULT_PROMPT, startTurn, validateSessionRecord,
+} from './core/sessions/session.js';
+export type {
+  NewSessionInput, SessionEvent, SessionResult, SessionTurn, SessionValidation, TurnEnd,
+} from './core/sessions/session.js';
+export type { SessionRecord } from './config/session.generated.js';
+export {
+  EMPTY_VALUE, MAX_TEMPLATE_BYTES, parseTemplate, renderTemplate, skillTemplate, TEMPLATE_VARIABLES, templateHash,
+} from './core/prompts/template.js';
+export type {
+  PromptTemplate, RenderedPrompt, TemplateParse, TemplateValues, TemplateVariable,
+} from './core/prompts/template.js';
 export type { WorkbenchProject } from './config/workbench-project.generated.js';
 export type { PipelineDefinition } from './config/pipeline.generated.js';
 export type { WorkflowDefinition } from './config/workflow.generated.js';
