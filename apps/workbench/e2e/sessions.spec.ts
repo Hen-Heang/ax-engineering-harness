@@ -81,7 +81,7 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
   await page.getByLabel('Message Claude').fill('Refunds are out of scope.');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(conversation).toContainText('Understood: refunds stay out of scope');
-  await expect(conversation.getByText('turn 2')).toBeVisible();
+  await expect(conversation.getByText('turn 2', { exact: true })).toBeVisible();
 
   // The raw output of a turn opens on request.
   await conversation.getByText('Raw output, turn 1').click();
