@@ -30,19 +30,43 @@ main landmark and one heading, nothing scrolls sideways, no link points at
 `/engineering`, no request leaves the site, unknown addresses are 404, the section
 navigation works, and axe finds no WCAG 2.2 A/AA violation.
 
+## Where it lives
+
+**Live at https://ax-engineering-harness.henheang.site** since 2026-11-30, served by the
+Vercel project `axweft-showcase` (team `hen-heangs-projects`, framework preset *Other*,
+no Git integration). `henheang.site` uses Vercel's nameservers, so attaching the
+subdomain needed no DNS change.
+
 ## Build and publish
 
+Publishing is a production deployment and needs explicit approval each time.
+
 ```sh
-npm run showcase                       # build core, then export apps/showcase/out/
-npm run e2e --workspace @ax-harness/showcase
+npm run showcase                               # build core, then export apps/showcase/out/
+npm run e2e --workspace @ax-harness/showcase   # browser tests against those exact files
+npm run showcase:publish                       # upload out/ to axweft-showcase, production
 ```
 
-Publishing uploads the contents of `apps/showcase/out/` as a static deployment. Nothing
-builds this repository remotely, so no hosting provider can be pointed at Axweft by
-mistake, and the site changes only when someone publishes it deliberately. The
-repository contains no deployment configuration; Axweft's boundary test fails if
-`vercel.json`, `.vercel` or `.vercelignore` appears at the root or a workspace declares a
-`vercel-build` script.
+`showcase:publish` (`apps/showcase/scripts/publish.mjs`) links `out/` to the project if it
+is not linked yet, then removes what the Vercel CLI leaves there — `vercel link` writes a
+`.env.local` holding a Vercel token and a `.gitignore` into the folder it links, and that
+folder *is* the website — refuses to continue if any other hidden file remains, uploads,
+and cleans again. Only `.vercel/` (the project ID) stays, and Vercel never uploads it.
+`tests/publish.test.ts` covers the cleaning. It needs the Vercel CLI on PATH, signed in.
 
-Status: built and tested, **not yet deployed**. The intended address is
-`ax-engineering-harness.henheang.site`.
+Nothing builds this repository remotely, so no hosting provider can be pointed at Axweft by
+mistake, and the site changes only when someone publishes it deliberately. The repository
+contains no deployment configuration; Axweft's boundary test fails if `vercel.json`,
+`.vercel` or `.vercelignore` appears at the root or a workspace declares a `vercel-build`
+script.
+
+## First publication (2026-11-30)
+
+Built from `main` at `cbc81c8`: 46 pages, 8.8 MB; a scan of `out/` found no local paths,
+Axweft settings, tokens or e-mail addresses, and the 15 browser tests passed on those
+files. The first upload failed with a network error (`fetch failed`) and deployed
+nothing; the retry succeeded. Linking had written a `.env.local` with a Vercel token into
+`out/`; it was removed before the upload, which is what `showcase:publish` now does on
+its own. Checked on the live domain: `/` and all 16 reference pages return 200 over
+HTTPS with no failed assets; `/.env.local`, `/.vercel/project.json`, `/engineering/`,
+`/api/` and unknown addresses return 404.
