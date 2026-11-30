@@ -54,7 +54,7 @@ export function ProviderSettings({ status: initial }: { status: ProviderStatus }
         <div className="grid gap-2 text-sm">
           <p>When this is on, starting a session runs <em>your own installed</em> <code className="font-mono text-xs">claude</code> program in the task’s project folder, as you, on the login you already set up in Claude Code. The workbench:</p>
           <ul className="list-disc pl-5 text-muted-foreground">
-            <li>runs it in read-only plan mode: it may read the project, not change it;</li>
+            <li>gives it only the Read, Grep and Glob tools and no MCP servers, in plan mode: it may read and search the project, but cannot run commands or change files;</li>
             <li>sends your prompt on standard input and records what it prints;</li>
             <li>never reads, copies or forwards Claude Code’s credentials or transcript files, and withholds API keys from it;</li>
             <li>runs one session at a time, only when you press a button, never in a loop.</li>

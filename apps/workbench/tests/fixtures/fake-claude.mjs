@@ -33,6 +33,10 @@ if (args[args.indexOf('--permission-mode') + 1] !== 'plan') {
   process.stderr.write('fake-claude: expected --permission-mode plan\n');
   process.exit(3);
 }
+if (args[args.indexOf('--tools') + 1] !== 'Read,Grep,Glob' || !args.includes('--strict-mcp-config') || args.includes('--mcp-config')) {
+  process.stderr.write('fake-claude: expected only read-only tools and no MCP servers\n');
+  process.exit(3);
+}
 
 let prompt = '';
 process.stdin.setEncoding('utf8');

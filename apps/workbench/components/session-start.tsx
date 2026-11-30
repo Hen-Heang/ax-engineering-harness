@@ -117,7 +117,7 @@ export function SessionStart({
         <p className="text-xs text-muted-foreground">Empty, sent as “(none recorded)”: {rendered.empty.join(', ')}.</p>
       ) : null}
       {provider === 'claude-code' ? (
-        <p className="text-xs text-muted-foreground">Runs Claude Code in the project folder as you, with your Claude login, in read-only plan mode. It may read files there; it cannot change them.</p>
+        <p className="text-xs text-muted-foreground">Runs Claude Code in the project folder as you, with your Claude login, with only the Read, Grep and Glob tools and no MCP servers. It may read and search files there; it cannot run commands or change anything. Your own Claude Code hooks still run.</p>
       ) : null}
 
       <FormError message={error} />
