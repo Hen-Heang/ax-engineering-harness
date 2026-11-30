@@ -5,3 +5,18 @@
 @source "../../../packages/reference/src";
 /* Tokens, base styles and the dark variant, shared with Axweft. */
 @import "@ax-harness/reference/styles/theme.css";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
