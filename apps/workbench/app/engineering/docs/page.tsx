@@ -31,14 +31,14 @@ const topics = [
   { title: 'Permissions', href: '/engineering/policies', document: 'docs/policies.md', detail: 'The capability vocabulary, what requires approval, and what is denied to everyone.' },
   { title: 'Quality gates', href: '/engineering/quality', document: 'docs/quality-and-evals.md', detail: 'The pipeline, and why unavailable and unrun are not passes.' },
   { title: 'Evals', href: '/engineering/evals', document: 'docs/quality-and-evals.md', detail: 'Assessing agent behaviour rather than software.' },
-  { title: 'Adoption', href: '/engineering/projects', document: 'README.md', detail: 'Applying the harness to an existing repository.' },
+  { title: 'Adoption', href: '/engineering/adoption', document: 'README.md', detail: 'Applying the harness to an existing repository.' },
 ];
 
 export default async function DocsPage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-4xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Docs">
         <p>
           The AX Engineering Harness is a reusable engineering layer for reliable

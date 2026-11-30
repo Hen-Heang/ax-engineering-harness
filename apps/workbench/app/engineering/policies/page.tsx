@@ -23,7 +23,7 @@ export default async function PoliciesPage() {
   const enforcedCount = enforcement.filter(row => row.enforcedBy.length > 0).length;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-5 py-10 sm:px-8 lg:py-14">
+    <div className="flex w-full max-w-5xl flex-col gap-8 px-4 py-6 lg:px-6">
       <PageHeader title="Policies">
         <p>
           AX engineering is about controlled capability, not maximum autonomy. Reads are
