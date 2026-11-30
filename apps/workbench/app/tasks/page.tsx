@@ -6,7 +6,7 @@ import { Denied } from '@/components/denied';
 import { EmptyState, PageBody, PageHeader, PageTitle } from '@/components/page';
 import { isActive, RowList, TaskRow } from '@/components/task-summary';
 import { Unreadable } from '@/components/unreadable';
-import { cn } from '@/lib/utils';
+import { cn } from '@ax-harness/reference/lib/utils';
 import { pageAccess, store } from '@/lib/server/context';
 
 export const dynamic = 'force-dynamic';

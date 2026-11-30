@@ -146,7 +146,7 @@ bounded phases, inspecting existing code and verifying each change before the ne
   ESLint 9.39.5 directly, and installing 10 produced two copies with plugins loaded
   against a different one than the runner.
 - `apps/web/lib/catalog.ts` was the allowlist (since 2026-11-30,
-  `apps/workbench/lib/catalog.ts`). A definition not turned into an entry
+  `packages/reference/src/lib/catalog.ts`). A definition not turned into an entry
   there cannot reach the browser, and the catalog imports only pure data and pure
   functions, never the loader, resolver, context checker, or detection helpers.
 - Displayed source is serialized from the loaded definition rather than read from a

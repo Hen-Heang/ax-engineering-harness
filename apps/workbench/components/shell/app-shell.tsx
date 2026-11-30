@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@ax-harness/reference/components/ui/sheet';
 import { setPreference, SIDEBAR_KEY, usePreference } from './preferences';
 import { SidebarNav } from './sidebar';
 

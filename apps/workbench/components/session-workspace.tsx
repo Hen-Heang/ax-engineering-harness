@@ -6,7 +6,7 @@ import type { SessionEvent, SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Conversation } from '@/components/session-conversation';
 import { SessionResult } from '@/components/session-result';
 import { SessionStart } from '@/components/session-start';
-import { Button } from '@/components/ui/button';
+import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
 import { get, send } from '@/lib/client/api';
 import type { ProviderStatus, SessionDetail, TemplateSummary } from '@/lib/client/types';

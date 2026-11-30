@@ -6,11 +6,11 @@ import {
   type Edge, type Node, type NodeProps, type ReactFlowInstance,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
-import { rowsOf, type Graph, type GraphNode } from '@/lib/graph-types';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { cn } from '../../lib/utils';
+import { rowsOf, type Graph, type GraphNode } from '../../lib/graph-types';
 
 const COLUMN_WIDTH = 215;
 const ROW_HEIGHT = 104;

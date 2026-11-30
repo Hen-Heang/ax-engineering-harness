@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* The shared reference package holds components whose classes must be generated too. */
+@source "../../../packages/reference/src";
 
 @custom-variant dark (&:is(.dark *));
 /*

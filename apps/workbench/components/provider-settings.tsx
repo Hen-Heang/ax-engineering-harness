@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
+import { Button } from '@ax-harness/reference/components/ui/button';
 import { FormError } from '@/components/fields';
 import { get, send } from '@/lib/client/api';
 import type { ProviderStatus } from '@/lib/client/types';

@@ -1,4 +1,4 @@
-import type { DetailSection } from '@/lib/definitions';
+import type { DetailSection } from '../../lib/definitions';
 
 export function DefinitionSections({ sections }: { sections: DetailSection[] }) {
   return (

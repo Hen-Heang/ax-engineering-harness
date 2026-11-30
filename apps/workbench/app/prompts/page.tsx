@@ -3,7 +3,7 @@ import { phaseTitle, TEMPLATE_VARIABLES } from '@ax-harness/core';
 import { Denied } from '@/components/denied';
 import { PromptEditor } from '@/components/prompt-editor';
 import { Unreadable } from '@/components/unreadable';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@ax-harness/reference/components/ui/badge';
 import { PageBody, PageHeader } from '@/components/page';
 import { pageAccess, store } from '@/lib/server/context';
 
