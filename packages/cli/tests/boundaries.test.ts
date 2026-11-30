@@ -65,7 +65,10 @@ test('the CLI reaches the harness through its exports, never past them', async (
 
 test('the executable declares a shebang, because npm link makes it one', async () => {
   const entry = await readFile(join(packageRoot, 'src', 'index.ts'), 'utf8');
-  assert.match(entry, /^#!\/usr\/bin\/env node\n/);
+  // A Windows checkout with core.autocrlf=true holds this source with CRLF. That is
+  // harmless: `bin` points at the compiled file, and tsc emits LF, so the shebang
+  // `npm link` relies on never carries a carriage return.
+  assert.match(entry, /^#!\/usr\/bin\/env node\r?\n/);
 });
 
 test('the published surface is the build output, not the sources', async () => {
