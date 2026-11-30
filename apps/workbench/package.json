@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "AX Workbench: a local-only task workspace. Never deployed; serves 127.0.0.1 only.",
+  "description": "Axweft: a local-only AI engineering workspace. Never deployed; serves 127.0.0.1 only.",
   "scripts": {
     "dev": "node scripts/launch.mjs dev",
     "build": "next build",
