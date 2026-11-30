@@ -1,4 +1,6 @@
-# AX Workbench (Experimental)
+# Axweft (Experimental)
+
+Axweft is the product name of the local AI engineering workspace formerly called AX Workbench. The repository, package names, `npm run workbench`, `AX_WORKBENCH_*` environment variables, data home, API routes and existing records remain unchanged.
 
 A local AI development workspace for one person. You register local repositories,
 capture a task, and talk to an assistant about it in a session that starts from a
