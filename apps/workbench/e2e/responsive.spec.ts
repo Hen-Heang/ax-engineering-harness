@@ -63,7 +63,7 @@ test('every screen fits the viewport', async ({ page }, info) => {
 test('the navigation is a persistent sidebar on desktop and a sheet below 1024 px', async ({ page }) => {
   await unlock(page);
   const width = page.viewportSize()!.width;
-  const sidebar = page.getByRole('complementary', { name: 'Workbench' });
+  const sidebar = page.getByRole('complementary', { name: 'Axweft' });
   const open = page.getByRole('button', { name: 'Open navigation' });
   if (width >= 1024) {
     await expect(sidebar).toBeVisible();

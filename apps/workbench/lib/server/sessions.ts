@@ -107,7 +107,7 @@ export class SessionManager {
     const ended = finishTurn(result.value, {
       status: 'failed',
       exitCode: null,
-      error: 'The workbench stopped while this turn was running. Output received before that is kept.',
+      error: 'Axweft stopped while this turn was running. Output received before that is kept.',
     }, this.now());
     return ended.valid ? this.store.saveSession(ended.record) : result;
   }
@@ -272,7 +272,7 @@ export class SessionManager {
     if (busy !== null) {
       return conflict(busy === session.id
         ? 'A turn is already running in this session.'
-        : 'Another session is running. The workbench runs one AI client at a time; wait for it or stop it.');
+        : 'Another session is running. Axweft runs one AI client at a time; wait for it or stop it.');
     }
     // Claim the single slot before anything asynchronous can let another turn in.
     const live: Live = { turn: 0, events: [], listeners: new Set(), cancel: () => undefined };
