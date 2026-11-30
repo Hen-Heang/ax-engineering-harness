@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +39,60 @@ test('client components never import server modules or Node built-ins', async ()
     }
   }
   assert.ok(clients >= 3, 'the client components were found');
+});
+
+/** Type-only imports are erased by TypeScript, so they never reach a bundle. */
+function stripTypeImports(text: string): string {
+  return text.replace(/import\s+type\s[\s\S]*?from\s*['"][^'"]+['"]/g, '');
+}
+
+async function resolveLocal(fromFile: string, specifier: string): Promise<string | null> {
+  let base: string;
+  if (specifier.startsWith('@/')) base = join(appRoot, specifier.slice(2));
+  else if (specifier.startsWith('.')) base = join(dirname(fromFile), specifier);
+  else return null;
+  for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+    try {
+      if ((await stat(candidate)).isFile()) return candidate;
+    } catch {
+      // Not this candidate; try the next.
+    }
+  }
+  return null;
+}
+
+/*
+ * The direct check above misses an import two modules away: a client component that
+ * imports a local helper which imports the harness, server code or a Node built-in drags
+ * it into the browser bundle. The console had this check; the engineering reference
+ * brought its catalog, graph and simulation modules here, so it applies here too.
+ */
+test('no client component reaches the harness, server modules or Node built-ins through another module', async () => {
+  const files = [...(await sources(join(appRoot, 'components'))), ...(await sources(join(appRoot, 'app'))), ...(await sources(join(appRoot, 'lib')))];
+  let checked = 0;
+  for (const file of files) {
+    if (!/^\s*['"]use client['"]/.test(await readFile(file, 'utf8'))) continue;
+    checked += 1;
+    const seen = new Set<string>([file]);
+    const queue = [file];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+      const runtime = importsOf(stripTypeImports(await readFile(current, 'utf8')));
+      const via = `${relative(appRoot, file)} via ${relative(appRoot, current)}`;
+      for (const specifier of runtime) {
+        assert.notEqual(specifier, '@ax-harness/core', `${via} imports the harness at runtime`);
+        assert.ok(!specifier.startsWith('node:'), `${via} imports ${specifier}`);
+        const resolved = await resolveLocal(current, specifier);
+        if (!resolved) continue;
+        assert.ok(!relative(appRoot, resolved).replaceAll('\\', '/').startsWith('lib/server/'), `${via} reaches ${relative(appRoot, resolved)}`);
+        if (!seen.has(resolved)) {
+          seen.add(resolved);
+          queue.push(resolved);
+        }
+      }
+    }
+  }
+  assert.ok(checked >= 10, `expected the client components to be checked, found ${checked}`);
 });
 
 test('the public console does not import the workbench', async () => {
