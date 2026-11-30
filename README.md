@@ -54,7 +54,7 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   diagrams with a full text alternative, pages for every building block, a
   configuration explorer, quality, evals, runs, adoption with a stack simulator, and
   docs. Tests assert the console can reach no repository file.
-- **AX Workbench (Experimental).** `npm run workbench` starts a local-only AI
+- **Axweft (Experimental, formerly AX Workbench).** `npm run workbench` starts a local-only AI
   development workspace on `127.0.0.1` and opens it. Capture a task, start a session
   from a prompt template generated from the harness skills (or your own), and talk to
   your installed Claude Code about it in read-only plan mode. You can also copy the
@@ -62,7 +62,7 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   structured results, shown as unverified claims, stay with the task in a per-user
   data directory outside any repository. Claude Code is off until you turn it on. The
   workbench does not edit code, run checks or write to Git yet. See
-  [the workbench](docs/workbench.md).
+  [Axweft](docs/workbench.md).
 
 The harness **runs the quality gates a project declares** through
 `ax quality --execute`, and **carries out Git, pull request and deployment plans** a
@@ -443,7 +443,7 @@ harness/evals/        Evaluation definitions
 harness/runs/         Example run records, never real executions
 packages/cli/         The `ax` command, its tests, and its stack fixtures
 apps/web/             AX Engineering Console, rendering the allowlisted catalog
-apps/workbench/       AX Workbench, a local-only AI development workspace (never deployed)
+apps/workbench/       Axweft, a local-only AI development workspace (never deployed)
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface
