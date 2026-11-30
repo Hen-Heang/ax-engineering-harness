@@ -28,8 +28,10 @@ per-run access secret. A test fails if `apps/web`, `vercel.json`, `.vercel` or
 Until 2026-11-30 the public AX Engineering Console was deployed by a Vercel project
 (`ax-engineering-harness-web`, root directory `apps/web`, Git integration on `main`).
 The console was retired that day and is kept as the tag `archive/web-console-v0.3.0`.
-Retiring the Vercel project itself (deleting it or disconnecting its Git integration) is
-an action on the owner's Vercel account, outside this repository.
+The Vercel project was deleted the same day, at the owner's request, with all its
+deployments: pushes no longer trigger builds, and ax-engineering-harness.henheang.site
+now returns Vercel's `DEPLOYMENT_NOT_FOUND` page. The `henheang.site` domain and the
+owner's other Vercel projects were not changed.
 
 ## Runtime configuration and credentials
 
@@ -63,7 +65,7 @@ approval.
 
 ## Unknown
 
-- Who operates the deployed console and under which Vercel account —
-  **unknown**; `.vercel/project.json` is gitignored and was not read.
+- Nothing recorded. The former question of who operated the deployed console was
+  settled when its Vercel project was deleted on 2026-11-30.
 - Distribution licensing beyond the root MIT `LICENSE` and `NOTICE` —
   **partly unknown**; see `.ax/context/domain.md`.
