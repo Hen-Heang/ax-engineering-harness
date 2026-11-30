@@ -1,30 +1,91 @@
 # AX Workbench (Experimental)
 
-A local task workspace for one person. You register local repositories, create a
-task for one of them, and the task keeps its title, description, lifecycle phase,
-status and acceptance checks between sessions and between tools.
+A local AI development workspace for one person. You register local repositories,
+capture a task, and talk to an assistant about it in a session that starts from a
+reusable prompt template. The conversation, its raw output and the assistant's
+structured result stay with the task between sessions and between tools.
 
-This is **Phase 1** of the Workbench roadmap: local records and nothing else. It
-does not run an AI client, execute a command, read source files, or write to Git.
-Those arrive in later phases, each separately approved.
+**Status.** Phase 1 (local records) and **slice A** (AI sessions in read-only mode,
+prompt library, simpler startup) are implemented. The assistant may read a project
+but not change it. Editing sessions, git diffs and running quality gates from the
+workbench are slice B, not built. The workbench never writes to Git.
 
 ```sh
-npm run workbench          # builds core and the workbench, then starts it
+npm run workbench          # builds only if something changed, starts, opens the browser
 ```
 
-The launcher prints a link of the form
-`http://127.0.0.1:4317/unlock?token=…`. Open it; that exchanges the per-run
-secret for a cookie and redirects to Home. Every restart has a new
-secret, so an old link or cookie stops working. `AX_WORKBENCH_PORT` changes the
-port. `npm run dev --workspace @ax-harness/workbench` starts a development server
-through the same launcher.
+The launcher rebuilds core and the workbench only when a source is newer than the
+last build, starts the server, and opens the browser on a link of the form
+`http://127.0.0.1:4317/unlock?token=…`. That exchanges the per-run secret for a
+cookie and redirects to the home page. Every restart has a new secret, so an old
+link or cookie stops working. If a workbench is already running on the port, the
+launcher says so and exits instead of starting a second one. `--no-open` (or
+`AX_WORKBENCH_NO_OPEN=1`) prints the link without opening it. `AX_WORKBENCH_PORT`
+changes the port. `npm run dev --workspace @ax-harness/workbench` starts a
+development server through the same launcher.
+
+## Working on a task
+
+1. **Capture.** On the home page, paste the task text. The first line becomes the
+   task's name and the rest its details. Home's **Continue** section opens the task you
+   changed last.
+2. **Start a session.** On the task page, choose an assistant and a template. The
+   prompt is filled from the task and shown in full before anything is sent. A
+   value the task does not have blocks sending; an empty one is sent as
+   `(none recorded)`. You can edit the prompt, and the session records that you did.
+3. **Talk.** Claude Code's reply streams in. Tool calls fold into one line, and
+   each turn's raw output opens on request. Follow-ups continue the same
+   conversation. **Stop** ends a running turn.
+4. **Result.** **Produce result** asks the assistant for a structured summary:
+   goal, completed work, files changed, decisions, blockers, failed attempts, next
+   steps, validation and proposed acceptance checks. It is shown as *unverified
+   claims*. You choose which proposed checks to add to the task, and each one starts
+   unrun.
+5. **Approve.** **Next step** offers the one forward move the lifecycle allows. From
+   Plan it reads **Approve plan**.
+
+### Assistants
+
+| Assistant | What happens | Requires |
+| --- | --- | --- |
+| Claude Code | Your installed, unmodified `claude` runs in the project root with `-p --output-format stream-json --permission-mode plan`, continuing with `--resume`. The prompt is sent on stdin. | Turned on in **Settings**. Off by default |
+| Manual | Nothing runs. Copy the prompt to any assistant you may use, then paste its reply and structured result back | Nothing |
+
+**Terms.** Anthropic's documentation permits signing in to the unmodified Claude
+Code program with your own subscription, and forbids third parties from offering
+Claude login or routing plan credentials on behalf of their users. It does not say
+whether a personal tool may start that program for its owner. The Settings page
+states this before the switch, and manual sessions work without it.
+
+### Prompt templates
+
+Built-in templates are generated from the harness skills (`harness/skills/*`), so a
+skill's steps and its prompt cannot drift apart. Your own templates are Markdown
+files in the data home's `prompts/`, written on the **Prompts** page:
+
+```text
+---
+id: bounded-task
+title: One bounded development task
+phase: implement
+skill: implement-feature
+description: Optional.
+---
+Goal: {{task.title}}
+Context: {{task.description}}
+```
+
+Variables: `task.title`, `task.description`, `task.acceptanceChecks`,
+`task.phase`, `project.name`, `project.root`, `project.instructions` (the names of
+`AGENTS.md`, `CLAUDE.md`, `.ax/project.yaml` and `.ax/context/*.md`, not their
+contents), and `previous.result`. An unknown variable is refused when you save. Each
+session records the template id and a SHA-256 of its source.
 
 ## Screens
 
 A persistent sidebar (collapsible to an icon rail from 1024 px, a sheet below that)
-holds the navigation. Only implemented screens are links. AI Sessions, Prompt Library,
-Workflows, Changes, Verification, Connections, Knowledge and Settings are listed as
-*Planned*: plain text that cannot be focused or followed.
+holds the navigation. Only implemented screens are links. Workflows, Changes, Verification, Connections and
+Knowledge are listed as *Planned*: plain text that cannot be focused or followed.
 
 | Route | What it is for |
 | --- | --- |
@@ -32,7 +93,10 @@ Workflows, Changes, Verification, Connections, Knowledge and Settings are listed
 | `/tasks` | Every task across projects, filtered by status and project with plain links (bookmarkable, no script needed) |
 | `/projects` | The registry. Registering sits behind a button, open by default only while there are no projects |
 | `/projects/[id]` | A project's tasks, a new-task form behind a button, and stack evidence from the inventory |
-| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, and **Edit task** for the form. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
+| `/sessions` AI Sessions | Every AI session across tasks, newest first, each opening its task's workspace |
+| `/prompts` Prompt Library | Built-in templates (from the harness skills) and your own, with an editor for yours |
+| `/settings` | Whether the workbench may start your Claude Code, with the terms caveat; where records live |
+| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, and **Edit task** for the form, then the AI session workspace (start a session, the conversation, the structured result). A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
 
 The lifecycle's twelve states are shown as seven working phases (Define, Investigate,
 Plan, Implement, Verify, Review, Deliver) with the exact state written underneath. The
@@ -49,9 +113,10 @@ They are conveniences, not records, and everything works when storage is blocked
 
 | | `apps/web` console | `apps/workbench` |
 | --- | --- | --- |
-| Purpose | Public showcase of the harness definitions | Personal, local task records |
-| Reads the filesystem | Never (tests enforce it) | Its data home, and registered project roots through the bounded inventory |
-| Writes | Nothing | Its own JSON records only |
+| Purpose | Public showcase of the harness definitions | Personal, local tasks and AI sessions |
+| Reads the filesystem | Never (tests enforce it) | Its data home, and registered project roots through the bounded inventory and instruction-file names |
+| Writes | Nothing | Its own records only |
+| Runs programs | Never | Your `claude`, read-only, one turn per click (see below) |
 | Hosting | Deployable | Never deployed; no deployment configuration, tests enforce it |
 | Network | Any | `127.0.0.1` only |
 
@@ -72,16 +137,31 @@ Outside every repository, so task text is never one `git add .` away from a comm
 work records rather than mixing them.
 
 ```text
-projects.json          { schemaVersion: 1, projects: WorkbenchProject[] }
-tasks/<task-id>.json   TaskRecord
+projects.json                    { schemaVersion: 1, projects: WorkbenchProject[] }
+settings.json                    { schemaVersion: 1, claudeCode: { enabled, changedAt } }
+tasks/<task-id>.json             TaskRecord
+sessions/<id>.json               SessionRecord
+sessions/<id>.turn-<n>.jsonl     what the client printed in turn n (partial-text lines excepted)
+prompts/<id>.md                  a personal prompt template
 ```
 
 Writes go to a temporary sibling and are renamed into place. A record that no longer
-validates is listed as unreadable on the page and left on disk untouched.
+validates is listed as unreadable on the page and left on disk untouched. A turn's
+output log may contain whatever the assistant read in the project, so it is as
+sensitive as the project itself. It stays in the data home.
 
 ## Contracts
 
-Both are core schemas with generated types, validated on every read and write:
+These are core schemas with generated types, validated on every read and write:
+
+- [`session.schema.json`](../harness/schemas/session.schema.json) is provider-neutral:
+  turns, their outcome, the template id and hash, the client's conversation id, and a
+  result in the [handoff](handoff.md) record's shape plus proposed checks.
+  `claimsVerified` is fixed to `false` by the schema. Pure transitions (`startTurn`,
+  `finishTurn`, `parseSessionResult`) are in `harness/core/sessions/session.ts`.
+  Template parsing and rendering are in `harness/core/prompts/template.ts`. Neither
+  knows about any particular client: Claude Code's output format is parsed in the
+  app's provider (`apps/workbench/lib/server/providers/claude-code.ts`).
 
 - [`task.schema.json`](../harness/schemas/task.schema.json) — the phase is a state of
   the existing [lifecycle](workflow.md), and `applyTaskUpdate` refuses any phase move
@@ -115,13 +195,49 @@ The pure logic is in `harness/core/tasks/task.ts`; storage and HTTP are in the a
 These protect against other web pages and other machines. They do not protect against
 software already running as you, which can read the data home directly.
 
+### Starting the AI client
+
+Slice A is the first time the workbench runs a program. A person's click starts each
+turn; nothing loops, retries or runs in the background.
+
+- **Fixed program.** Only `claude` resolved from `PATH`. On Windows, an npm `.cmd` shim
+  is resolved to the `claude.exe` it starts, which is run directly. No shell and no
+  cmd.exe are involved. A test-only override (`AX_WORKBENCH_CLAUDE_BIN`) is honoured
+  only when `AX_WORKBENCH_TEST=1`.
+- **Fixed arguments.** The argument vector is built on the server. The only request
+  value in it is a conversation id that matched `^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$`.
+  The prompt goes to stdin. `--bare`, `bypassPermissions`, `acceptEdits` and
+  `--dangerously-skip-permissions` are never passed, and a test enforces this.
+- **Read-only.** `--permission-mode plan`. A tool the mode denies is shown in the
+  conversation and not retried.
+- **Its own login only.** The child gets your environment minus `AX_WORKBENCH_TOKEN`,
+  `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and
+  `OPENAI_API_KEY`, so it cannot silently bill an API account. The workbench never
+  reads Claude Code's credential or transcript files. It records only what the
+  program prints.
+- **Bounded.** The client runs in the registered project root, re-checked before each
+  turn. One client process runs in the whole workbench at a time. A turn is stopped
+  after 15 minutes or 8 MiB of output, and Stop kills the whole process tree.
+- **Honest outcomes.** A turn completes only when the client reports a successful
+  result and exits 0. A structured result that does not match the schema fails the
+  turn. A turn interrupted by a restart is recorded as failed when next read.
+
 ## Verification
 
 - `harness/tests/tasks.test.ts` — task contract and lifecycle transitions.
+- `harness/tests/sessions.test.ts`, `prompts.test.ts` — session turns and results,
+  template parsing, rendering, and the built-ins generated from every skill.
 - `apps/workbench/tests/` — root validation (including junction resolution), store
   round trip across instances, unreadable records, path-like identifiers, the access
   decision, every route handler's HTTP contract, and architecture boundaries.
-- `apps/workbench/e2e/` — 44 Playwright tests against a production build on port
+  `providers.test.ts` covers the argument vector, the forbidden flags, the withheld
+  environment and stream-json parsing. `sessions.test.ts` and
+  `session-routes.test.ts` run real child processes against
+  `tests/fixtures/fake-claude.mjs`, a stand-in that prints documented stream-json:
+  follow-ups resume the conversation, prompts never reach argv, the client runs in
+  the project root, and failure, not-signed-in, malformed-result, stop, timeout,
+  one-at-a-time and restart recovery are all covered.
+- `apps/workbench/e2e/` — Playwright tests against a production build on port
   4318 with a scratch data home, so a run never touches real records or an open
   workbench. `AX_WORKBENCH_E2E_PORT` moves both the port and the scratch directory, so
   two checkouts can run them at once. They cover the locked and unlocked states, the
@@ -134,7 +250,12 @@ software already running as you, which can read the data home directly.
   scrolling and usable target sizes at 1920, 1440, 1280, 1024, 768 and 390 pixels with
   long and Korean text, the navigation sheet below 1024 px, and axe WCAG 2.2 A/AA
   checks in light and dark at every width, including the open editor, a form error and
-  the sheet. `npm run e2e` runs them after the console's.
+  the sheet. `sessions.spec.ts` walks slice A with the fake client: quick capture, an
+  investigate session, a follow-up, the raw output, the structured result, taking
+  proposed checks, the phase walk to Approve plan, Stop, a failing client, a client that
+  is not signed in, a manual session, and writing and using a personal template. The
+  slice A screens and a task with a conversation are in the width and axe checks.
+  `npm run e2e` runs them after the console's.
 
   They found three defects that unit tests could not: the saved confirmation was
   discarded by a remount, the lifecycle strip scrolled without being keyboard-reachable,
@@ -154,3 +275,9 @@ software already running as you, which can read the data home directly.
   processes on the same data home could overwrite each other's edits.
 - There is no loading screen: a loading boundary would start the response before a
   missing record can return 404. Local reads are fast enough that none is needed yet.
+- Automated tests never run a real model. Claude Code's real output was checked by
+  one recorded live run (see the slice A notes); a newer Claude Code that changes its
+  stream-json shape shows unknown events as such and keeps them in the raw output.
+- Sessions are read-only. Per-tool approvals, editing, diffs and running checks
+  from the workbench are not built (slice B).
+- Codex is not integrated yet. Use a manual session.
