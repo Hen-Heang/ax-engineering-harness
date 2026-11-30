@@ -34,9 +34,13 @@ Read `docs/implementation-plan.md` and the current package instructions before c
   reference under `/engineering`. Never deploy it, never bind it beyond 127.0.0.1, and
   never add deployment configuration. See `docs/workbench.md`.
 - The public AX Engineering Console (`apps/web`) was retired on 2026-11-30 and is kept
-  only as the tag `archive/web-console-v0.3.0`. Do not restore it or any public
-  deployment without explicit approval; a public showcase would be a separate,
-  static-only site that never reads records.
+  only as the tag `archive/web-console-v0.3.0`. Do not restore it.
+- `apps/showcase` is the only public surface: a static export (`output: 'export'`) of a
+  landing page and the reference views. It must never gain a server route, server
+  action, middleware, environment read, record access or an import of Axweft; its tests
+  enforce that. It is published by uploading its built `out/` files, never by a hosted
+  build of this repository. Publishing it is a deployment and needs explicit approval
+  each time. See `docs/showcase.md`.
 - The workbench starts the person's own `claude` only on their click, with a fixed
   read-only argument vector, the prompt on stdin, and API keys withheld. Never add
   shell execution, request-supplied arguments, `bypassPermissions`/`acceptEdits`,

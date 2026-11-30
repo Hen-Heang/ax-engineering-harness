@@ -8,7 +8,8 @@
   "exports": {
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
-    "./views/*": "./src/views/*.tsx"
+    "./views/*": "./src/views/*.tsx",
+    "./styles/*": "./src/styles/*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* The shared reference package holds components whose classes must be generated too. */
+@source "../../../packages/reference/src";
+/* Tokens, base styles and the dark variant, shared with Axweft. */
+@import "@ax-harness/reference/styles/theme.css";

@@ -1,8 +1,16 @@
 # Frontend — ax-engineering-harness
 
-One frontend: `apps/workbench` (`@ax-harness/workbench`), **Axweft**, a local-only AI
-engineering workspace. It is never deployed and binds `127.0.0.1` only. It is not a
-SaaS dashboard, chatbot, or marketing page. Rewritten from the repository on
+Two frontends, sharing `packages/reference` (`@ax-harness/reference`) for the
+engineering reference, the UI primitives and the theme (`src/styles/theme.css`):
+
+- `apps/workbench` (`@ax-harness/workbench`), **Axweft**, a local-only AI engineering
+  workspace. It is never deployed and binds `127.0.0.1` only. Most of this note is
+  about it.
+- `apps/showcase` (`@ax-harness/showcase`), the public static showcase: a landing page
+  and the reference views under `/reference`, exported as plain files. See
+  `docs/showcase.md`.
+
+Neither is a SaaS dashboard, chatbot, or marketing page. Rewritten from the repository on
 2026-11-30, when the public AX Engineering Console (`apps/web`) was retired; that app is
 kept only as the tag `archive/web-console-v0.3.0`.
 
