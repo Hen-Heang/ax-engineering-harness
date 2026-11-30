@@ -20,7 +20,7 @@ const references: { suffix: string; section: string; tabs?: string[] }[] = [
   { suffix: '/docs', section: 'Docs' },
 ];
 
-test('the local engineering reference preserves all console views', async ({ page }) => {
+test('the local engineering reference preserves every former console view', async ({ page }) => {
   await unlock(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   for (const { suffix, section, tabs } of references) {

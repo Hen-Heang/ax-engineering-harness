@@ -6,7 +6,6 @@
   "workspaces": [
     "harness",
     "packages/cli",
-    "apps/web",
     "apps/workbench"
   ],
   "engines": {
@@ -14,17 +13,16 @@
   },
   "scripts": {
     "prepare": "npm run build --workspace @ax-harness/core",
+    "axweft": "node apps/workbench/scripts/launch.mjs start --build-if-needed",
+    "workbench": "npm run axweft --",
     "dev": "npm run build --workspace @ax-harness/core && npm run dev --workspace @ax-harness/workbench",
-    "workbench": "node apps/workbench/scripts/launch.mjs start --build-if-needed",
-    "build": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run build --workspace @ax-harness/web",
-    "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/web && npm run typecheck --workspace @ax-harness/workbench",
-    "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/web && npm run test --workspace @ax-harness/workbench",
-    "lint": "npm run lint --workspace @ax-harness/web && npm run lint --workspace @ax-harness/workbench",
-    "ax": "tsx packages/cli/src/index.ts",
-    "check": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run typecheck && npm run lint && npm test && npm run build --workspace @ax-harness/web && npm run build --workspace @ax-harness/workbench && npm run e2e",
-    "e2e": "npm run e2e --workspace @ax-harness/web && npm run e2e --workspace @ax-harness/workbench",
-    "dev:console": "npm run build --workspace @ax-harness/core && npm run dev --workspace @ax-harness/web",
-    "axweft": "npm run workbench --"
+    "build": "npm run build --workspace @ax-harness/core && npm run build --workspace @ax-harness/cli && npm run build --workspace @ax-harness/workbench",
+    "typecheck": "npm run typecheck --workspace @ax-harness/core && npm run typecheck --workspace @ax-harness/cli && npm run typecheck --workspace @ax-harness/workbench",
+    "test": "npm run test --workspace @ax-harness/core && npm run test --workspace @ax-harness/cli && npm run test --workspace @ax-harness/workbench",
+    "lint": "npm run lint --workspace @ax-harness/workbench",
+    "e2e": "npm run e2e --workspace @ax-harness/workbench",
+    "check": "npm run build && npm run typecheck && npm run lint && npm test && npm run e2e",
+    "ax": "tsx packages/cli/src/index.ts"
   },
   "devDependencies": {
     "tsx": "4.23.13"

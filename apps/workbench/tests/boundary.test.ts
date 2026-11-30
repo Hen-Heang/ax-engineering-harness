@@ -95,14 +95,21 @@ test('no client component reaches the harness, server modules or Node built-ins 
   assert.ok(checked >= 10, `expected the client components to be checked, found ${checked}`);
 });
 
-test('the public console does not import the workbench', async () => {
-  const web = join(repoRoot, 'apps', 'web');
-  for (const folder of ['app', 'components', 'lib']) {
-    for (const file of await sources(join(web, folder))) {
-      for (const specifier of importsOf(await readFile(file, 'utf8'))) {
-        assert.ok(!specifier.includes('workbench'), `${relative(web, file)} imports ${specifier}`);
-      }
-    }
+/*
+ * Axweft replaced the public AX Engineering Console, which Vercel deployed from apps/web.
+ * Nothing in the repository may quietly bring a public deployment back: the local
+ * application reads records and repositories, and the engineering reference inside it
+ * sits behind the same access guard.
+ */
+test('the retired public console and its deployment configuration stay gone', async () => {
+  for (const path of ['apps/web', 'vercel.json', '.vercel', '.vercelignore']) {
+    assert.equal(existsSync(join(repoRoot, path)), false, `${path} must not exist`);
+  }
+  const root = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')) as { workspaces: string[] };
+  assert.deepEqual(root.workspaces, ['harness', 'packages/cli', 'apps/workbench']);
+  for (const workspace of root.workspaces) {
+    const manifest = JSON.parse(await readFile(join(repoRoot, workspace, 'package.json'), 'utf8')) as { scripts?: Record<string, string> };
+    assert.equal(manifest.scripts?.['vercel-build'], undefined, `${workspace} declares a deployment build`);
   }
 });
 

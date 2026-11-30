@@ -12,14 +12,14 @@ const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const statuses = new Set(['implemented', 'experimental', 'planned']);
 
 /**
- * Identifiers that would give the browser filesystem reach. The console must never
+ * Identifiers that would give the browser filesystem reach. The engineering reference must never
  * import them, because every one of them reads from disk.
  */
 const forbidden = [
   'node:fs', 'node:child_process', 'node:process', 'fs/promises',
   'loadProject', 'resolveProject', 'checkContextFiles',
   'detectBuildSystems', 'selectBuildSystem', 'checkEvidence', 'directoryExists',
-  // Delivery execution starts git and gh. The console displays the table; it runs nothing.
+  // Delivery execution starts git and gh. The reference displays the table; it runs nothing.
   'gitClient', 'githubHost', 'githubActionsDeployment', 'runProgram', 'readRepositoryState',
   'executeGitDelivery', 'executePullRequest', 'executeDeployment', 'inspectDelivery',
 ];
@@ -115,7 +115,7 @@ test('the capability matrix travels with the catalog and still denies what it mu
   assert.deepEqual(JSON.parse(JSON.stringify(capabilities)), capabilities);
 });
 
-test('every run the console can display is an example, never a claimed execution', () => {
+test('every run the engineering reference can display is an example, never a claimed execution', () => {
   assert.ok(catalog.run.length > 0);
   for (const item of catalog.run) {
     assert.match(item.summary, /^example run/);

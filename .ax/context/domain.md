@@ -30,7 +30,7 @@ and by definition data checked into `harness/`. Written from the repository on
 - **Skill** — a *procedure*. Ten: `investigate`, `plan-feature`,
   `implement-feature`, `debug`, `backend-review`, `frontend-review`, `sql-review`,
   `security-review`, `test`, `handoff`. Agent ≠ skill; this distinction is load-
-  bearing and the console states it explicitly.
+  bearing and the engineering reference states it explicitly.
 - **Adapter** — a vendor translation of shared instructions into vendor files.
   Two: `claude`, `codex`. Adapters are catalog data to core, never behaviour.
 - **Capability** — a named permission in the policy matrix. Granted:

@@ -145,7 +145,8 @@ bounded phases, inspecting existing code and verifying each change before the ne
   attribute; and ESLint 10.10.0, because `eslint-config-next@16.3.4` depends on
   ESLint 9.39.5 directly, and installing 10 produced two copies with plugins loaded
   against a different one than the runner.
-- `apps/web/lib/catalog.ts` is the allowlist. A definition not turned into an entry
+- `apps/web/lib/catalog.ts` was the allowlist (since 2026-11-30,
+  `apps/workbench/lib/catalog.ts`). A definition not turned into an entry
   there cannot reach the browser, and the catalog imports only pure data and pure
   functions, never the loader, resolver, context checker, or detection helpers.
 - Displayed source is serialized from the loaded definition rather than read from a
@@ -276,9 +277,11 @@ require deliberate configuration.
 - **Licensing.** The project is MIT licensed. The grant is scoped in `NOTICE`: it
   covers the work written here and stops short of the preserved learning projects,
   which contain tutorial-derived material the author does not hold rights to.
-- **Deployment.** The console is deployed and publicly reachable. The build works
+- **Deployment.** The console was deployed and publicly reachable until it was
+  retired on 2026-11-30, when Axweft took over its views locally. The build worked
   because the root `prepare` script compiles the harness during install, so the
-  platform default of `next build` in `apps/web` finds the workspace package.
+  platform default of `next build` in `apps/web` found the workspace package. There is
+  now no public deployment; the last console is the tag `archive/web-console-v0.3.0`.
 
 What remains is execution: running gates, connecting MCP tools, recording real runs,
 and enforcing policy at the point of access. None of it exists, and no part of the

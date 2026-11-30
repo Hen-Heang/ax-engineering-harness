@@ -3,7 +3,7 @@ import { findEntry } from './catalog';
 import type { Graph, GraphSection } from './graph-types';
 
 /**
- * Builds the console's two diagrams from harness definitions.
+ * Builds the engineering reference's two diagrams from harness definitions.
  *
  * Both come from the architecture map and the lifecycle rather than being drawn by
  * hand here, so a diagram cannot show a part or a transition the harness does not

@@ -23,7 +23,7 @@ import {
 /**
  * The public catalog.
  *
- * Everything the console can display is assembled here, from definitions that are
+ * Everything the engineering reference can display is assembled here, from definitions that are
  * compiled into the bundle. This module is the allowlist: a definition that is not
  * turned into an entry below cannot be reached by the browser.
  *
@@ -31,7 +31,7 @@ import {
  *
  * 1. It imports only pure data and pure functions from the harness. It never
  *    imports `loadProject`, `resolveProject`, `checkContextFiles`, or any detection
- *    helper, because those read the filesystem. The console therefore has no way to
+ *    helper, because those read the filesystem. The reference therefore has no way to
  *    reach a repository file, a legacy project, or a local run artifact.
  * 2. Displayed source is rendered from the loaded definition rather than read from
  *    disk, so there is no file path for a request to influence.
@@ -136,7 +136,7 @@ export const capabilities: MatrixRow[] = capabilityMatrix();
 
 /**
  * Which capabilities an AX command actually checks, from the one table the CLI's
- * `ax policy` prints too, so the console cannot describe a boundary the CLI does not.
+ * `ax policy` prints too, so the reference cannot describe a boundary the CLI does not.
  */
 export const enforcement: CapabilityEnforcement[] = capabilityEnforcement();
 
@@ -165,7 +165,7 @@ const statusOrder: (CatalogStatus | 'unspecified')[] = ['implemented', 'experime
 /**
  * Counts entries by the status each definition declares.
  *
- * The console reads this rather than a hand-maintained list, so a definition whose
+ * The reference reads this rather than a hand-maintained list, so a definition whose
  * status changes is reported differently without anyone remembering to edit a page.
  */
 export function statusBreakdown(kind: CatalogKind): StatusCount[] {
