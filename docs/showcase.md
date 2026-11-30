@@ -107,3 +107,20 @@ nothing; the retry succeeded. Linking had written a `.env.local` with a Vercel t
 its own. Checked on the live domain: `/` and all 16 reference pages return 200 over
 HTTPS with no failed assets; `/.env.local`, `/.vercel/project.json`, `/engineering/`,
 `/api/` and unknown addresses return 404.
+
+## Second publication: showcase v2 (2026-12-01)
+
+Authorised once by the owner. Built from `a0f9e8b` on `feature/axweft-showcase-v2`
+([#24](https://github.com/Hen-Heang/ax-engineering-harness/pull/24)), **before it was
+merged**: until #24 merges, production runs that branch, not `main`. The export was 335
+files (manifest SHA-256 `fdbfd4df…41bc5`); the artifact scan and the 44 browser tests passed
+on those files, and the manifest was re-checked unchanged after `vercel link` and before
+the upload. Deployment `dpl_DZGSXomFcXBTeQK6GYCV3RdbQwn7` replaced
+`dpl_FTAZcKPuU4PuxatpkBEag2cN6Xqa` (the rollback target).
+
+Checked on both `axweft-showcase.vercel.app` and the custom domain: all 335 files return 200
+over HTTPS, private paths return 404, and the browser suite run against each URL passed
+(27 passed, 1 desktop-only skip). 334 files are byte-identical to the export; Vercel appends
+its Toolbar loader to one runtime chunk. That loader runs only for a browser holding the
+`__vercel_toolbar=1` cookie (Vercel team members), so visitors make no off-site request. It
+can be turned off in the project's Vercel Toolbar setting if an exact match is wanted.
