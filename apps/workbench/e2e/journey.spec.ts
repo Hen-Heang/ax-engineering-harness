@@ -24,7 +24,7 @@ test('adding a project explains every refusal, then lists the project', async ({
     ['orders-service', /Use an absolute path/],
     [join(REPOS, 'does-not-exist'), /No directory exists at that path/],
     [file, /That path is a file, not a directory/],
-    [HOME, /belongs to the workbench’s own records/],
+    [HOME, /belongs to Axweft’s own records/],
   ];
   for (const [input, message] of refusals) {
     await path.fill(input);
