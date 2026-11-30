@@ -1,28 +1,19 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { discoverInventory, phaseTitle } from '@ax-harness/core';
+import type { Metadata } from 'next';
+import { phaseTitle } from '@ax-harness/core';
+import { CopyButton } from '@/components/copy-button';
 import { Denied } from '@/components/denied';
+import { Disclosure } from '@/components/disclosure';
 import { NewTaskForm } from '@/components/new-task-form';
-import { checkTally, StatusBadge } from '@/components/task-summary';
+import { EmptyState, PageBody, PageHeader, Section } from '@/components/page';
+import { StackEvidenceView } from '@/components/stack-evidence';
+import { isActive, RowList, TaskRow } from '@/components/task-summary';
 import { Unreadable } from '@/components/unreadable';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { stackEvidence } from '@/lib/server/evidence';
 import { pageAccess, store } from '@/lib/server/context';
 
 export const dynamic = 'force-dynamic';
-
-/**
- * Stack evidence comes from the harness's existing bounded inventory, which reads a
- * fixed set of manifest and configuration paths and never source code. If the root
- * has gone away since it was registered, that is said rather than hidden.
- */
-async function evidence(root: string) {
-  try {
-    const inventory = await discoverInventory(root);
-    return { ok: true as const, areas: inventory.areas };
-  } catch {
-    return { ok: false as const };
-  }
-}
+export const metadata: Metadata = { title: 'Project' };
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const access = await pageAccess();
@@ -30,67 +21,43 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   const project = await store().getProject((await params).id);
   if (!project) notFound();
-  const [{ tasks, unreadable }, inventory] = await Promise.all([store().listTasks(project.id), evidence(project.root)]);
+  const [{ tasks, unreadable }, evidence] = await Promise.all([store().listTasks(project.id), stackEvidence(project.root)]);
+  const sorted = [...tasks].sort((a, b) => Number(isActive(b)) - Number(isActive(a)) || b.updatedAt.localeCompare(a.updatedAt));
 
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <div>
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">← Projects</Link>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight">{project.name}</h1>
-        <p className="break-all font-mono text-xs text-muted-foreground">{project.root}</p>
-      </div>
+    <>
+      <PageHeader crumbs={[{ href: '/projects', label: 'Projects' }]} current={project.name} />
+      <PageBody className="grid grid-cols-1 max-w-6xl gap-8 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid grid-cols-1 min-w-0 content-start gap-6">
+          <div className="grid grid-cols-1 gap-1">
+            <h1 className="text-xl font-semibold tracking-tight break-words">{project.name}</h1>
+            <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <span className="min-w-0 font-mono break-all">{project.root}</span>
+              <CopyButton value={project.root} label="Copy repository path" />
+            </p>
+          </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-labelledby="tasks-heading" className="grid grid-cols-1 content-start gap-3">
-          <h2 id="tasks-heading" className="text-base font-semibold">Tasks</h2>
-          <Unreadable records={unreadable} />
-          {tasks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No tasks for this project yet.</p>
-          ) : (
-            <ul className="grid grid-cols-1 gap-2">
-              {tasks.map(task => (
-                <li key={task.id}>
-                  <Link href={`/tasks/${task.id}`} className="block rounded-lg border px-3 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-medium">{task.title}</span>
-                      <StatusBadge status={task.status} />
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {phaseTitle(task.phase)} · {checkTally(task)} · updated {new Date(task.updatedAt).toLocaleString()}
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <section aria-labelledby="evidence-heading" className="mt-4 grid gap-2">
-            <h2 id="evidence-heading" className="text-base font-semibold">Stack evidence</h2>
-            {!inventory.ok ? (
-              <p className="text-sm text-destructive">The registered directory could not be inspected. It may have moved or been deleted.</p>
+          <Section title="Tasks" id="tasks-heading">
+            <Unreadable records={unreadable} />
+            <Disclosure label="New task" title="New task" defaultOpen={tasks.length === 0}>
+              <NewTaskForm projectId={project.id} />
+            </Disclosure>
+            {sorted.length === 0 ? (
+              <EmptyState title="No tasks for this project yet." />
             ) : (
-              <>
-                <p className="text-xs text-muted-foreground">From the harness inventory: known manifests and configuration only, no source code.</p>
-                <dl className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-                  {inventory.areas.map(area => (
-                    <div key={area.id} className="contents">
-                      <dt className="font-medium">{area.title}</dt>
-                      <dd className="text-muted-foreground">
-                        {area.status === 'found' ? area.findings.map(finding => finding.summary).join('; ') || 'Found' : 'Unknown'}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
+              <RowList label="Tasks">
+                {sorted.map(task => <TaskRow key={task.id} task={task} phaseLabel={phaseTitle(task.phase)} />)}
+              </RowList>
             )}
-          </section>
-        </section>
+          </Section>
+        </div>
 
-        <Card>
-          <CardHeader><CardTitle>New task</CardTitle></CardHeader>
-          <CardContent><NewTaskForm projectId={project.id} /></CardContent>
-        </Card>
-      </div>
-    </div>
+        <aside aria-label="About this project" className="grid grid-cols-1 content-start gap-6 xl:border-l xl:pl-6">
+          <Section title="Stack evidence" id="evidence-heading">
+            <StackEvidenceView evidence={evidence} />
+          </Section>
+        </aside>
+      </PageBody>
+    </>
   );
 }

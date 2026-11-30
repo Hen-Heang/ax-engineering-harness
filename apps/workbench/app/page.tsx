@@ -1,13 +1,24 @@
 import Link from 'next/link';
-import { AddProjectForm } from '@/components/add-project-form';
+import { ArrowRight } from 'lucide-react';
+import { getState, phaseTitle } from '@ax-harness/core';
 import { Denied } from '@/components/denied';
+import { EmptyState, PageBody, PageHeader, PageTitle, Section } from '@/components/page';
+import { checkTally, isActive, RowList, StatusBadge, TaskRow } from '@/components/task-summary';
+import { buttonVariants } from '@/components/ui/button';
 import { Unreadable } from '@/components/unreadable';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { shortPath } from '@/lib/format';
+import { groupOf } from '@/lib/phase-groups';
 import { pageAccess, store } from '@/lib/server/context';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ProjectsPage() {
+const linkClass = 'inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
+/**
+ * Home answers "what was I doing?": the most recently touched open task first, then
+ * the rest of the open work, then the registered projects.
+ */
+export default async function HomePage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
@@ -15,35 +26,93 @@ export default async function ProjectsPage() {
     store().listProjects(),
     store().listTasks(),
   ]);
-  const openCount = (projectId: string) => tasks.filter(task => task.projectId === projectId && task.status !== 'done' && task.status !== 'abandoned').length;
+  const projectName = new Map(projects.map(project => [project.id, project.name]));
+  const active = tasks.filter(isActive).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const [current, ...others] = active;
+  const openCount = (projectId: string) => active.filter(task => task.projectId === projectId).length;
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <section aria-labelledby="projects-heading" className="grid grid-cols-1 content-start gap-3">
-        <h1 id="projects-heading" className="text-xl font-semibold tracking-tight">Projects</h1>
+    <>
+      <PageHeader current="Home" />
+      <PageBody className="grid grid-cols-1 max-w-5xl gap-8">
+        <PageTitle description="Pick up where you left off.">Home</PageTitle>
         <Unreadable records={[...unreadable, ...unreadableTasks]} />
+        {/* Slice A mounts quick capture here. */}
+
         {projects.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No projects yet. Add a local repository to start tracking tasks for it.</p>
+          <EmptyState title="Register a repository to start">
+            <p className="mb-3">The workbench records tasks against local repositories. It reads only known manifest files to describe a project, never source code.</p>
+            <Link href="/projects" className={buttonVariants()}>Register a project</Link>
+          </EmptyState>
         ) : (
-          <ul className="grid grid-cols-1 gap-2">
-            {projects.map(project => (
-              <li key={project.id}>
-                <Link href={`/projects/${project.id}`} className="block rounded-lg border px-3 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium">{project.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{openCount(project.id)} open</span>
+          <>
+            <Section title="Continue" id="continue-heading">
+              {current ? (
+                <div className="grid grid-cols-1 gap-3 rounded-lg border p-4">
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">{projectName.get(current.projectId) ?? current.projectId}</p>
+                      <p className="text-base font-semibold break-words">{current.title}</p>
+                    </div>
+                    <StatusBadge status={current.status} />
                   </div>
-                  <div className="truncate font-mono text-xs text-muted-foreground" title={project.root}>{project.root}</div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  <p className="text-sm">
+                    <span className="font-medium">{groupOf(current.phase)?.title}</span>
+                    <span className="text-muted-foreground"> · {phaseTitle(current.phase)} · {checkTally(current)}</span>
+                  </p>
+                  <p className="text-sm text-muted-foreground">{getState(current.phase)?.description}</p>
+                  <div>
+                    <Link href={`/tasks/${current.id}`} className={buttonVariants()}>
+                      Open task <ArrowRight aria-hidden />
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <EmptyState title="No open tasks">
+                  <p>Open a project to create one.</p>
+                </EmptyState>
+              )}
+            </Section>
+
+            {others.length > 0 ? (
+              <Section
+                title="Other open tasks"
+                id="open-heading"
+                actions={<Link href="/tasks" className={linkClass}>All tasks <ArrowRight className="size-3.5" aria-hidden /></Link>}
+              >
+                <RowList>
+                  {others.slice(0, 8).map(task => (
+                    <TaskRow key={task.id} task={task} phaseLabel={phaseTitle(task.phase)} projectName={projectName.get(task.projectId)} />
+                  ))}
+                </RowList>
+              </Section>
+            ) : null}
+
+            <Section
+              title="Projects"
+              id="projects-heading"
+              actions={<Link href="/projects" className={linkClass}>Manage <ArrowRight className="size-3.5" aria-hidden /></Link>}
+            >
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {projects.map(project => (
+                  <li key={project.id}>
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="grid grid-cols-1 gap-0.5 rounded-lg border px-3 py-2.5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate font-medium">{project.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{openCount(project.id)} open</span>
+                      </span>
+                      <span className="truncate font-mono text-xs text-muted-foreground" title={project.root}>{shortPath(project.root)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </>
         )}
-      </section>
-      <Card>
-        <CardHeader><CardTitle>Add project</CardTitle></CardHeader>
-        <CardContent><AddProjectForm /></CardContent>
-      </Card>
-    </div>
+      </PageBody>
+    </>
   );
 }
