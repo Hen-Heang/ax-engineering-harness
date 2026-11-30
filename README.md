@@ -247,6 +247,7 @@ npm run typecheck
 npm run lint
 npm run e2e                 # Axweft and showcase browser tests, with accessibility checks
 npm run showcase            # export the static showcase to apps/showcase/out/
+npm run showcase:publish    # upload it to production (a deployment: approve each time)
 npm run check               # build, typecheck, lint, test, e2e, in that order
 ```
 
@@ -530,8 +531,9 @@ The public **AX Engineering Console** (`apps/web`) that first showed these views
 retired on 2026-11-30, when Axweft took them over. Its last version is the tag
 `archive/web-console-v0.3.0`, and [its documentation](docs/web-console.md) is kept as a
 record. Its public role passes to the static [showcase](docs/showcase.md)
-(`apps/showcase`): a landing page and the same reference views, exported as plain files
-with no server, records or AI, and tested to stay that way.
+(`apps/showcase`), live at https://ax-engineering-harness.henheang.site: a landing page
+and the same reference views, exported as plain files with no server, records or AI, and
+tested to stay that way.
 
 The [implementation plan](docs/implementation-plan.md) tracks sixteen phases, all
 implemented. Quality gate execution and recorded runs have since arrived. What

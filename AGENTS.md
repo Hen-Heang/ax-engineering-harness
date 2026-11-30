@@ -38,8 +38,9 @@ Read `docs/implementation-plan.md` and the current package instructions before c
 - `apps/showcase` is the only public surface: a static export (`output: 'export'`) of a
   landing page and the reference views. It must never gain a server route, server
   action, middleware, environment read, record access or an import of Axweft; its tests
-  enforce that. It is published by uploading its built `out/` files, never by a hosted
-  build of this repository. Publishing it is a deployment and needs explicit approval
+  enforce that. It is published by uploading its built `out/` files with
+  `npm run showcase:publish`, which strips the token file the Vercel CLI writes there —
+  never by a hosted build of this repository. Publishing it is a deployment and needs explicit approval
   each time. See `docs/showcase.md`.
 - The workbench starts the person's own `claude` only on their click, with a fixed
   read-only argument vector, the prompt on stdin, and API keys withheld. Never add
