@@ -6,7 +6,7 @@ const control =
 
 export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-medium">{label}</label>
       {children}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}

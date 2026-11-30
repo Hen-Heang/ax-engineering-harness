@@ -1,0 +1,90 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { setPreference, SIDEBAR_KEY, usePreference } from './preferences';
+import { SidebarNav } from './sidebar';
+
+function Brand() {
+  return (
+    <Link href="/" className="flex min-w-0 items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-sidebar-primary text-[0.625rem] font-bold text-sidebar-primary-foreground">AX</span>
+      <span className="truncate collapsed:sr-only">AX Workbench</span>
+    </Link>
+  );
+}
+
+/**
+ * The persistent application frame: a collapsible sidebar from 1024 px, a sheet below
+ * it, and the page in between. It reads no records, so it needs no access check.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const collapsed = usePreference(SIDEBAR_KEY) === 'collapsed';
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  function toggle() {
+    const next = !collapsed;
+    setPreference(SIDEBAR_KEY, next ? 'collapsed' : 'expanded');
+    if (next) document.documentElement.dataset['sidebar'] = 'collapsed';
+    else delete document.documentElement.dataset['sidebar'];
+  }
+
+  return (
+    <div className="flex min-h-dvh">
+      <a href="#main" className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:ring-2 focus:ring-ring">
+        Skip to content
+      </a>
+
+      <aside
+        data-collapsible
+        aria-label="Workbench"
+        className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex collapsed:w-14"
+      >
+        <div className="flex h-13 shrink-0 items-center justify-between gap-2 px-3 collapsed:justify-center collapsed:px-0">
+          <div className="min-w-0 collapsed:hidden"><Brand /></div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="grid size-8 shrink-0 place-items-center rounded-md text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <PanelLeftClose className="size-4 collapsed:hidden" aria-hidden />
+            <PanelLeftOpen className="hidden size-4 collapsed:block" aria-hidden />
+          </button>
+        </div>
+        <SidebarNav />
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="sticky top-0 z-30 flex h-13 shrink-0 items-center gap-2 border-b bg-sidebar px-2 text-sidebar-foreground lg:hidden">
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            <SheetTrigger className="grid size-9 place-items-center rounded-md outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring" aria-label="Open navigation">
+              <Menu className="size-4" aria-hidden />
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              className="w-64 gap-0 bg-sidebar p-0 text-sidebar-foreground"
+              // Following a link inside the sheet closes it.
+              onClick={(event: MouseEvent) => { if ((event.target as HTMLElement).closest('a')) setSheetOpen(false); }}
+            >
+              <div className="flex h-13 shrink-0 items-center px-4 pr-12">
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <SheetDescription className="sr-only">Workbench screens and display settings.</SheetDescription>
+                <Brand />
+              </div>
+              <SidebarNav />
+            </SheetContent>
+          </Sheet>
+          <Brand />
+        </div>
+        <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

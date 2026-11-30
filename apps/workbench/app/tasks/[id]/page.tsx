@@ -1,14 +1,24 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { isFailurePath, nextPhases, phaseTitle, workflow } from '@ax-harness/core';
+import type { Metadata } from 'next';
+import { getState, isFailurePath, nextPhases, phaseTitle, workflow } from '@ax-harness/core';
+import { ContextToggle } from '@/components/context-toggle';
 import { Denied } from '@/components/denied';
-import { TaskEditor } from '@/components/task-editor';
-import { StatusBadge } from '@/components/task-summary';
+import { PageHeader } from '@/components/page';
+import { PhaseStepper } from '@/components/phase-stepper';
+import { TaskContext, type LifecycleContext } from '@/components/task-context';
+import { TaskDetails } from '@/components/task-editor';
+import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
+import { formatWhen } from '@/lib/format';
+import { stackEvidence } from '@/lib/server/evidence';
 import { pageAccess, store } from '@/lib/server/context';
-import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Task' };
 
+/**
+ * The task workspace: the task in the centre, what to do next at the top, and the
+ * secondary facts in a panel that can be put away.
+ */
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
@@ -20,50 +30,94 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   }
   const task = result.value;
   const project = await store().getProject(task.projectId);
+  const evidence = project ? await stackEvidence(project.root) : undefined;
+
   const phaseOptions = [task.phase, ...nextPhases(task.phase)].map(id => ({
     id,
     title: phaseTitle(id),
     failurePath: isFailurePath(task.phase, id),
   }));
-  const reached = workflow.states.findIndex(state => state.id === task.phase);
+  const ids = workflow.states.map(state => state.id);
+  const position = ids.indexOf(task.phase);
+  const approvalAt = ids.indexOf('human-approval');
+  const lifecycle: LifecycleContext = {
+    title: phaseTitle(task.phase),
+    description: getState(task.phase)?.description ?? '',
+    approval: position < approvalAt ? 'ahead' : position === approvalAt ? 'current' : 'passed',
+  };
+  const context = <TaskContext task={task} project={project} evidence={evidence} lifecycle={lifecycle} />;
 
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <div>
-        {project ? (
-          <Link href={`/projects/${project.id}`} className="text-sm text-muted-foreground underline-offset-4 hover:underline">← {project.name}</Link>
-        ) : (
-          <span className="text-sm text-destructive">Project “{task.projectId}” is no longer registered.</span>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">{task.title}</h1>
-          <StatusBadge status={task.status} />
+    <>
+      <PageHeader
+        crumbs={project ? [{ href: '/projects', label: 'Projects' }, { href: `/projects/${project.id}`, label: project.name }] : [{ href: '/tasks', label: 'Tasks' }]}
+        current={task.title}
+        actions={<><StatusBadge status={task.status} /><ContextToggle controls="task-context" /></>}
+      />
+      <div className="flex min-w-0 flex-1">
+        <div className="min-w-0 flex-1 px-4 py-6 lg:px-6">
+          <div className="mx-auto grid max-w-3xl grid-cols-1 gap-6">
+            <header className="grid grid-cols-1 gap-1">
+              <h1 className="text-xl font-semibold tracking-tight break-words">{task.title}</h1>
+              <p className="text-xs text-muted-foreground">
+                {project?.name ?? task.projectId} · {checkTally(task)} · <span className="whitespace-nowrap">updated {formatWhen(task.updatedAt)}</span>
+              </p>
+            </header>
+
+            <PhaseStepper state={task.phase} stateTitle={phaseTitle(task.phase)} position={position + 1} total={ids.length} />
+
+            <TaskDetails task={task} phaseOptions={phaseOptions}>
+              <div className="grid grid-cols-1 gap-6">
+                {task.description ? (
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{task.description}</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No description recorded. Add the requirement, scope and constraints with Edit task.</p>
+                )}
+
+                <section aria-labelledby="checks-heading" className="grid grid-cols-1 gap-2">
+                  <h2 id="checks-heading" className="text-sm font-semibold">Acceptance checks</h2>
+                  {task.acceptanceChecks.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No acceptance checks yet.</p>
+                  ) : (
+                    <ul className="divide-y rounded-lg border">
+                      {task.acceptanceChecks.map(check => (
+                        <li key={check.id} className="flex items-start justify-between gap-3 px-3 py-2">
+                          <span className="min-w-0 text-sm">{check.text}</span>
+                          <CheckState state={check.state} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-xs text-muted-foreground">Recorded by you. A state here is not evidence that a check ran.</p>
+                </section>
+              </div>
+            </TaskDetails>
+
+            {/* Slice A mounts the session workspace (prompt preparation, AI session, result) here. */}
+            <section aria-labelledby="session-heading" className="grid grid-cols-1 gap-2">
+              <h2 id="session-heading" className="text-sm font-semibold">Prompt and AI session</h2>
+              <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
+                Planned. Preparing a phase prompt and running or importing an AI session are not built yet. Until they are, work in
+                Claude Code or Codex directly and record what you verified in the acceptance checks.
+              </p>
+            </section>
+
+            <section aria-labelledby="context-inline-heading" className="grid grid-cols-1 gap-4 border-t pt-6 xl:hidden">
+              <h2 id="context-inline-heading" className="text-sm font-semibold">Context</h2>
+              {context}
+            </section>
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Created {new Date(task.createdAt).toLocaleString()} · updated {new Date(task.updatedAt).toLocaleString()} · <span className="font-mono">{task.id}</span>
-        </p>
-      </div>
 
-      <nav aria-label="Lifecycle" tabIndex={0} className="overflow-x-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <ol className="flex min-w-max gap-1 text-xs">
-          {workflow.states.map((state, index) => (
-            <li
-              key={state.id}
-              aria-current={state.id === task.phase ? 'step' : undefined}
-              className={cn(
-                'rounded-md border px-2 py-1',
-                state.id === task.phase ? 'border-primary bg-primary text-primary-foreground' : index < reached ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {state.title}
-            </li>
-          ))}
-        </ol>
-      </nav>
-
-      <div className="max-w-3xl">
-        <TaskEditor task={task} phaseOptions={phaseOptions} />
+        <aside
+          id="task-context"
+          aria-labelledby="context-heading"
+          className="sticky top-0 hidden h-dvh w-75 shrink-0 overflow-y-auto border-l bg-sidebar/40 px-5 py-6 xl:block context-closed:xl:hidden"
+        >
+          <h2 id="context-heading" className="mb-5 text-sm font-semibold">Context</h2>
+          {context}
+        </aside>
       </div>
-    </div>
+    </>
   );
 }

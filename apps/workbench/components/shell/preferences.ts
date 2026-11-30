@@ -1,0 +1,44 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * Per-browser display preferences. They are conveniences, never records: they live in
+ * localStorage, every access tolerates storage being unavailable (then the choice
+ * lasts for this page view only), and the page renders correctly without them.
+ * Client components only; the server layout uses `pre-paint.ts`.
+ */
+export { CONTEXT_KEY, SIDEBAR_KEY, THEME_KEY } from './pre-paint';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+const memory = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function read(key: string): string | null {
+  try {
+    const stored = window.localStorage.getItem(key);
+    if (stored !== null) return stored;
+  } catch {
+    // Storage blocked: fall back to this page view's memory.
+  }
+  return memory.get(key) ?? null;
+}
+
+export function setPreference(key: string, value: string): void {
+  memory.set(key, value);
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Kept in memory only.
+  }
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The stored value, or null during server rendering and before anything is chosen. */
+export function usePreference(key: string): string | null {
+  return useSyncExternalStore(subscribe, () => read(key), () => null);
+}
