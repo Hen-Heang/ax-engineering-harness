@@ -101,7 +101,8 @@ function NextAction({ task, options }: { task: TaskRecord; options: PhaseOption[
           <div className="flex flex-wrap gap-2">
             {forward.map(option => (
               <Button key={option.id} onClick={() => move(option)} disabled={busy !== null}>
-                {busy === option.id ? 'Moving…' : <>Move to {option.title} <ArrowRight aria-hidden /></>}
+                {/* Leaving Plan is the person approving the plan, so the button says so. */}
+                {busy === option.id ? 'Moving…' : <>{task.phase === 'plan' ? 'Approve plan' : `Move to ${option.title}`} <ArrowRight aria-hidden /></>}
               </Button>
             ))}
             {back.map(option => (
@@ -126,6 +127,14 @@ function TaskEditor({ task, phaseOptions, onDone }: { task: TaskRecord; phaseOpt
   const [description, setDescription] = useState(task.description);
   const [status, setStatus] = useState(task.status);
   const [phase, setPhase] = useState(task.phase);
+  // A phase moved elsewhere on the page (Approve plan) is adopted here, so saving this
+  // form never sends a stale phase back. Adjusting state during render, not remounting,
+  // keeps the saved confirmation.
+  const [seenPhase, setSeenPhase] = useState(task.phase);
+  if (task.phase !== seenPhase) {
+    setSeenPhase(task.phase);
+    setPhase(task.phase);
+  }
   const [checks, setChecks] = useState<DraftCheck[]>(task.acceptanceChecks.map(check => ({ ...check, key: check.id })));
   const [newCheck, setNewCheck] = useState('');
   const [error, setError] = useState<string | null>(null);

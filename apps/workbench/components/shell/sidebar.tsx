@@ -23,8 +23,8 @@ const GROUPS: { label: string; items: Item[] }[] = [
       { label: 'Home', Icon: House, href: '/', match: path => path === '/' },
       { label: 'Tasks', Icon: ListTodo, href: '/tasks', match: path => path === '/tasks' || path.startsWith('/tasks/') },
       { label: 'Projects', Icon: FolderGit2, href: '/projects', match: path => path === '/projects' || path.startsWith('/projects/') },
-      { label: 'AI Sessions', Icon: Bot },
-      { label: 'Prompt Library', Icon: BookText },
+      { label: 'AI Sessions', Icon: Bot, href: '/sessions', match: path => path === '/sessions' },
+      { label: 'Prompt Library', Icon: BookText, href: '/prompts', match: path => path === '/prompts' },
       { label: 'Workflows', Icon: Waypoints },
     ],
   },
@@ -39,7 +39,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
   },
 ];
 
-const FOOTER: Item = { label: 'Settings', Icon: Settings };
+const FOOTER: Item = { label: 'Settings', Icon: Settings, href: '/settings', match: path => path === '/settings' };
 
 function NavItem({ item, pathname }: { item: Item; pathname: string }) {
   const { label, Icon, href, match } = item;

@@ -26,7 +26,7 @@ for (const scheme of ['light', 'dark'] as const) {
       task: { title: 'Accessible task', checks: ['First check'] },
     });
 
-    for (const path of ['/', '/tasks', '/projects', `/projects/${project.id}`, `/tasks/${task!.id}`]) {
+    for (const path of ['/', '/tasks', '/projects', `/projects/${project.id}`, `/tasks/${task!.id}`, '/sessions', '/prompts', '/settings']) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
       expect(await violations(page), `${path} (${scheme})`).toEqual([]);

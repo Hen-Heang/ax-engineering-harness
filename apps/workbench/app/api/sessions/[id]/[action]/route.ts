@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { jsonBody, refused, sessions, storeError } from '@/lib/server/context';
+import { jsonBody, refused, sessions, store, storeError } from '@/lib/server/context';
 import type { StreamMessage } from '@/lib/server/sessions';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,23 @@ export async function POST(request: Request, { params }: Context) {
 }
 
 /**
+ * The recorded output of one turn, exactly as the client printed it (partial-text
+ * lines excepted), as plain text. Read-only; the turn number is checked against the
+ * session before any file is named.
+ */
+async function rawOutput(request: Request, id: string): Promise<Response> {
+  const session = await sessions().load(id);
+  if (!session.ok) return storeError(session.error);
+  const turn = Number(new URL(request.url).searchParams.get('turn'));
+  if (!Number.isInteger(turn) || !session.value.turns.some(item => item.index === turn)) {
+    return NextResponse.json({ error: 'No such turn.' }, { status: 404 });
+  }
+  const output = await store().readTurnOutput(session.value.id, turn);
+  if (!output.ok) return NextResponse.json({ error: output.reason }, { status: 404 });
+  return new Response(output.text, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+/**
  * Server-sent events for the running turn: first the events received so far, then
  * each new one, then `turn-ended` with the saved session. When nothing is running
  * the stream says `idle` and closes.
@@ -35,6 +52,7 @@ export async function GET(request: Request, { params }: Context) {
   const denied = refused(request);
   if (denied) return denied;
   const { id, action } = await params;
+  if (action === 'raw') return rawOutput(request, id);
   if (action !== 'events') return NextResponse.json({ error: 'Unknown action.' }, { status: 404 });
 
   const encoder = new TextEncoder();
