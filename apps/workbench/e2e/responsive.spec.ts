@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { seed, unlock } from './support';
 
 /**
- * Every page at every width: the page never scrolls sideways, and nothing pokes out
- * of the viewport unless it sits inside its own scroll container (the lifecycle strip
- * is one). A long repository path is used on purpose, because that is what broke the
- * layout once.
+ * Every screen at every width: the page never scrolls sideways, and nothing pokes out
+ * of the viewport unless it sits inside its own scroll container. A long repository
+ * path, a long title and Korean text are used on purpose, because those are what break
+ * layouts.
  */
 async function noSidewaysScroll(page: Page, label: string) {
   const result = await page.evaluate(() => {
@@ -27,23 +27,54 @@ async function noSidewaysScroll(page: Page, label: string) {
   expect(result.escapees, `${label} has content outside the viewport`).toEqual([]);
 }
 
-test('every page fits the viewport', async ({ page }, info) => {
+test('every screen fits the viewport', async ({ page }, info) => {
   await unlock(page);
   const name = `Responsive ${info.project.name} service with a deliberately long display name`;
-  const { project, task } = await seed(page, name, { task: { title: 'A task title long enough to wrap on a narrow phone screen', checks: ['A check whose text is long enough to need wrapping'] } });
+  const { project, task } = await seed(page, name, {
+    task: { title: '주문 취소 기능 추가: a task title long enough to wrap on a narrow phone screen', checks: ['배송된 주문은 취소할 수 없습니다 — a check long enough to need wrapping'] },
+  });
 
-  for (const [label, path] of [['projects', '/'], ['project', `/projects/${project.id}`], ['task', `/tasks/${task!.id}`]] as const) {
+  const screens = [['home', '/'], ['tasks', '/tasks'], ['projects', '/projects'], ['project', `/projects/${project.id}`], ['task', `/tasks/${task!.id}`]] as const;
+  for (const [label, path] of screens) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     await noSidewaysScroll(page, label);
   }
+  await page.getByRole('button', { name: 'Edit task' }).click();
+  await noSidewaysScroll(page, 'task editor');
 
-  // The primary action on each page is reachable without horizontal scrolling.
+  // The primary action on each screen is reachable without horizontal scrolling and is a usable target.
   const viewport = page.viewportSize()!;
-  for (const [path, button] of [['/', 'Add project'], [`/projects/${project.id}`, 'Create task'], [`/tasks/${task!.id}`, 'Save changes']] as const) {
+  for (const [path, role, label] of [
+    ['/', 'link', 'Open task'],
+    ['/projects', 'button', 'Register project'],
+    [`/projects/${project.id}`, 'button', 'New task'],
+    [`/tasks/${task!.id}`, 'button', 'Move to Load context'],
+    [`/tasks/${task!.id}`, 'button', 'Edit task'],
+  ] as const) {
     await page.goto(path);
-    const box = (await page.getByRole('button', { name: button }).boundingBox())!;
-    expect(box.x + box.width, `${button} fits`).toBeLessThanOrEqual(viewport.width);
-    expect(box.height, `${button} is a usable target`).toBeGreaterThanOrEqual(24);
+    const box = (await page.getByRole(role, { name: label }).first().boundingBox())!;
+    expect(box.x + box.width, `${label} fits`).toBeLessThanOrEqual(viewport.width);
+    expect(box.height, `${label} is at least 24 px tall`).toBeGreaterThanOrEqual(24);
   }
+});
+
+test('the navigation is a persistent sidebar on desktop and a sheet below 1024 px', async ({ page }) => {
+  await unlock(page);
+  const width = page.viewportSize()!.width;
+  const sidebar = page.getByRole('complementary', { name: 'Workbench' });
+  const open = page.getByRole('button', { name: 'Open navigation' });
+  if (width >= 1024) {
+    await expect(sidebar).toBeVisible();
+    await expect(open).toBeHidden();
+    return;
+  }
+  await expect(sidebar).toBeHidden();
+  await open.click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('link', { name: 'Tasks' }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(sheet).toBeHidden();
+  await expect(open).toBeFocused();
 });

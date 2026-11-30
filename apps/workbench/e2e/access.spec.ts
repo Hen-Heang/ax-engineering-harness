@@ -3,7 +3,7 @@ import { ORIGIN, TOKEN, unlock } from './support';
 
 test.describe('access', () => {
   test('every page is locked until the launcher link is opened', async ({ page }) => {
-    for (const path of ['/', '/projects/anything', '/tasks/anything']) {
+    for (const path of ['/', '/projects', '/tasks', '/projects/anything', '/tasks/anything']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(403);
       await expect(page.getByText('Open the workbench with the link its launcher printed.')).toBeVisible();
@@ -18,7 +18,7 @@ test.describe('access', () => {
 
   test('the launcher link sets a strict, script-proof cookie and leaves the address bar clean', async ({ page }) => {
     await unlock(page);
-    await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
     expect(page.url()).not.toContain('token');
     const [cookie] = await page.context().cookies();
     expect(cookie).toMatchObject({ name: 'ax_workbench', httpOnly: true, sameSite: 'Strict' });
