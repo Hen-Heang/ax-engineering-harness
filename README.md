@@ -381,7 +381,7 @@ command. `nextjs-react` supplies only build and security, because a Next.js lint
 is optional, no typecheck or test script is scaffolded, and Playwright is never
 assumed. `fullstack` supplies nothing at all: it resolves a backend and a frontend
 area with their own profiles and runners, and the project declares commands that
-cover both. Neither has been validated against the legacy projects preserved here.
+cover both. Neither has been validated against real Spring or Next.js projects.
 
 ## Roles, procedures and permissions
 
@@ -438,20 +438,14 @@ docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface
 HISTORY.md            Original dev-lab README
-projects/             Preserved pre-harness projects, unchanged
-  AuthHub/            Independent Gradle projects
-  heang-api-center/   Maven project
-  heang-dev-lab/      Maven project
-  spring-boot-lab/    Labs, including the divergent AuthHub copy
 ```
 
-The four trees under `projects/` predate the harness and are kept exactly as
-they were. They share one parent directory and nothing else: each keeps its own
-build, wrapper, and instructions, and none is part of the npm workspaces. See
-[the preserved project index](docs/legacy-projects.md).
+The four pre-harness Java/Spring projects that used to live under `projects/`
+were moved out of this repository on 2026-11-30; they remain in git history. See
+[the former project index](docs/legacy-projects.md).
 
 Integrations and additional core capabilities arrive in their implementation
-phases. All existing project trees remain in place.
+phases.
 
 ## Philosophy
 
@@ -513,7 +507,7 @@ remains is the rest of execution: agent running, MCP connection, and policy
 enforcement at the point of access, none of which exist yet.
 
 See [architecture](docs/architecture.md), [audit](docs/repository-audit.md),
-[the preserved project index](docs/legacy-projects.md), and
+[the former project index](docs/legacy-projects.md), and
 [history](HISTORY.md). This is an evolving learning project, not an expertise or
 production-adoption claim.
 
@@ -522,10 +516,8 @@ production-adoption claim.
 MIT — see [LICENSE](LICENSE).
 
 That covers the work written for this project: `harness/`, `apps/web/`, `docs/`,
-`.ax/` and the root tooling. It does not extend to the preserved learning projects
-under `projects/` — `AuthHub/`, `heang-api-center/`, `heang-dev-lab/` and
-`spring-boot-lab/` — which predate the harness and contain material derived from
-tutorials and framework documentation. Those keep whatever terms their original
-sources carry;
-[NOTICE](NOTICE) explains the boundary, and nothing from them is published by the
-console.
+`.ax/` and the root tooling. It does not extend to the learning projects that
+lived under `projects/` in earlier history — `AuthHub/`, `heang-api-center/`,
+`heang-dev-lab/` and `spring-boot-lab/` — which predate the harness and contain
+material derived from tutorials and framework documentation. Those keep whatever
+terms their original sources carry; [NOTICE](NOTICE) explains the boundary.

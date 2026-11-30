@@ -199,7 +199,7 @@ anything: no agent runs, and nothing here implies parallel execution.
 - Resolution never reads `package.json` or `pom.xml` contents, so it cannot confirm
   that a declared script or plugin exists.
 - The `java-spring` and `nextjs-react` profiles have not been validated against the
-  legacy Java projects preserved in this repository.
+  former Java projects (moved out of this repository on 2026-11-30).
 - `fullstack` fixes its area directories. A repository laid out differently needs
   its own profile.
 - Profiles are built-in data. Loading definitions from arbitrary paths is not

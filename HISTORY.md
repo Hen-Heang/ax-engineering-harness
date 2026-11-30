@@ -1,7 +1,9 @@
 # Repository history
 
 Before AX Engineering Harness this repository was conceptually `dev-lab`.
-The original root README is preserved below; local paths are historical.
+The original root README is preserved below; local paths are historical. The
+projects it lists were moved out of this repository on 2026-11-30 and remain in
+git history.
 
 ---
 

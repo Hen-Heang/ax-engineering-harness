@@ -1,4 +1,10 @@
-# Preserved project index
+# Former project index
+
+> **Moved out.** On 2026-11-30, with the user's explicit approval, the four trees
+> described here were removed from this repository because the project no longer
+> focuses on Spring. They were moved unchanged to a folder outside the repository and
+> remain in git history (last present at commit `2d8b512`). The index below is kept
+> as a historical record; its paths no longer exist in the working tree.
 
 Recorded 2026-09-22 from the tracked manifests and configuration files at commit
 `cd9c8c3`. This is an index of the Java projects that predate the Harness and are

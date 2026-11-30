@@ -141,9 +141,8 @@ Stack-specific concepts belong to profile definitions. Agent roles represent wor
 skills represent procedures. Multiple roles do not imply parallel workers.
 
 Configuration and schemas are vendor-neutral even though this tooling implementation
-uses Node.js. The preserved Java projects under `projects/` keep their own
-independent build systems, are outside the npm workspaces, and are excluded from the
-deployment by `.vercelignore`.
+uses Node.js. The Java/Spring learning projects that once lived under
+`projects/` were moved out of the repository on 2026-11-30.
 
 Resolution writes only into `commands`; every other section is copied verbatim, which
 makes "a profile cannot relax policy" structural rather than a convention.
