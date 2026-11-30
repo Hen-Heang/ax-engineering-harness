@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -141,6 +141,14 @@ test('a bare name resolves from the project directory on Windows, but never on P
     null,
     'a bare name must not be taken from the working directory on POSIX',
   );
+  // POSIX still demands the execute bit: the explicit `./mvnw` form resolves only once
+  // the script is executable. A Windows host has no such bit to withhold (Node treats
+  // X_OK as existence there), so only a POSIX host can show the refusal.
+  if (process.platform !== 'win32') {
+    assert.equal(await resolveExecutable('./mvnw', { cwd: root, env, platform: 'linux' }), null);
+    await chmod(join(root, 'mvnw'), 0o755);
+    assert.equal(await resolveExecutable('./mvnw', { cwd: root, env, platform: 'linux' }), join(root, 'mvnw'));
+  }
 });
 
 test('a fixed program name is never taken from the repository, even on Windows', async t => {
@@ -155,7 +163,9 @@ test('a fixed program name is never taken from the repository, even on Windows',
    */
   const root = await mkdtemp(join(tmpdir(), 'ax-hijack-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const name of ['git.com', 'git.exe', 'gh.exe']) await writeFile(join(root, name), 'decoy\n');
+  // Named in PATHEXT's case so the lookup finds them on a case-sensitive filesystem
+  // too; Windows itself would match any case.
+  for (const name of ['git.COM', 'git.EXE', 'gh.EXE']) await writeFile(join(root, name), 'decoy\n');
 
   const env = { PATH: '', PATHEXT: '.COM;.EXE;.BAT;.CMD' };
   for (const program of ['git', 'gh']) {
