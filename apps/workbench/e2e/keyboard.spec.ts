@@ -1,9 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { freshRepo, lifecycleState, seed, unlock } from './support';
 
 test.beforeEach(async ({ page }) => {
   await unlock(page);
 });
+
+// count() does not wait, unlike evaluate(), which would block until the element exists.
+// The register form starts open when no project is registered, so its "Register project"
+// toggle may be absent, and the path field is absent while the form is closed.
+async function isFocused(locator: Locator): Promise<boolean> {
+  if ((await locator.count()) === 0) return false;
+  return locator.evaluate(el => el === document.activeElement).catch(() => false);
+}
 
 async function tabUntil(page: Page, done: () => Promise<boolean>, onEach?: () => Promise<void>) {
   for (let i = 0; i < 60 && !(await done()); i += 1) {
@@ -29,9 +37,9 @@ test('a project can be added with the keyboard alone, with focus always visible'
   // Tab forward; if the register form is still closed when its button is reached, open it.
   await tabUntil(
     page,
-    () => path.evaluate(el => el === document.activeElement).catch(() => false),
+    () => isFocused(path),
     async () => {
-      if (await toggle.evaluate(el => el === document.activeElement).catch(() => false)) await page.keyboard.press('Enter');
+      if (await isFocused(toggle)) await page.keyboard.press('Enter');
     },
   );
   await expect(path).toBeFocused();
@@ -63,7 +71,9 @@ test('a task can be opened, advanced and edited with the keyboard alone', async 
   await page.getByRole('button', { name: 'Edit task' }).focus();
   await page.keyboard.press('Enter');
   await page.getByLabel('Phase').focus();
-  await page.keyboard.press('ArrowDown');
+  // Type-to-select, not ArrowDown: on macOS ArrowDown opens a native select's popup
+  // instead of changing its value, while typing an option's name selects it everywhere.
+  await page.keyboard.type('Investigate');
   await expect(page.getByLabel('Phase')).toHaveValue('investigate');
   await page.getByRole('button', { name: 'Save changes' }).focus();
   await page.keyboard.press('Enter');
