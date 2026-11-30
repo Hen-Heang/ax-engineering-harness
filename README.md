@@ -54,7 +54,7 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   diagrams with a full text alternative, pages for every building block, a
   configuration explorer, quality, evals, runs, adoption with a stack simulator, and
   docs. Tests assert the console can reach no repository file.
-- **AX Workbench (Experimental).** `npm run workbench` starts a local-only AI
+- **Axweft (Experimental, formerly AX Workbench).** `npm run workbench` starts a local-only AI
   development workspace on `127.0.0.1` and opens it. Capture a task, start a session
   from a prompt template generated from the harness skills (or your own), and talk to
   your installed Claude Code about it in read-only plan mode. You can also copy the
@@ -242,7 +242,9 @@ npm run typecheck
 npm run lint
 npm run e2e                 # browser tests at four widths, with accessibility checks
 npm run check               # everything above, in order
-npm run dev --workspace @ax-harness/web   # run the console locally
+npm run dev                   # develop Axweft locally
+npm run axweft                # start the unified local application
+npm run dev:console           # legacy public console preview
 ```
 
 `check` runs the Harness typecheck, tests, and build, not legacy Java builds.
@@ -443,7 +445,7 @@ harness/evals/        Evaluation definitions
 harness/runs/         Example run records, never real executions
 packages/cli/         The `ax` command, its tests, and its stack fixtures
 apps/web/             AX Engineering Console, rendering the allowlisted catalog
-apps/workbench/       AX Workbench, a local-only AI development workspace (never deployed)
+apps/workbench/       Axweft, a local-only AI development workspace (never deployed)
 docs/                 Architecture, audit, configuration, building blocks, plan
 AGENTS.md             Shared instructions and preservation boundaries
 CLAUDE.md             Claude Code adapter surface
@@ -500,6 +502,12 @@ Profiles may only contribute commands; they cannot relax a permission or mark an
 unsupplied gate as satisfied. Never put credentials in configuration; neither
 installer contains one, and neither asks for one. The public catalog only includes
 explicitly allowlisted safe files.
+
+
+
+### Unified local workspace
+
+Start Axweft with `npm run axweft` (the existing `npm run workbench` command also works). The **Engineering** navigation entry contains the former console's reference pages, including architecture, workflows, profiles, agents, skills, tools, policies, quality gates, evals, example runs, adoption, configuration and documentation. These views are read-only references, not live task evidence. The existing public `apps/web` console and its build configuration remain as a temporary compatibility path until migration checks and deployment implications have been reviewed; never deploy `apps/workbench`.
 
 ## Web showcase and roadmap
 
