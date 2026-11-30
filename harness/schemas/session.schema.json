@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Hen-Heang/ax-engineering-harness/schemas/session/v1",
+  "title": "SessionRecord",
+  "description": "AX Harness v1 AI session. One conversation with one AI client about one task, made of turns a person started. The record says what was asked, which client answered, and how each turn ended. It never says the work is verified: a result holds the assistant's claims, and claimsVerified stays false because only a recorded run can verify a claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "taskId", "projectId", "provider", "phase", "mode", "template", "providerSessionId", "status", "turns", "result", "createdAt", "updatedAt"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/definitions/identifier" },
+    "taskId": { "$ref": "#/definitions/identifier" },
+    "projectId": { "$ref": "#/definitions/identifier" },
+    "provider": {
+      "enum": ["claude-code", "manual"],
+      "description": "Which client answered. manual means a person carried the prompt to a client and pasted the reply back."
+    },
+    "phase": { "$ref": "#/definitions/identifier", "description": "The task's lifecycle state when the session started." },
+    "mode": {
+      "enum": ["read-only", "manual"],
+      "description": "What the client was permitted to do. read-only sessions may read the project but not change it."
+    },
+    "template": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "hash", "edited"],
+          "properties": {
+            "id": { "$ref": "#/definitions/identifier" },
+            "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the template source used." },
+            "edited": { "type": "boolean", "description": "The person changed the rendered prompt before sending it." }
+          }
+        }
+      ]
+    },
+    "providerSessionId": {
+      "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$" }],
+      "description": "The client's own conversation identifier, used to continue the same conversation."
+    },
+    "status": {
+      "enum": ["running", "idle", "failed", "cancelled"],
+      "description": "running while a turn is in progress; idle when the last turn completed and another may follow."
+    },
+    "turns": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/definitions/turn" }
+    },
+    "result": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/result" }]
+    },
+    "createdAt": { "$ref": "#/definitions/timestamp" },
+    "updatedAt": { "$ref": "#/definitions/timestamp" }
+  },
+  "definitions": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+    "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$" },
+    "note": { "type": "string", "minLength": 1, "maxLength": 320, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" },
+    "turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "kind", "prompt", "startedAt", "endedAt", "status", "exitCode", "error"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "kind": { "enum": ["message", "result"], "description": "result turns ask the client for the structured summary." },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]*$"
+        },
+        "reply": {
+          "type": "string",
+          "maxLength": 65536,
+          "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]*$",
+          "description": "Manual sessions only: the reply a person pasted back. Client sessions keep their output in the turn's event log."
+        },
+        "startedAt": { "$ref": "#/definitions/timestamp" },
+        "endedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/timestamp" }] },
+        "status": { "enum": ["running", "completed", "failed", "cancelled"] },
+        "exitCode": { "oneOf": [{ "type": "null" }, { "type": "integer" }] },
+        "error": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 2000 }] }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goal", "status", "completed", "changedFiles", "decisions", "blockers", "failedAttempts", "nextSteps", "validation", "proposedChecks", "producedAt", "claimsVerified"],
+      "description": "The client's structured summary, in the handoff record's shape, plus the acceptance checks it proposes. Every field is a claim.",
+      "properties": {
+        "goal": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f]+$" },
+        "status": { "enum": ["complete", "partial", "blocked", "abandoned"] },
+        "completed": { "$ref": "#/definitions/list" },
+        "changedFiles": { "$ref": "#/definitions/list" },
+        "decisions": { "$ref": "#/definitions/list" },
+        "blockers": { "$ref": "#/definitions/list" },
+        "failedAttempts": { "$ref": "#/definitions/list" },
+        "nextSteps": { "$ref": "#/definitions/list" },
+        "validation": { "$ref": "#/definitions/list" },
+        "proposedChecks": { "type": "array", "maxItems": 16, "items": { "$ref": "#/definitions/note" } },
+        "producedAt": { "$ref": "#/definitions/timestamp" },
+        "claimsVerified": { "const": false }
+      }
+    },
+    "list": { "type": "array", "maxItems": 64, "items": { "$ref": "#/definitions/note" } }
+  }
+}
