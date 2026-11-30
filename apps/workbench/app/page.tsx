@@ -46,7 +46,7 @@ export default async function HomePage() {
 
         {projects.length === 0 ? (
           <EmptyState title="Register a repository to start">
-            <p className="mb-3">The workbench records tasks against local repositories. It reads only known manifest files to describe a project, never source code.</p>
+            <p className="mb-3">Axweft records tasks against local repositories. It reads only known manifest files to describe a project, never source code.</p>
             <Link href="/projects" className={buttonVariants()}>Register a project</Link>
           </EmptyState>
         ) : (

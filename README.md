@@ -62,7 +62,7 @@ and validating agent harnesses, MCP, evaluation, and delivery practices.
   structured results, shown as unverified claims, stay with the task in a per-user
   data directory outside any repository. Claude Code is off until you turn it on. The
   workbench does not edit code, run checks or write to Git yet. See
-  [the workbench](docs/workbench.md).
+  [Axweft](docs/workbench.md).
 
 The harness **runs the quality gates a project declares** through
 `ax quality --execute`, and **carries out Git, pull request and deployment plans** a
