@@ -55,7 +55,8 @@ test('every screen fits the viewport', async ({ page }, info) => {
     [`/tasks/${task!.id}`, 'button', 'Edit task'],
   ] as const) {
     await page.goto(path);
-    const box = (await page.getByRole(role, { name: label }).first().boundingBox())!;
+    // Exact names: the sidebar's "New task in …" and Home's "All open tasks" are other controls.
+    const box = (await page.getByRole(role, { name: label, exact: true }).first().boundingBox())!;
     expect(box.x + box.width, `${label} fits`).toBeLessThanOrEqual(viewport.width);
     expect(box.height, `${label} is at least 24 px tall`).toBeGreaterThanOrEqual(24);
   }

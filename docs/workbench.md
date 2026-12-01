@@ -38,9 +38,16 @@ development server through the same launcher.
 
 ## Working on a task
 
-1. **Capture.** On the home page, paste the task text. The first line becomes the
-   task's name and the rest its details. A **Continue** link opens the task you
-   worked on last.
+1. **Describe and start.** On Home, type or paste the task: the first line becomes
+   its name and the rest its details. Choose the project and the kind of work
+   (Investigate, Plan, Review, Verify, Handoff), which only picks a suggested template
+   and never changes what the assistant may do. **Preview prompt** shows the exact
+   prompt, filled from the draft and the project, and it can be edited. **Start**
+   creates the task and its first session together; nothing is created before that,
+   so an abandoned draft leaves no task (its text stays in the browser tab until it
+   is used). **Create task only** skips the session. Implementation is not offered
+   here: it starts on the task page once the plan is approved. **Continue** and
+   **Recent conversations** reopen earlier work.
 2. **Start a session.** On the task page, choose an assistant and a template. The
    prompt is filled from the task and shown in full before anything is sent. A
    value the task does not have blocks sending; an empty one is sent as
@@ -167,7 +174,7 @@ Tools without a screen (workflows, connections, knowledge) are not listed at all
 
 | Route | What it is for |
 | --- | --- |
-| `/` Home | The most recently changed open task with its next step, the other open tasks, and the registered projects |
+| `/` Home | The composer (describe the task, choose the project, the kind of work, the template and the assistant, preview and edit the exact prompt, then start), **Needs you** (sessions awaiting a pasted reply, a task's latest session whose turn failed, tasks waiting for review or blocked), **Continue** (the task worked on last, by its own edits or its sessions' turns) and **Recent conversations**. All of it is derived from the records |
 | `/tasks` | Every task across projects, filtered by status and project with plain links (bookmarkable, no script needed) |
 | `/projects` | The registry. Registering sits behind a button, open by default only while there are no projects |
 | `/projects/[id]` | A project's tasks, a new-task form behind a button, and stack evidence from the inventory |

@@ -299,7 +299,7 @@ test('home opens on the most recently changed open task', async ({ page }) => {
   const resume = page.getByRole('region', { name: 'Continue' });
   await expect(resume).toContainText('Most recent work');
   await expect(resume).toContainText('Home service');
-  await resume.getByRole('link', { name: 'Open task' }).click();
+  await resume.getByRole('link', { name: 'Open task', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${task!.id}$`));
 });
 

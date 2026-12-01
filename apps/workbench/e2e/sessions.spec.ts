@@ -39,14 +39,12 @@ test('settings explain the terms question and switch Claude Code on and off', as
   expect(await axe(page)).toEqual([]);
 });
 
-test('quick capture turns pasted text into a task and opens it', async ({ page }) => {
+test('Home can create just the task from pasted text and opens it', async ({ page }) => {
   await seed(page, 'Capture service');
   await page.goto('/');
-  await page.getByLabel('New task', { exact: true }).fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
-  if (await page.getByLabel('Project', { exact: true }).count()) {
-    await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Capture service' });
-  }
-  await page.getByRole('button', { name: 'Create and open' }).click();
+  await page.getByLabel('Describe the task').fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
+  await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Capture service' });
+  await page.getByRole('button', { name: 'Create task only' }).click();
   await expect(page).toHaveURL(/\/tasks\/task-[0-9a-f]{10}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Add order cancellation' })).toBeVisible();
   const requirement = page.getByRole('region', { name: 'Requirement' });
@@ -55,6 +53,56 @@ test('quick capture turns pasted text into a task and opens it', async ({ page }
 
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Continue' })).toContainText('Add order cancellation');
+  await expect(page.getByLabel('Describe the task'), 'the draft is cleared once used').toHaveValue('');
+});
+
+test('Home starts a session from a draft, previews its prompt, and creates nothing until then', async ({ page }) => {
+  await setClaude(page, false);
+  const { project } = await seed(page, 'Composer service');
+  const count = async () => ((await (await page.request.get('/api/tasks')).json()) as { tasks: unknown[] }).tasks.length;
+  const before = await count();
+
+  await page.goto(`/?project=${project.id}`);
+  const composer = page.getByRole('form', { name: 'Start a session' });
+  await expect(composer.getByLabel('Project', { exact: true })).toHaveValue(project.id);
+  await composer.getByLabel('Describe the task').fill('Validate order quantities\nReject a quantity of zero with HTTP 400.');
+
+  // The prompt is filled from the draft and the project, and can be read before sending.
+  await composer.getByRole('button', { name: 'Preview prompt' }).click();
+  const prompt = composer.getByLabel('Prompt to send');
+  await expect(prompt).toHaveValue(/Validate order quantities/);
+  await expect(prompt).toHaveValue(/Reject a quantity of zero with HTTP 400\./);
+  await expect(prompt).toHaveValue(/Composer service/);
+
+  // An intent picks a template and nothing else; implementation is not offered here.
+  await expect(composer.getByRole('radio', { name: 'Implement' })).toBeDisabled();
+  await composer.getByText('Plan', { exact: true }).click();
+  await expect(composer.getByLabel('Template', { exact: true })).toHaveValue('plan-feature');
+  await expect(prompt).toHaveValue(/plan/i);
+  await prompt.fill(`${await prompt.inputValue()}\nKeep the change small.`);
+  await expect(composer).toContainText('Edited by you');
+
+  // Leaving the draft creates nothing, and the text is still there on return.
+  await page.goto('/tasks');
+  await page.goto('/');
+  await expect(composer.getByLabel('Describe the task')).toHaveValue('Validate order quantities\nReject a quantity of zero with HTTP 400.');
+  expect(await count()).toBe(before);
+
+  // Claude Code is off, so the session is manual; starting opens the conversation.
+  await expect(composer.getByLabel('Assistant')).toHaveValue('manual');
+  await composer.getByRole('button', { name: 'Start manual session' }).click();
+  await expect(page).toHaveURL(/\/tasks\/task-[0-9a-f]{10}\?session=session-[0-9a-f]{10}$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Validate order quantities' })).toBeVisible();
+  await expect(page.getByText('Waiting for you to paste the reply.')).toBeVisible();
+  expect(await count()).toBe(before + 1);
+
+  // Home now lists it as waiting for the person and as a recent conversation.
+  await page.goto('/');
+  await expect(page.getByRole('list', { name: 'Needs you' })).toContainText('Validate order quantities');
+  await expect(page.getByRole('list', { name: 'Needs you' })).toContainText('Awaiting your pasted reply');
+  await expect(page.getByRole('list', { name: 'Recent conversations' })).toContainText('Awaiting reply');
+  await expect(page.getByLabel('Describe the task')).toHaveValue('');
+  expect(await axe(page), 'home with a composer and feeds').toEqual([]);
 });
 
 test('the scenario: investigate, follow up, result, take checks, approve the plan', async ({ page }) => {
@@ -63,7 +111,7 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
   await page.goto(`/tasks/${task!.id}`);
 
   // The prompt is filled from the task, by the investigate template the phase suggests.
-  await expect(page.getByLabel('Template')).toHaveValue('investigate');
+  await expect(page.getByLabel('Template', { exact: true })).toHaveValue('investigate');
   const prompt = page.getByLabel('Prompt to send');
   await expect(prompt).toHaveValue(/Task: Add order cancellation/);
   await expect(prompt).toHaveValue(/Follow the "Investigate" procedure/);
@@ -252,7 +300,7 @@ test('a personal template can be written, saved and used', async ({ page }) => {
 
   const { task } = await seed(page, 'Template service', { task: { title: 'Templated task' } });
   await page.goto(`/tasks/${task!.id}`);
-  await page.getByLabel('Template').selectOption('e2e-template');
+  await page.getByLabel('Template', { exact: true }).selectOption('e2e-template');
   await expect(page.getByLabel('Prompt to send')).toHaveValue('Goal: Templated task');
 });
 
@@ -288,6 +336,7 @@ test('unsent text is kept per session across reloads and pages, and cleared when
   // The new turn waits for its reply; once it is recorded, the prompt field is empty again.
   await page.getByLabel('Paste the reply').fill('Done.');
   await page.getByRole('button', { name: 'Record reply' }).click();
+  await expect(composer).toBeVisible();
   await page.reload();
   await expect(composer).toHaveValue('');
 });

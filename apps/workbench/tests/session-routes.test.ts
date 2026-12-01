@@ -59,10 +59,12 @@ async function waitIdle(id: string): Promise<{ session: { status: string; turns:
 }
 
 let taskId = '';
+let projectId = '';
 
 test.before(async () => {
   const added = await projects.POST(request('POST', '/api/projects', { root: repo, name: 'Orders' }));
   const { project } = await added.json() as { project: { id: string } };
+  projectId = project.id;
   const created = await tasks.POST(request('POST', '/api/tasks', { projectId: project.id, title: 'Add order cancellation' }));
   taskId = (await created.json() as { task: { id: string } }).task.id;
 });
@@ -101,6 +103,28 @@ test('prompts: built-ins are listed, a personal template saves, a built-in name 
   assert.equal(rendered.text, 'Goal: Add order cancellation');
   assert.deepEqual(rendered.missing, []);
   assert.equal((await render.GET(request('GET', `/api/prompts/render?template=nope&task=${taskId}`))).status, 404);
+});
+
+test('a draft is previewed from its text without creating anything', async () => {
+  const before = (await (await tasks.GET(request('GET', '/api/tasks'))).json() as { tasks: unknown[] }).tasks.length;
+  const draft = { templateId: 'investigate', projectId, title: 'Draft only task', description: 'Details typed so far.' };
+  const response = await render.POST(request('POST', '/api/prompts/render', draft));
+  assert.equal(response.status, 200);
+  const body = await response.json() as { text: string; missing: string[]; template: { id: string } };
+  assert.equal(body.template.id, 'investigate');
+  assert.match(body.text, /Draft only task/);
+  assert.match(body.text, /Details typed so far\./);
+  assert.match(body.text, /Orders/);
+  assert.deepEqual(body.missing, []);
+  const after = (await (await tasks.GET(request('GET', '/api/tasks'))).json() as { tasks: unknown[] }).tasks.length;
+  assert.equal(after, before, 'previewing creates no task');
+
+  assert.equal((await render.POST(request('POST', '/api/prompts/render', { ...draft, title: '  ' }))).status, 400);
+  assert.equal((await render.POST(request('POST', '/api/prompts/render', { ...draft, title: 'x'.repeat(201) }))).status, 400);
+  assert.equal((await render.POST(request('POST', '/api/prompts/render', { ...draft, description: 'x'.repeat(16 * 1024 + 1) }))).status, 400);
+  assert.equal((await render.POST(request('POST', '/api/prompts/render', { ...draft, templateId: 'nope' }))).status, 404);
+  assert.equal((await render.POST(request('POST', '/api/prompts/render', { ...draft, projectId: 'nope' }))).status, 404);
+  assert.equal((await render.POST(request('POST', '/api/prompts/render', draft, { origin: 'http://evil.example' }))).status, 403);
 });
 
 test('a session runs through the API: start, stream, follow up, result', async () => {

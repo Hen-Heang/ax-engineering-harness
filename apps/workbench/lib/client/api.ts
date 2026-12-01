@@ -28,6 +28,11 @@ export async function send<T>(method: 'POST' | 'PATCH' | 'PUT', url: string, bod
   return reply;
 }
 
+/** Posts a request that changes no record (a preview), so nothing is announced. */
+export function preview<T>(url: string, body: unknown): Promise<Reply<T>> {
+  return request<T>('POST', url, body);
+}
+
 /** Reads JSON from the workbench's own API. */
 export function get<T>(url: string): Promise<Reply<T>> {
   return request<T>('GET', url);
