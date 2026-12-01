@@ -14,6 +14,8 @@ import { TaskVerification } from '@/components/task-verification';
 import { TaskAcceptance } from '@/components/task-acceptance';
 import { TaskHandoff } from '@/components/task-handoff';
 import { TaskInspector } from '@/components/task-inspector';
+import { decisionCards, needsReviewState } from '@/lib/decision-cards';
+import { reviewState } from '@/lib/server/task-review';
 import { qualityPlanView } from '@/lib/server/quality-run';
 import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
 import { formatWhen } from '@/lib/format';
@@ -72,6 +74,22 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
     const loaded = await manager.load(chosenId);
     if (loaded.ok) initial = { session: loaded.value, history: await manager.history(loaded.value), live: manager.isLive(chosenId) };
   }
+
+  // The decisions this task waits on. The review state reads Git, so only the phases
+  // whose cards use it read it.
+  const review = project && needsReviewState(task.phase) ? await reviewState(store(), task.id) : null;
+  const decisions = decisionCards({
+    task,
+    projectName: project?.name ?? task.projectId,
+    forward: phaseOptions.filter(option => option.id !== task.phase && !option.failurePath),
+    back: phaseOptions.filter(option => option.failurePath),
+    sessions: taskSessions,
+    review: review?.ok ? {
+      decision: review.value.review.decision,
+      blockers: review.value.acceptance.blockers,
+      run: review.value.run.state === 'attached' ? { current: review.value.run.run.current } : review.value.run.state,
+    } : null,
+  });
 
   const evidencePanel = (
     <div className="grid grid-cols-1 gap-6">
@@ -135,6 +153,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               providers={providers}
               initial={initial}
               resultSchema={RESULT_OUTPUT_SCHEMA}
+              decisions={decisions}
             />
           </div>
         </div>
