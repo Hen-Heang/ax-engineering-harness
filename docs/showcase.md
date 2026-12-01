@@ -231,3 +231,24 @@ reference entry pages return 200 over HTTPS with HSTS; `/.env.local`, `/.vercel/
 byte-identical to the export, the exception again being the runtime chunk Vercel appends
 its Toolbar loader to. The browser suite was not run against the live URLs, because its
 configuration targets only a local server.
+
+### Reconnected by the publish itself
+
+Pushing the record above ([#28](https://github.com/Hen-Heang/ax-engineering-harness/pull/28),
+`2ab2a82`, 04:44 UTC) made `axweft-showcase` try to build the repository again
+(`STATIC_BUILD_NO_OUT_DIR`), although a push at 04:10 had produced no Vercel status. The
+only Vercel action in between was this publication, whose `vercel link` ran inside
+`apps/showcase/out/`, a folder inside this Git repository; the Vercel CLI connects the
+GitHub repository to the project when it links inside a checkout. That is very likely
+also how the connection found earlier that day appeared, since the second publication
+linked from the same folder. This is inferred from timing: the link output was not kept.
+
+The connection was removed with `vercel git disconnect`, run from a temporary folder outside
+any checkout. A first attempt, run from inside the repository, instead linked
+`apps/showcase` to the disconnected `showcase` project and wrote `apps/showcase/.vercel/`
+and a `.gitignore` line; both were removed, and nothing was created in Vercel.
+[#29](https://github.com/Hen-Heang/ax-engineering-harness/pull/29) changed
+`showcase:publish` to link and upload only from a staging copy outside the repository (see
+[Build and publish](#build-and-publish)). Its push, the pull request and both merges into
+`main` (`f85c386`, `0ce1f50`) produced no Vercel status. The disconnected `showcase` project
+still exists in the team; it serves no domain of this repository.
