@@ -24,7 +24,8 @@ export async function GET(request: Request, { params }: Context) {
     return NextResponse.json({ error: 'The selected file path is invalid.' }, { status: 400 });
   }
 
-  const result = await taskChanges(project, store().home, selectedPath);
+  const review = await store().getReview(id);
+  const result = await taskChanges(project, store().home, selectedPath, review.ok ? review.value.baseline : null);
   if (!result.ok) {
     const status = result.reason === 'file-not-changed' ? 404 : result.reason === 'root-unavailable' ? 409 : 503;
     return NextResponse.json({ error: result.reason }, { status, headers: { 'Cache-Control': 'no-store' } });

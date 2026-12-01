@@ -61,6 +61,8 @@ export async function verificationPlan(root: string, dataHome: string) {
           ok: true as const,
           root: checked.root,
           gates: planQuality(resolved.resolved).filter(gate => gate.readiness !== 'not-applicable'),
+          config: resolved.resolved.config,
+          profile: resolved.resolved.profile.id,
         };
       }
     }

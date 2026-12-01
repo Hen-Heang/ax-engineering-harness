@@ -1,11 +1,12 @@
 import {
-  createSessionRecord, finishTurn, MAX_PROMPT_LENGTH, parseSessionResult, renderTemplate, RESULT_PROMPT, startTurn,
+  createSessionRecord, finishTurn, MAX_PROMPT_LENGTH, parseSessionResult, renderTemplate, RESULT_PROMPT, setBaseline, startTurn,
 } from '@ax-harness/core';
 import type { SessionEvent, SessionRecord, TurnEnd } from '@ax-harness/core';
 import { templateValues } from './prompt-values';
 import { claudeArgs, isTransientLine, launchOf, parseClaudeLine, resolveClaude } from './providers/claude-code';
 import { clientEnvironment, runProcess, type ProcessEnd } from './providers/process';
 import { checkProjectRoot } from './roots';
+import { readWorktree } from './task-review';
 import { MAX_TURN_OUTPUT_BYTES, newSessionId, type StoreResult, type WorkbenchStore } from './store';
 
 /**
@@ -70,7 +71,19 @@ export interface StartInput {
   provider?: unknown;
   templateId?: unknown;
   prompt?: unknown;
+  /** `implement` asks for an implementation session; anything else is a read-only one. */
+  intent?: unknown;
+  /** The person's explicit approval of an implementation session. Must be `true`. */
+  approved?: unknown;
 }
+
+/**
+ * Why Claude Code cannot be the client for an implementation session in Axweft.
+ * Editing headlessly needs `acceptEdits` or a bypass, which this repository forbids,
+ * so the person's own interactive client, which asks before each change, does it.
+ */
+export const IMPLEMENTATION_PROVIDER_REFUSAL =
+  'Axweft starts Claude Code read-only, and never with acceptEdits or a bypass. Choose Manual: run the prompt in your own Claude Code or IDE, which asks you before each edit, then paste the reply back.';
 
 export class SessionManager {
   private readonly live = new Map<string, Live>();
@@ -133,13 +146,33 @@ export class SessionManager {
       template = { id: found.id, hash: found.hash, edited: rendered.text !== prompt.text };
     }
 
+    const implementation = input.intent === 'implement';
+    if (implementation) {
+      if (task.value.phase !== 'implement') return conflict('Approve the plan first: implementation sessions start in the Implement phase.');
+      if (input.provider !== 'manual') return invalid(IMPLEMENTATION_PROVIDER_REFUSAL);
+      if (input.approved !== true) return invalid('Confirm that you approve changes to this project before starting.');
+    }
+
     if (input.provider === 'claude-code') {
       const ready = await this.claudeReady();
       if (!ready.ok) return ready;
     }
 
+    const sessionId = newSessionId();
+    let approval: SessionRecord['approval'];
+    if (implementation) {
+      // The baseline is the tree at the moment of approval; later changes compare with it.
+      const read = await readWorktree(project, this.store.home);
+      approval = { scope: 'implementation', approvedAt: this.now().toISOString(), baselineFingerprint: read.ok ? read.snapshot.fingerprint : null };
+      if (read.ok) {
+        const baseline = await this.store.updateReview(task.value.id, review => setBaseline(review, read.snapshot, sessionId, this.now()));
+        if (!baseline.ok) return baseline;
+      }
+    }
+
     const created = createSessionRecord({
-      id: newSessionId(),
+      id: sessionId,
+      ...(approval ? { approval } : {}),
       taskId: task.value.id,
       projectId: project.id,
       provider: input.provider,

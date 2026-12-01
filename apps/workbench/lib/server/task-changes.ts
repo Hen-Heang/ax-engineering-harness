@@ -1,6 +1,7 @@
 import {
   isHarnessRecord, isSecretPath, readGitFileDiff, readRepositoryState, gitClient,
-  checkRepositoryPath, type GitChange, type GitFileDiff,
+  checkRepositoryPath, captureWorktree, compareToBaseline,
+  type BaselineStatus, type GitChange, type GitFileDiff, type TaskReviewRecord,
 } from '@ax-harness/core';
 import type { WorkbenchProject } from '@ax-harness/core';
 import { checkProjectRoot } from './roots';
@@ -10,7 +11,17 @@ export const MAX_TASK_CHANGE_FILES = 200;
 export interface TaskChangesSnapshot {
   branch: string | null;
   head: string | null;
-  changes: Array<Pick<GitChange, 'path' | 'kind' | 'index' | 'worktree' | 'staged'>>;
+  changes: Array<Pick<GitChange, 'path' | 'kind' | 'index' | 'worktree' | 'staged'> & { sinceBaseline: BaselineStatus | null }>;
+  /** Present when the task has a baseline: how today's tree compares with it. */
+  baseline: {
+    capturedAt: string;
+    headMoved: boolean;
+    /** Paths changed at the baseline that are no longer changed. */
+    cleared: string[];
+    /** Secret-looking paths whose contents are never read, so not compared. */
+    uncompared: number;
+    truncated: boolean;
+  } | null;
   hasMore: boolean;
   diff: GitFileDiff | null;
 }
@@ -24,6 +35,7 @@ export async function taskChanges(
   project: WorkbenchProject,
   workbenchHome: string,
   selectedPath?: string,
+  baseline: TaskReviewRecord['baseline'] = null,
 ): Promise<TaskChangesResult> {
   const checked = await checkProjectRoot(project.root, workbenchHome);
   if (!checked.ok || checked.root !== project.root) return { ok: false, reason: 'root-unavailable' };
@@ -44,13 +56,32 @@ export async function taskChanges(
 
   const diff = selected ? await readGitFileDiff(git, selected) : null;
 
+  let comparison: ReturnType<typeof compareToBaseline> | null = null;
+  let truncated = false;
+  if (baseline) {
+    const now = await captureWorktree(git);
+    if (now.ok) {
+      comparison = compareToBaseline(baseline.snapshot, now.snapshot);
+      truncated = baseline.snapshot.truncated || now.snapshot.truncated;
+    }
+  }
+
   return {
     ok: true,
     snapshot: {
       branch: repository.branch,
       head: repository.head,
-      changes: visible.slice(0, MAX_TASK_CHANGE_FILES).map(({ path, kind, index, worktree, staged }) => ({ path, kind, index, worktree, staged })),
+      changes: visible.slice(0, MAX_TASK_CHANGE_FILES).map(({ path, kind, index, worktree, staged }) => ({
+        path, kind, index, worktree, staged, sinceBaseline: comparison?.files[path] ?? null,
+      })),
       hasMore: visible.length > MAX_TASK_CHANGE_FILES,
+      baseline: baseline && comparison ? {
+        capturedAt: baseline.capturedAt,
+        headMoved: comparison.headMoved,
+        cleared: comparison.cleared.filter(path => !isSecretPath(path) && !isHarnessRecord(path)).slice(0, MAX_TASK_CHANGE_FILES),
+        uncompared: comparison.uncompared.length,
+        truncated,
+      } : null,
       diff,
     },
   };
