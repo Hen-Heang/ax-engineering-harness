@@ -91,6 +91,18 @@ folder *is* the website — refuses to continue if any other hidden file remains
 and cleans again. Only `.vercel/` (the project ID) stays, and Vercel never uploads it.
 `tests/publish.test.ts` covers the cleaning. It needs the Vercel CLI on PATH, signed in.
 
+Because the project has no Git integration, Vercel's dashboard shows no branch or commit
+for a deployment. So that every deployment still names a commit anyone can check out and
+rebuild, the script refuses to publish — before linking or uploading anything — unless
+the checkout is on `main`, has no uncommitted or untracked (non-ignored) files, and its
+commit is already on `origin/main` as last fetched (`git fetch` first if in doubt). It
+lists every reason at once. It then records `sourceCommit` and `sourceBranch` as
+deployment metadata with `vercel deploy --meta`. These keys may appear only in the
+deployment's details rather than in the dashboard's Branch column.
+
+The check covers the checkout, not `out/` itself: run `npm run showcase` right before
+publishing so the export is built from that commit.
+
 Nothing builds this repository remotely, so no hosting provider can be pointed at Axweft by
 mistake, and the site changes only when someone publishes it deliberately. The repository
 contains no deployment configuration; Axweft's boundary test fails if `vercel.json`,
