@@ -175,3 +175,15 @@ deployed a preview. Which domains those two projects serve was not checked.
 
 The owner chose to keep the documented model and disconnected the projects, but the next
 push (`1f07216`) still started builds in all three, so the connection remained.
+
+Disconnection was then checked with empty commits on the same branch, where any Vercel
+status, even a skipped one, means a project is still connected:
+
+- `60afe43` and `14ce981`: only `showcase` reported (*Skipped – Not affected*);
+  `axweft-showcase` and `reference` no longer reported.
+- `bf9eac4`, pushed at 04:07 UTC after the owner disconnected `showcase`: no Vercel status
+  within three minutes, while the repository's other status check reported normally.
+
+From `bf9eac4` on, no Vercel project builds this repository. What the owner changed in
+Vercel or GitHub to achieve this was not inspected; the connector used for the check
+could not see these projects. The live site still returned 200 throughout.
