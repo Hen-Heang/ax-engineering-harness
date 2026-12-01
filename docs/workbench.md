@@ -13,13 +13,14 @@ capture a task, and talk to an assistant about it in a session that starts from 
 reusable prompt template. The conversation, its raw output and the assistant's
 structured result stay with the task between sessions and between tools.
 
-**Status.** Phase 1 (local records) and **slice A** (AI sessions in read-only mode,
-prompt library, simpler startup) are implemented. The assistant may read a project
-but not change it. The task page now includes a read-only Git Changes panel for staged,
-unstaged and untracked files. It limits each diff to 128 KiB, hides secret-looking paths,
-and does not attribute existing changes to Axweft. It has no baseline comparison or
-review markers yet. Approved editing sessions and running quality gates from the
-workbench are not built. The workbench never writes to Git.
+**Status.** Phase 1 (local records), **slice A** (AI sessions in read-only mode,
+prompt library, simpler startup) and **V0.4** (one end-to-end development workflow) are
+implemented. V0.4 adds approved implementation sessions, a baseline comparison and
+review findings in the Changes panel, running the declared quality gates from the task
+after approving the exact plan, acceptance decided by recorded run evidence, and a
+structured task handoff. Claude Code stays read-only: an implementation session is a
+manual session in your own client, which asks you before each edit. The workbench never
+writes to Git.
 
 ```sh
 npm run workbench          # builds only if something changed, starts, opens the browser
@@ -54,25 +55,54 @@ development server through the same launcher.
    unrun.
 5. **Approve.** The phase bar offers the one forward move the lifecycle allows. From
    Plan it reads **Approve plan**.
-6. **Review changes.** The task's **Changes** panel reads the current branch, HEAD,
-   working-tree status and one selected file's staged, unstaged or untracked diff.
-   This is a live repository snapshot, so it may include changes made before the task;
-   it does not establish who made them. Refresh after the repository changes.
-7. **Verify.** The task's **Verification** section previews applicable quality gates
-   from the project's `.ax/project.yaml` and resolved technology profile. Review the
-   command, source and working directory, then use `ax quality` and
-   `ax quality --execute` in the project terminal. The Workbench does not execute
-   these commands. Paste the run ID printed by the CLI to attach its result. The
-   task stores one reference to a run in the registered project and flags missing
-   or modified records. Results match only the same clean Git commit. Runs without
-   a clean commit are historical. These results do not change task acceptance.
+6. **Implement (V0.4).** In the Implement phase, a new session is an
+   **Implementation** session by default. It is always manual: Axweft never starts
+   Claude Code with `acceptEdits` or a bypass, so Claude Code is not offered. Tick
+   *I approve changes to this project for this task* and choose **Approve and start**.
+   The approval is recorded on the session, and the working tree is recorded as the
+   task's **baseline** (HEAD plus a SHA-256 of each changed file). Run the prompt in
+   your own Claude Code or IDE, where you confirm each edit, then paste the reply and
+   result back. Approval is refused before the plan is approved, without the tick,
+   and for any provider but Manual.
+7. **Review changes.** The **Changes** panel compares the tree with the baseline: each
+   file is *new since baseline*, *changed again* (already changed before, different
+   now) or *before baseline*, and by default only the first two are listed. It warns
+   when HEAD has moved, lists baseline changes that have since cleared, and says how
+   many secret-looking paths were never read. **Record baseline now** sets one without
+   a session. A baseline shows what changed after it, not who changed it. On a
+   selected file, **Add finding for this file** records a finding with a severity
+   (*blocking*, *should fix*, *note*) and an optional line.
+8. **Verify.** The **Verification** section lists the applicable gates with their
+   exact commands and working directory. **Run quality gates…** asks once (count,
+   per-command timeout, environment, where the record goes) and **Run now** runs
+   exactly the plan shown: the request carries its digest and the server refuses if
+   the declaration changed. The run uses AX Core's executor as `ax quality --execute`
+   does, under a narrower workbench actor (`read_code`, `read_docs`, `run_tests`
+   only), writes the same run record to the project's `.ax/runs/`, and attaches it to
+   the task. The output tail is shown once and not stored. You can still attach a CLI
+   run by ID instead.
+9. **Accept.** In **Review and acceptance**, link each check to a gate. A linked check
+   takes its verdict from that gate in the attached run, and only while the run is
+   **current**: a clean-commit run while the checkout is that commit, or a workbench
+   run while the working tree still has the fingerprint it checked. Otherwise the
+   check reads *Stale evidence*. An unlinked check keeps your recorded state, labelled
+   *recorded by you, no run evidence*. **Accept** is refused while a check has not
+   passed, evidence is stale or a blocking finding is open; the server re-evaluates
+   it. Accepting marks the task done and records whether every check was verified by
+   a run. **Request changes** needs a note. Neither commits, pushes nor opens a PR.
+10. **Hand off.** **Prepare handoff** builds a record in the existing handoff contract
+    from the task, review, attached run and repository: changed files (since the
+    baseline when there is one), validation per check, decisions, blockers, findings
+    and next steps. Statements from an assistant's session result are prefixed
+    *Assistant claimed:* and never counted as verified. Copy or download it as
+    Markdown; it is not stored.
 
 ### Assistants
 
 | Assistant | What happens | Requires |
 | --- | --- | --- |
 | Claude Code | Your installed, unmodified `claude` runs in the project root with `-p --output-format stream-json --permission-mode plan --tools Read,Grep,Glob --strict-mcp-config`, continuing with `--resume`. It can read and search files; it cannot run commands, edit, or use MCP tools. The prompt is sent on stdin. | Turned on in **Settings**. Off by default |
-| Manual | Nothing runs. Copy the prompt to any assistant you may use, then paste its reply and structured result back | Nothing |
+| Manual | Nothing runs. Copy the prompt to any assistant you may use, then paste its reply and structured result back. The only provider for an approved implementation session | Nothing |
 
 **Terms.** Anthropic's documentation permits signing in to the unmodified Claude
 Code program with your own subscription, and forbids third parties from offering
@@ -121,14 +151,15 @@ icon in the collapsed rail. Settings sits at the foot. Planned tools without a s
 | `/tasks` | Every task across projects, filtered by status and project with plain links (bookmarkable, no script needed) |
 | `/projects` | The registry. Registering sits behind a button, open by default only while there are no projects |
 | `/projects/[id]` | A project's tasks, a new-task form behind a button, and stack evidence from the inventory |
-| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, the session, and the read-only **Changes** panel. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
+| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, the session, the **Changes** panel with baseline comparison and findings, **Verification**, **Review and acceptance**, and **Handoff**. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
 
 The lifecycle's twelve states are shown as seven working phases (Define, Investigate,
 Plan, Implement, Verify, Review, Deliver) with the exact state written underneath. The
 record still stores the exact state and only `canTransition` decides moves; the grouping
 in `lib/phase-groups.ts` is presentation, and a unit test checks that it covers every
-state once, in order. Phase history and approval records do not exist yet, and the
-context panel says so rather than inventing them.
+state once, in order. Phase history does not exist yet, and the context panel says so
+rather than inventing it. The only approval records are an implementation session's
+approval and a review decision (V0.4); a phase move itself is still not recorded.
 
 Theme (system, light, dark), the sidebar's collapsed state and the context panel's
 visibility are per-browser preferences in `localStorage`, applied before first paint.
@@ -168,6 +199,8 @@ tasks/<task-id>.json             TaskRecord
 sessions/<id>.json               SessionRecord
 sessions/<id>.turn-<n>.jsonl     what the client printed in turn n (partial-text lines excepted)
 prompts/<id>.md                  a personal prompt template
+reviews/<task-id>.json           TaskReviewRecord: baseline, findings, check-to-gate links, decision
+tasks/<task-id>.quality-link     the task's attached run (+ the working-tree fingerprint for a workbench run)
 ```
 
 Writes go to a temporary sibling and are renamed into place. A record that no longer
@@ -212,6 +245,16 @@ The pure logic is in `harness/core/tasks/task.ts`; storage and HTTP are in the a
 - **Project roots**: absolute, existing, local directories only. Network shares,
   device paths, filesystem roots and the data home are refused. The stored root is the
   real path with links and junctions resolved. Registering reads nothing inside it.
+- **Implementation approval**: core refuses a session record whose approval is on a
+  non-manual provider or outside the Implement phase; the route also requires an
+  explicit `approved: true`. Axweft itself never edits the project.
+- **Quality execution**: only commands resolved from the project's own declaration
+  run, only after a request carrying the digest of the plan the person reviewed, one
+  run at a time, through AX Core's executor and its authorization check, with
+  `AX_WORKBENCH_TOKEN` and API keys removed from the environment. Per-command
+  timeouts come from `limits.max_duration_seconds`.
+- **Baselines** hash changed files in process and keep only digests; secret-looking
+  paths are never opened, symlinks are not followed, files over 4 MiB are recorded by size.
 - **Git changes**: the task panel revalidates the registered root and requires the Git
   top level to match it. Status and one selected diff use AX Core's fixed Git argument
   vectors; shell execution, external diff drivers and text conversion are disabled.
@@ -259,6 +302,13 @@ turn; nothing loops, retries or runs in the background.
 ## Verification
 
 - `harness/tests/tasks.test.ts` — task contract and lifecycle transitions.
+- `harness/tests/task-review.test.ts` — worktree snapshots and baseline comparison
+  against real Git repositories, findings, check evidence (stale and person-recorded
+  checks never verified), decisions, the workbench actor's capabilities, implementation
+  approval rules, and the task handoff's separation of claims from evidence.
+- `apps/workbench/tests/review-workflow.test.ts` — the whole V0.4 flow through the route
+  handlers on a scratch repository, including the plan-digest refusal, the withheld
+  environment, stale evidence, and that HEAD and the index are unchanged afterwards.
 - `harness/tests/git-diff.test.ts` — fixed read-only Git vectors, index/worktree diffs,
   untracked files, binary detection and the output-size limit.
 - `harness/tests/sessions.test.ts`, `prompts.test.ts` — session turns and results,
@@ -322,9 +372,18 @@ turn; nothing loops, retries or runs in the background.
 - Automated tests never run a real model. Claude Code's real output was checked by
   one recorded live run (see the slice A notes); a newer Claude Code that changes its
   stream-json shape shows unknown events as such and keeps them in the raw output.
-- AI sessions are read-only. Per-tool approvals and editing are not built. The task
-  Changes panel is read-only and does not include baseline attribution, review markers,
-  or change persistence. Running checks from the workbench is not built (slice B).
+- Claude Code sessions are read-only. Implementation happens in a manual session in
+  your own client; native editing would need `acceptEdits`, which this repository
+  forbids without a separate decision. Per-tool live approvals are not built.
+- A quality run cannot be cancelled from the page; each command stops at its
+  configured timeout. The request waits for the run, so keep the page open to see
+  the output tail (the record is attached either way).
+- Manual gates (independent review, human approval) stay *unrun* in a run, so its
+  final status is *incomplete* even when every command passed. Acceptance is decided
+  per check, not by the run's final status.
+- The baseline is one per task; recording a new one replaces it.
+- Findings are records in the data home, not comments in the code, and are not
+  anchored to diff hunks: a line number is what you typed.
 - Codex is not integrated yet. Use a manual session.
 - There is no loading screen: a loading boundary would start the response before a
   missing record can return 404. Local reads are fast enough that none is needed yet.
