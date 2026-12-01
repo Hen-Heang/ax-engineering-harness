@@ -33,6 +33,17 @@ export interface SessionRecord {
    * What the client was permitted to do. read-only sessions may read the project but not change it.
    */
   mode: "read-only" | "manual";
+  /**
+   * Present only on an implementation session: a person explicitly approved changing the project, after the plan was approved, and the working tree was recorded at that moment so later changes can be compared with it. Absent on every read-only session.
+   */
+  approval?: {
+    scope: "implementation";
+    approvedAt: Timestamp;
+    /**
+     * The working-tree fingerprint captured at approval. Null when the project is not a readable Git repository.
+     */
+    baselineFingerprint: null | string;
+  };
   template: null | {
     id: Identifier;
     /**

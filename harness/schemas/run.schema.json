@@ -27,7 +27,7 @@
       "required": ["kind"],
       "description": "Who the run was authorised as. A person at the CLI is not a role and carries no role identifier.",
       "properties": {
-        "kind": { "enum": ["human-cli", "agent"] },
+        "kind": { "enum": ["human-cli", "human-workbench", "agent"] },
         "role": { "$ref": "#/definitions/identifier" }
       }
     },

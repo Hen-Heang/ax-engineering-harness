@@ -89,7 +89,7 @@ export function buildRunRecord(inputs: RunRecordInputs): RunValidation {
     profile: inputs.profile,
     actor: inputs.actor.kind === 'agent'
       ? { kind: 'agent', role: inputs.actor.role }
-      : { kind: 'human-cli' },
+      : { kind: inputs.actor.kind },
     startedAt: inputs.execution.startedAt,
     finishedAt: inputs.execution.finishedAt,
     ...(inputs.repository === undefined ? {} : { repository: inputs.repository }),

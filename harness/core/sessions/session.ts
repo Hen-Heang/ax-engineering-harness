@@ -60,6 +60,14 @@ export function validateSessionRecord(input: unknown): SessionValidation {
   if ((input.provider === 'manual') !== (input.mode === 'manual')) {
     issues.push({ path: '/mode', code: 'session.mode', message: 'Manual sessions, and only they, have the manual mode.' });
   }
+  if (input.approval && input.provider !== 'manual') {
+    // A client the workbench starts runs read-only. Editing happens in the person's
+    // own interactive client, which asks them before each change.
+    issues.push({ path: '/approval', code: 'session.approval_provider', message: 'Only a manual session can carry an implementation approval.' });
+  }
+  if (input.approval && input.phase !== 'implement') {
+    issues.push({ path: '/approval', code: 'session.approval_phase', message: 'An implementation session starts in the Implement phase, after the plan was approved.' });
+  }
   if (input.updatedAt < input.createdAt) {
     issues.push({ path: '/updatedAt', code: 'session.time_order', message: 'A session cannot be updated before it was created.' });
   }
@@ -73,6 +81,8 @@ export interface NewSessionInput {
   provider: SessionRecord['provider'];
   phase: string;
   template: SessionRecord['template'];
+  /** Only for an implementation session a person approved. */
+  approval?: SessionRecord['approval'];
 }
 
 function stamp(now: Date, notBefore?: string): string {
@@ -92,6 +102,7 @@ export function createSessionRecord(input: NewSessionInput, now: Date): SessionV
     provider: input.provider,
     phase: input.phase,
     mode: input.provider === 'manual' ? 'manual' : 'read-only',
+    ...(input.approval ? { approval: input.approval } : {}),
     template: input.template,
     providerSessionId: null,
     status: 'idle',

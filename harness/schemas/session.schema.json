@@ -20,6 +20,20 @@
       "enum": ["read-only", "manual"],
       "description": "What the client was permitted to do. read-only sessions may read the project but not change it."
     },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "approvedAt", "baselineFingerprint"],
+      "description": "Present only on an implementation session: a person explicitly approved changing the project, after the plan was approved, and the working tree was recorded at that moment so later changes can be compared with it. Absent on every read-only session.",
+      "properties": {
+        "scope": { "const": "implementation" },
+        "approvedAt": { "$ref": "#/definitions/timestamp" },
+        "baselineFingerprint": {
+          "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }],
+          "description": "The working-tree fingerprint captured at approval. Null when the project is not a readable Git repository."
+        }
+      }
+    },
     "template": {
       "oneOf": [
         { "type": "null" },
