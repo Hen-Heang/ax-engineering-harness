@@ -211,6 +211,41 @@ test('a running record with no process behind it is recovered as failed', async 
   assert.match(loaded.value.turns[1]!.error ?? '', /stopped while this turn was running/);
 });
 
+test('a load that read a turn just before it finished never overwrites the finished record', async () => {
+  const { store, manager, task } = await setup();
+  const started = await manager.start({ taskId: task.id, provider: 'claude-code', prompt: 'look' });
+  assert.ok(started.ok);
+  const finished = await settled(manager, store, started.value.id);
+  assert.equal(finished.status, 'idle');
+  const last = finished.turns.at(-1)!;
+  // The interleaving seen in a browser run, made deterministic: the load's first read
+  // returns the record as it was while the turn ran, and by the time the load looks
+  // for a live process the turn has already saved its end and let go.
+  const stale: SessionRecord = {
+    ...finished,
+    status: 'running',
+    turns: [...finished.turns.slice(0, -1), { ...last, status: 'running', endedAt: null, exitCode: null }],
+  };
+  const read = store.getSession.bind(store);
+  let first = true;
+  store.getSession = async (id: string) => {
+    if (first) {
+      first = false;
+      return { ok: true, value: stale };
+    }
+    return read(id);
+  };
+  const loaded = await manager.load(started.value.id);
+  store.getSession = read;
+  assert.ok(loaded.ok);
+  assert.equal(loaded.value.status, 'idle', 'the load returns the finished record');
+  const stored = await store.getSession(started.value.id);
+  assert.ok(stored.ok);
+  assert.equal(stored.value.status, 'idle', 'the finished record on disk is untouched');
+  assert.equal(stored.value.turns.at(-1)!.status, 'completed');
+  assert.equal(stored.value.turns.at(-1)!.error, null);
+});
+
 test('a manual session: prompt, pasted reply, pasted result', async () => {
   const { store, manager, task } = await setup({ enabled: false });
   const started = await manager.start({ taskId: task.id, provider: 'manual', prompt: 'Investigate.' });
