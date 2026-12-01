@@ -74,6 +74,13 @@ Vercel project `axweft-showcase` (team `hen-heangs-projects`, framework preset *
 no Git integration). `henheang.site` uses Vercel's nameservers, so attaching the
 subdomain needed no DNS change.
 
+The project must stay disconnected from GitHub. If it is connected, Vercel tries to build
+this whole repository on every push, which is exactly what the publishing model forbids;
+see [the 2026-12-01 Git connection](#git-connection-found-2026-12-01). Do not "fix" such a
+build by adding `vercel.json`, an output directory or a build command: disconnect it
+(Settings → Git → Disconnect) and keep the framework preset *Other* with no build
+overrides.
+
 ## Build and publish
 
 Publishing is a production deployment and needs explicit approval each time.
@@ -139,3 +146,25 @@ over HTTPS, private paths return 404, and the browser suite run against each URL
 its Toolbar loader to one runtime chunk. That loader runs only for a browser holding the
 `__vercel_toolbar=1` cookie (Vercel team members), so visitors make no off-site request. It
 can be turned off in the project's Vercel Toolbar setting if an exact match is wanted.
+
+## Git connection found (2026-12-01)
+
+Pushing `feature/showcase-publish-guard`
+([#26](https://github.com/Hen-Heang/ax-engineering-harness/pull/26)) produced a failing
+**Vercel** check on commit `c90fef1`: `vercel[bot]` had created preview deployment
+`dpl_33Eg9LRxZs1zxGzQ2SpBGcwgu8dc` in `axweft-showcase`. The project had therefore been
+connected to the GitHub repository at some point after the publications above; who
+connected it, and when, was not established.
+
+Two remote builds failed and deployed nothing; production was not changed:
+
+- `No Output Directory named "public" found after the Build completed`: the repository
+  root built with the *Other* preset.
+- `Couldn't find any pages or app directory`: `packages/reference` built with `next build`
+  through a `vercel-build` script. No `package.json` on any branch, at any point in
+  history, gives `packages/reference` such a script, so that build came from project
+  settings rather than from this repository.
+
+The remedy is the one recorded under [Where it lives](#where-it-lives): disconnect the
+project from GitHub rather than make a remote build succeed. Whether that was done is
+recorded only when it has been checked.
