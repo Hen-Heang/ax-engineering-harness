@@ -11,6 +11,9 @@ import { TaskContext, type LifecycleContext } from '@/components/task-context';
 import { TaskDetails } from '@/components/task-editor';
 import { TaskChanges } from '@/components/task-changes';
 import { TaskVerification } from '@/components/task-verification';
+import { TaskAcceptance } from '@/components/task-acceptance';
+import { TaskHandoff } from '@/components/task-handoff';
+import { qualityPlanView } from '@/lib/server/quality-run';
 import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
 import { formatWhen } from '@/lib/format';
 import { stackEvidence } from '@/lib/server/evidence';
@@ -35,6 +38,8 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   const task = result.value;
   const project = await store().getProject(task.projectId);
   const evidence = project ? await stackEvidence(project.root) : undefined;
+  const plan = project ? await qualityPlanView(project, store().home) : null;
+  const gates = plan?.ok ? plan.gates.filter(gate => gate.readiness === 'ready').map(gate => ({ stage: gate.stage, title: gate.title })) : [];
 
   const phaseOptions = [task.phase, ...nextPhases(task.phase)].map(id => ({
     id,
@@ -122,7 +127,9 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
             />
 
             <TaskChanges key={task.id} taskId={task.id} />
-            {project && <TaskVerification root={project.root} taskId={task.id} />}
+            {project && plan ? <TaskVerification project={project} taskId={task.id} plan={plan} /> : null}
+            {project ? <TaskAcceptance taskId={task.id} gates={gates} /> : null}
+            <TaskHandoff taskId={task.id} />
 
             <section aria-labelledby="context-inline-heading" className="grid grid-cols-1 gap-4 border-t pt-6 xl:hidden">
               <h2 id="context-inline-heading" className="text-sm font-semibold">Context</h2>

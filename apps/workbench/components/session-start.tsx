@@ -34,7 +34,14 @@ export function SessionStart({
   onCancel?: () => void;
 }) {
   const claudeUsable = providers.claudeCode.available && providers.claudeCode.enabled;
-  const [provider, setProvider] = useState<'claude-code' | 'manual'>(claudeUsable ? 'claude-code' : 'manual');
+  // After the plan is approved, a session may be an implementation session: the
+  // person approves changes explicitly, and the work happens in their own client.
+  const canImplement = task.phase === 'implement';
+  const [intent, setIntent] = useState<'implement' | 'discuss'>(canImplement ? 'implement' : 'discuss');
+  const implementing = canImplement && intent === 'implement';
+  const [approved, setApproved] = useState(false);
+  const [chosenProvider, setProvider] = useState<'claude-code' | 'manual'>(claudeUsable ? 'claude-code' : 'manual');
+  const provider = implementing ? 'manual' : chosenProvider;
   const [templateId, setTemplateId] = useState(() => suggestedTemplate(templates, task.phase));
   const [rendered, setRendered] = useState<RenderedTemplate | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -65,7 +72,10 @@ export function SessionStart({
   async function start() {
     setBusy(true);
     setError(null);
-    const result = await send<{ session: SessionRecord }>('POST', '/api/sessions', { taskId: task.id, provider, templateId: templateId || null, prompt });
+    const result = await send<{ session: SessionRecord }>('POST', '/api/sessions', {
+      taskId: task.id, provider, templateId: templateId || null, prompt,
+      ...(implementing ? { intent: 'implement', approved } : {}),
+    });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
@@ -87,11 +97,25 @@ export function SessionStart({
     <section aria-labelledby="start-heading" className="grid gap-4 rounded-lg border p-4">
       <h2 id="start-heading" className="text-base font-semibold">Start a session</h2>
 
+      {canImplement ? (
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">Session type</legend>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="radio" name="intent" value="implement" checked={intent === 'implement'} onChange={() => setIntent('implement')} className="mt-1" />
+            <span>Implementation <span className="block text-xs text-muted-foreground">Changes the project. You approve it, and Axweft records the working tree first so the changes can be compared.</span></span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="radio" name="intent" value="discuss" checked={intent === 'discuss'} onChange={() => setIntent('discuss')} className="mt-1" />
+            <span>Read-only <span className="block text-xs text-muted-foreground">Ask about the code without changing it.</span></span>
+          </label>
+        </fieldset>
+      ) : null}
+
       <fieldset className="grid gap-2">
         <legend className="text-sm font-medium">Assistant</legend>
         <label className="flex items-start gap-2 text-sm">
-          <input type="radio" name="provider" value="claude-code" checked={provider === 'claude-code'} disabled={!claudeUsable} onChange={() => setProvider('claude-code')} className="mt-1" />
-          <span>Claude Code <span className="block text-xs text-muted-foreground">{claudeNote}</span></span>
+          <input type="radio" name="provider" value="claude-code" checked={provider === 'claude-code'} disabled={!claudeUsable || implementing} onChange={() => setProvider('claude-code')} className="mt-1" />
+          <span>Claude Code <span className="block text-xs text-muted-foreground">{implementing ? 'Read-only in Axweft, so not available for implementation. Use Manual with your own Claude Code, which asks before each edit.' : claudeNote}</span></span>
         </label>
         <label className="flex items-start gap-2 text-sm">
           <input type="radio" name="provider" value="manual" checked={provider === 'manual'} onChange={() => setProvider('manual')} className="mt-1" />
@@ -120,10 +144,20 @@ export function SessionStart({
         <p className="text-xs text-muted-foreground">Runs Claude Code in the project folder as you, with your Claude login, with only the Read, Grep and Glob tools and no MCP servers. It may read and search files there; it cannot run commands or change anything. Your own Claude Code hooks still run.</p>
       ) : null}
 
+      {implementing ? (
+        <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
+          <input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} className="mt-1" />
+          <span>
+            I approve changes to this project for this task.
+            <span className="block text-xs text-muted-foreground">Run the prompt in your own Claude Code or IDE, where you confirm each edit. Axweft does not edit, stage or commit anything. Your approval and the current working tree are recorded.</span>
+          </span>
+        </label>
+      ) : null}
+
       <FormError message={error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={start} disabled={busy || loading || blocked || prompt.trim() === '' || (provider === 'claude-code' && !claudeUsable)}>
-          {busy ? 'Starting…' : provider === 'manual' ? 'Start manual session' : 'Start with Claude Code'}
+        <Button type="button" onClick={start} disabled={busy || loading || blocked || prompt.trim() === '' || (provider === 'claude-code' && !claudeUsable) || (implementing && !approved)}>
+          {busy ? 'Starting…' : implementing ? 'Approve and start' : provider === 'manual' ? 'Start manual session' : 'Start with Claude Code'}
         </Button>
         {onCancel ? <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button> : null}
       </div>

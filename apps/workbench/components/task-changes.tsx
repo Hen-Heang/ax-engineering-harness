@@ -1,7 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import type { Finding, TaskReviewRecord } from '@ax-harness/core';
+import { Button } from '@ax-harness/reference/components/ui/button';
+import { AddFinding, announceReviewChange, FindingList, REVIEW_CHANGED } from '@/components/review-findings';
+import { FormError } from '@/components/fields';
+import { get, send } from '@/lib/client/api';
 
 interface ChangeEntry {
   path: string;
@@ -9,7 +14,14 @@ interface ChangeEntry {
   index: string;
   worktree: string;
   staged: boolean;
+  sinceBaseline: 'since-baseline' | 'changed-again' | 'unchanged-since-baseline' | null;
 }
+
+const SINCE_LABEL: Record<NonNullable<ChangeEntry['sinceBaseline']>, string> = {
+  'since-baseline': 'new since baseline',
+  'changed-again': 'changed again',
+  'unchanged-since-baseline': 'before baseline',
+};
 
 interface DiffPart {
   text: string;
@@ -31,6 +43,7 @@ interface Snapshot {
   changes: ChangeEntry[];
   hasMore: boolean;
   diff: FileDiff | null;
+  baseline: { capturedAt: string; headMoved: boolean; cleared: string[]; uncompared: number; truncated: boolean } | null;
 }
 
 async function loadChanges(taskId: string, file?: string): Promise<Snapshot> {
@@ -81,6 +94,13 @@ export function TaskChanges({ taskId }: { taskId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestSequence = useRef(0);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [hasBaseline, setHasBaseline] = useState(false);
+  const [onlySinceBaseline, setOnlySinceBaseline] = useState(true);
+  const [baselineBusy, setBaselineBusy] = useState(false);
+  const [baselineError, setBaselineError] = useState<string | null>(null);
+
+  const loadReview = useCallback(() => get<{ review: TaskReviewRecord }>(`/api/tasks/${encodeURIComponent(taskId)}/review`), [taskId]);
 
   async function refresh(path = selected ?? undefined) {
     const request = ++requestSequence.current;
@@ -120,7 +140,40 @@ export function TaskChanges({ taskId }: { taskId: string }) {
     return () => { if (request === requestSequence.current) requestSequence.current += 1; };
   }, [taskId]);
 
-  const visible = (snapshot?.changes ?? []).filter(change => change.path.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
+  useEffect(() => {
+    let current = true;
+    const apply = (result: Awaited<ReturnType<typeof loadReview>>) => {
+      if (!current || !result.ok) return;
+      setFindings(result.data.review.findings);
+      setHasBaseline(result.data.review.baseline !== null);
+    };
+    void loadReview().then(apply);
+    const changed = () => { void loadReview().then(apply); };
+    window.addEventListener(REVIEW_CHANGED, changed);
+    return () => {
+      current = false;
+      window.removeEventListener(REVIEW_CHANGED, changed);
+    };
+  }, [loadReview]);
+
+  async function recordBaseline() {
+    setBaselineBusy(true);
+    setBaselineError(null);
+    const result = await send('POST', `/api/tasks/${encodeURIComponent(taskId)}/review`, { action: 'baseline' });
+    setBaselineBusy(false);
+    if (!result.ok) {
+      setBaselineError(result.error);
+      return;
+    }
+    announceReviewChange();
+    await refresh();
+  }
+
+  const scoped = snapshot?.baseline && onlySinceBaseline;
+  const visible = (snapshot?.changes ?? [])
+    .filter(change => !scoped || change.sinceBaseline !== 'unchanged-since-baseline')
+    .filter(change => change.path.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
+  const openFindings = (path: string) => findings.filter(finding => finding.path === path && finding.status === 'open').length;
 
   return (
     <section aria-labelledby="task-changes-heading" className="grid min-w-0 gap-4 border-t pt-6">
@@ -137,7 +190,28 @@ export function TaskChanges({ taskId }: { taskId: string }) {
         </button>
       </div>
 
-      <p className="text-xs text-muted-foreground">This is the current repository state; changes may predate this task and are not attributed to Axweft. Axweft only reads Git status and the selected file diff. It does not stage, switch, reset, or modify repository files.</p>
+      {snapshot?.baseline ? (
+        <div className="grid gap-1 text-xs text-muted-foreground">
+          <p>Compared with the baseline recorded {new Date(snapshot.baseline.capturedAt).toLocaleString()}. A baseline shows what changed after it, not who changed it.</p>
+          {snapshot.baseline.headMoved ? <p className="text-warning">HEAD has moved since the baseline. Committed changes no longer appear here.</p> : null}
+          {snapshot.baseline.uncompared ? <p>{snapshot.baseline.uncompared} secret-looking path{snapshot.baseline.uncompared === 1 ? ' is' : 's are'} never read, so not compared.</p> : null}
+          {snapshot.baseline.truncated ? <p>More than 2000 paths changed; the comparison is incomplete.</p> : null}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{hasBaseline ? 'The baseline could not be compared with the current tree.' : 'No baseline yet, so these changes may predate this task.'} Approving an implementation session records one, or record it now. Axweft only reads Git status and file contents; it never stages, switches, resets or edits files.</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" size="sm" variant="outline" onClick={() => void recordBaseline()} disabled={baselineBusy}>
+          {baselineBusy ? 'Recording…' : hasBaseline ? 'Record a new baseline' : 'Record baseline now'}
+        </Button>
+        {snapshot?.baseline ? (
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={onlySinceBaseline} onChange={event => setOnlySinceBaseline(event.target.checked)} />
+            Only changes since the baseline
+          </label>
+        ) : null}
+      </div>
+      <FormError message={baselineError} />
       {error ? <p role="status" className="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</p> : null}
       {loading && !snapshot ? <p role="status" className="text-sm text-muted-foreground">Reading repository status…</p> : null}
 
@@ -161,7 +235,9 @@ export function TaskChanges({ taskId }: { taskId: string }) {
                       className="flex min-h-10 w-full min-w-0 items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
                     >
                       <span className="min-w-0 break-all font-mono text-xs">{change.path}</span>
-                      <span className="shrink-0 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">{change.kind}{change.staged ? ' · staged' : ''}</span>
+                      <span className="shrink-0 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                        {change.kind}{change.staged ? ' · staged' : ''}{change.sinceBaseline ? ` · ${SINCE_LABEL[change.sinceBaseline]}` : ''}{openFindings(change.path) ? ` · ${openFindings(change.path)} open finding${openFindings(change.path) === 1 ? '' : 's'}` : ''}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -169,6 +245,12 @@ export function TaskChanges({ taskId }: { taskId: string }) {
               </ul>
             )}
             {snapshot.hasMore ? <p className="text-xs text-muted-foreground">Showing the first 200 changed paths.</p> : null}
+            {snapshot.baseline?.cleared.length ? (
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">{snapshot.baseline.cleared.length} path{snapshot.baseline.cleared.length === 1 ? '' : 's'} changed at the baseline {snapshot.baseline.cleared.length === 1 ? 'is' : 'are'} no longer changed</summary>
+                <ul className="mt-1 grid gap-0.5 font-mono">{snapshot.baseline.cleared.map(path => <li key={path} className="break-all">{path}</li>)}</ul>
+              </details>
+            ) : null}
           </div>
 
           {selected ? (
@@ -182,6 +264,11 @@ export function TaskChanges({ taskId }: { taskId: string }) {
                 <DiffSection title="Untracked" diff={snapshot.diff.untracked} />
                 {!snapshot.diff.staged && !snapshot.diff.unstaged && !snapshot.diff.untracked ? <p className="text-sm text-muted-foreground">No text diff is available for this change.</p> : null}
               </> : null}
+              <div className="grid gap-2 border-t pt-3">
+                <h4 className="text-xs font-semibold text-muted-foreground">Review findings</h4>
+                <FindingList taskId={taskId} findings={findings.filter(finding => finding.path === selected)} showPath={false} />
+                <AddFinding key={selected} taskId={taskId} path={selected} />
+              </div>
             </div>
           ) : null}
         </>

@@ -212,13 +212,80 @@ test('an attached CLI result becomes stale when the checkout changes', async ({ 
   const { task } = await seed(page, 'Verification demo', { root, task: { title: 'Verify the demo' } });
   await page.goto(`/tasks/${task!.id}`);
   const panel = page.getByRole('region', { name: 'Verification' });
+  await panel.getByText('Attach a run from AX CLI instead').click();
   await panel.getByLabel('CLI run ID').fill(runId!);
   await panel.getByRole('button', { name: 'Attach CLI run' }).click();
-  await expect(panel.getByText(/Matches clean checkout/)).toBeVisible();
-  await expect(panel.getByText(/Unit tests · passed · exit 0/)).toBeVisible();
+  await expect(panel.getByText('Matches the current clean commit')).toBeVisible();
+  const results = panel.getByRole('list', { name: 'Gate results' });
+  await expect(results).toContainText('Unit tests');
+  await expect(results).toContainText('Passed · exit 0');
+  await expect(panel.getByText(/attached from AX CLI/)).toBeVisible();
   await writeFile(join(root, 'check.mjs'), 'process.exit(1);\n');
   await page.reload();
-  await expect(panel.getByText(/Stale: checkout has changed/)).toBeVisible();
+  await expect(panel.getByText(/Stale: the working tree has changed/)).toBeVisible();
+});
+
+test('an approved implementation is compared with its baseline, verified, accepted and handed off', async ({ page }) => {
+  const root = await freshRepo('v04-flow');
+  const declaration = await readFile(new URL('../../../.ax/project.yaml', import.meta.url), 'utf8');
+  await mkdir(join(root, '.ax'));
+  await writeFile(join(root, '.ax', 'project.yaml'), declaration
+    .replace('test: npm test', 'test: node check.mjs')
+    .replace(/^(  (?:build|lint|typecheck|integration_tests|security):) true$/gm, '$1 false'));
+  await writeFile(join(root, '.gitignore'), '.ax/runs/\n');
+  await writeFile(join(root, 'package.json'), '{"name":"v04-flow"}');
+  await writeFile(join(root, 'check.mjs'), "import { existsSync } from 'node:fs';\nconsole.log('checking ok.txt');\nprocess.exit(existsSync('ok.txt') ? 0 : 1);\n");
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.name', 'Axweft E2E');
+  git(root, 'config', 'user.email', 'axweft@example.invalid');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  git(root, 'add', '--', '.');
+  git(root, 'commit', '-q', '-m', 'initial');
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+
+  const { task } = await seed(page, 'V04 flow', { root, task: { title: 'Create ok.txt', checks: ['The check passes'] } });
+  await advance(page, task!.id, ['load-context', 'investigate', 'plan', 'implement']);
+  await page.goto(`/tasks/${task!.id}`);
+
+  // An implementation session: Claude Code is not offered, approval is explicit.
+  await expect(page.getByRole('radio', { name: /^Implementation/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Claude Code/ })).toBeDisabled();
+  const startButton = page.getByRole('button', { name: 'Approve and start' });
+  await expect(startButton).toBeDisabled();
+  await page.getByRole('checkbox', { name: /I approve changes to this project/ }).check();
+  await startButton.click();
+  await expect(page.getByText(/^Implementation · approved/)).toBeVisible();
+
+  // The person's own client makes the change.
+  await writeFile(join(root, 'ok.txt'), 'done\n');
+  const changes = page.getByRole('region', { name: 'Changes' });
+  await changes.getByRole('button', { name: 'Refresh' }).click();
+  await expect(changes.getByText(/Compared with the baseline recorded/)).toBeVisible();
+  await expect(changes.getByRole('button', { name: /ok\.txt/ })).toContainText('new since baseline');
+
+  // Run the reviewed plan.
+  const verification = page.getByRole('region', { name: 'Verification' });
+  await verification.getByRole('button', { name: 'Run quality gates…' }).click();
+  await verification.getByRole('button', { name: 'Run now' }).click();
+  await expect(verification.getByRole('status')).toContainText(/Recorded run-[0-9a-f-]{36}/);
+  await expect(verification.getByText('Matches the current working tree')).toBeVisible();
+
+  // Link the check to the gate; it is now verified by the run and the task can be accepted.
+  const reviewPanel = page.getByRole('region', { name: 'Review and acceptance' });
+  await reviewPanel.getByLabel('Evidence for The check passes').selectOption({ label: 'Gate: Unit tests' });
+  await expect(reviewPanel.getByRole('list', { name: 'Acceptance checks' })).toContainText('Passed · by gate Unit tests');
+  await reviewPanel.getByRole('button', { name: 'Accept' }).click();
+  await expect(reviewPanel.getByText(/Accepted on .* every check verified by a recorded run/)).toBeVisible();
+
+  const handoffPanel = page.getByRole('region', { name: 'Handoff' });
+  await handoffPanel.getByRole('button', { name: 'Prepare handoff' }).click();
+  const markdown = handoffPanel.getByLabel('Handoff Markdown', { exact: true });
+  await expect(markdown).toContainText('Status: complete');
+  await expect(markdown).toContainText('- ok.txt');
+
+  // Nothing was committed or staged.
+  expect(spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim()).toBe(head);
+  expect(spawnSync('git', ['diff', '--cached', '--name-only'], { cwd: root, encoding: 'utf8' }).stdout.trim()).toBe('');
 });
 
 test('home opens on the most recently changed open task', async ({ page }) => {
