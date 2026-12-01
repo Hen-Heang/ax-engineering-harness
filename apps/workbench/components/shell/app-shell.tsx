@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState, type MouseEvent, type ReactNode } from 'react';
-import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { BrandMark } from '@ax-harness/reference/components/brand-mark';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@ax-harness/reference/components/ui/sheet';
 import { setPreference, SIDEBAR_KEY, usePreference } from './preferences';
+import { CommandPalette, openPalette } from './command-palette';
 import { SidebarNav } from './sidebar';
 
 function Brand() {
@@ -81,10 +82,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             </SheetContent>
           </Sheet>
           <Brand />
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-label="Search"
+            aria-keyshortcuts="Meta+K Control+K"
+            className="ml-auto grid size-9 place-items-center rounded-md outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Search className="size-4" aria-hidden />
+          </button>
         </div>
         <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
           {children}
         </main>
+        <CommandPalette />
       </div>
     </div>
   );

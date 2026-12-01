@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { ORIGIN, seed, unlock } from './support';
 
@@ -140,4 +141,54 @@ test('the project tree leads back to a task and its session, and remembers what 
   await tree.getByRole('link', { name: 'New task in Tree service' }).click();
   await expect(page).toHaveURL(`${ORIGIN}/?project=${project.id}`);
   await expect(page.getByLabel('Project', { exact: true })).toHaveValue(project.id);
+});
+
+test('the command palette finds work and commands, by keyboard, without leaving this machine', async ({ page }) => {
+  const { task } = await seed(page, 'Palette service', { task: { title: 'Palette findable task' } });
+  const outside: string[] = [];
+  page.on('request', request => { if (!request.url().startsWith(ORIGIN)) outside.push(request.url()); });
+  await page.goto('/tasks');
+
+  // The Search button opens it; Escape closes it and focus goes back to the button.
+  const searchButton = page.getByRole('complementary', { name: 'Axweft' }).getByRole('button', { name: 'Search' });
+  await searchButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(dialog).toBeVisible();
+  const field = dialog.getByRole('combobox', { name: 'Search Axweft' });
+  await expect(field).toBeFocused();
+  await expect(dialog.getByRole('group', { name: 'Commands' })).toBeVisible();
+  expect(await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze().then(result => result.violations.map(violation => violation.id))).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(searchButton).toBeFocused();
+
+  // ⌘K / Ctrl+K opens it anywhere; typing narrows it, the arrows move, Enter opens.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(field).toBeFocused();
+  await field.fill('palette findable');
+  const option = dialog.getByRole('option', { name: /Palette findable task/ });
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await expect(field).toHaveAttribute('aria-activedescendant', (await option.getAttribute('id'))!);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/tasks/${task!.id}$`));
+  await expect(dialog).toBeHidden();
+
+  // No results is said plainly.
+  await page.keyboard.press('ControlOrMeta+k');
+  await field.fill('zzz no such thing');
+  await expect(dialog.getByRole('status')).toHaveText('Nothing matches “zzz no such thing”.');
+
+  // A display command applies at once; a template only opens Home with it chosen.
+  await field.fill('theme dark');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.keyboard.press('ControlOrMeta+k');
+  await field.fill('use template debug');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`${ORIGIN}/?template=debug`);
+  await expect(page.getByRole('form', { name: 'Start a session' }).getByLabel('Template', { exact: true })).toHaveValue('debug');
+
+  expect(outside, 'no request leaves the app').toEqual([]);
 });
