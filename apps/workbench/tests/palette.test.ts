@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { paletteEntries, searchPalette, type PaletteIndex } from '../lib/palette';
+
+const at = (minute: number) => `2026-12-01T10:${String(minute).padStart(2, '0')}:00.000Z`;
+
+const index: PaletteIndex = {
+  projects: [{ id: 'orders', name: 'Orders API' }],
+  tasks: [
+    { id: 't1', title: 'Add order cancellation', projectName: 'Orders API', status: 'open', phase: 'Plan', updatedAt: at(1) },
+    { id: 't2', title: 'Validate order quantities', projectName: 'Orders API', status: 'open', phase: 'Investigate', updatedAt: at(5) },
+    { id: 't3', title: 'Upgrade Spring Boot', projectName: 'Orders API', status: 'done', phase: 'Handoff', updatedAt: at(3) },
+  ],
+  sessions: [
+    { id: 's1', taskId: 't2', taskTitle: 'Validate order quantities', label: 'Investigate', status: 'Ready', updatedAt: at(6) },
+    { id: 's2', taskId: 't1', taskTitle: 'Add order cancellation', label: 'Plan feature', status: 'Awaiting reply', updatedAt: at(2) },
+  ],
+  templates: [{ id: 'debug', title: 'Debug', phase: 'Investigate', builtIn: true }],
+};
+const engineering = [{ section: 'Quality', label: 'Quality gates', href: '/engineering/quality' }];
+const entries = paletteEntries(index, engineering, { onTaskPage: false });
+const labels = (query: string) => searchPalette(entries, query).map(section => [section.group, section.entries.map(entry => entry.label)]);
+
+test('with no query it offers the commands and the most recent work', () => {
+  const sections = searchPalette(entries, '');
+  assert.deepEqual(sections.map(section => section.group), ['Commands', 'Tasks', 'Sessions']);
+  assert.deepEqual(sections[1]!.entries.map(entry => entry.label), ['Validate order quantities', 'Upgrade Spring Boot', 'Add order cancellation']);
+  assert.equal(sections[2]!.entries[0]!.href, '/tasks/t2?session=s1');
+});
+
+test('every word must match, across labels, details and keywords', () => {
+  assert.deepEqual(labels('order cancel'), [
+    ['Tasks', ['Add order cancellation']],
+    ['Sessions', ['Add order cancellation']],
+  ], 'equally good matches keep the fixed group order');
+  assert.deepEqual(labels('awaiting reply'), [['Sessions', ['Add order cancellation']]]);
+  assert.deepEqual(labels('nothing like this'), []);
+});
+
+test('a label that starts with the query ranks first', () => {
+  // "Upgrade Spring Boot" matches only through its project, Orders API, so it comes last.
+  const tasks = searchPalette(entries, 'order').find(section => section.group === 'Tasks')!;
+  assert.deepEqual(tasks.entries.map(entry => entry.label), ['Validate order quantities', 'Add order cancellation', 'Upgrade Spring Boot']);
+  assert.deepEqual(searchPalette(entries, 'validate').find(section => section.group === 'Tasks')!.entries.map(entry => entry.label), ['Validate order quantities']);
+});
+
+test('nothing in the palette starts a session or changes a record', () => {
+  for (const entry of paletteEntries(index, engineering, { onTaskPage: true })) {
+    if (entry.href) assert.ok(entry.href.startsWith('/') && !entry.href.startsWith('//'), `${entry.id} stays on this app`);
+    else assert.match(entry.action ?? '', /^(theme-(system|light|dark)|toggle-sidebar|toggle-task-panel)$/, `${entry.id} only changes the display`);
+  }
+  const template = entries.find(entry => entry.id === 'template:debug')!;
+  assert.equal(template.href, '/?template=debug', 'a template opens Home with it chosen; the person starts the session');
+});
+
+test('the task panel command appears only on a task page, and the index is optional', () => {
+  assert.ok(!entries.some(entry => entry.action === 'toggle-task-panel'));
+  assert.ok(paletteEntries(index, engineering, { onTaskPage: true }).some(entry => entry.action === 'toggle-task-panel'));
+  const bare = paletteEntries(null, engineering, { onTaskPage: false });
+  assert.ok(bare.some(entry => entry.group === 'Engineering' && entry.href === '/engineering/quality'));
+  assert.ok(!bare.some(entry => entry.group === 'Tasks'));
+});
+
+test('the group holding the best match comes first, so Enter opens what was typed', () => {
+  // A session whose task is named after templates matches every word only loosely.
+  const crowded = paletteEntries({
+    ...index,
+    tasks: [...index.tasks, { id: 't9', title: 'Use the debug template idea', projectName: 'Orders API', status: 'open', phase: 'Plan', updatedAt: at(9) }],
+  }, engineering, { onTaskPage: false });
+  const sections = searchPalette(crowded, 'use template debug');
+  assert.equal(sections[0]!.group, 'Templates');
+  assert.equal(sections[0]!.entries[0]!.label, 'Use template: Debug');
+  assert.ok(sections.some(section => section.group === 'Tasks'), 'the weaker match is still listed');
+});

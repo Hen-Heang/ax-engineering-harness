@@ -140,3 +140,17 @@ test('the engineering reference is reachable from the navigation sheet', async (
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(open).toBeFocused();
 });
+
+test('the command palette opens from the Search button and fits the screen', async ({ page }) => {
+  await unlock(page);
+  // The sidebar's Search from 1024 px, the top bar's below; one of them is shown at each width.
+  await page.getByRole('button', { name: 'Search', exact: true }).filter({ visible: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(dialog).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await noSidewaysScroll(page, 'command palette');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});

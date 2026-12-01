@@ -174,7 +174,17 @@ through the same launcher.
 A persistent sidebar (240 px, collapsible to a 56 px icon rail from 1024 px, a sheet
 below that) holds the navigation, in this order:
 
-- **New session** opens Home, where work starts.
+- **New session** opens Home, where work starts. **Search** (⌘K or Ctrl+K anywhere, or
+  the button; on a phone, the top bar's search icon) opens the command palette: projects,
+  every task, the 100 most recent sessions, templates, settings, the engineering
+  reference and a few commands, grouped and searched as you type (every word must
+  match; titles that start with it rank first, then the most recent). The arrow keys
+  move, Enter opens, Escape closes and focus returns where it was. Its index comes from
+  `GET /api/palette` when it opens (names, titles, statuses and times, never
+  descriptions, prompts or replies), and it asks no other host. An entry opens a screen
+  or changes this browser's display (theme, sidebar, task panel); none starts a session
+  or changes a record. **Use template** opens Home with the template chosen, where you
+  still start the session yourself.
 - **Projects** is a tree: each registered project, its open and blocked tasks (up to 12)
   and its three most recently finished ones, and under each task its five most recent
   sessions. Every row is an ordinary link to the existing URL (`/projects/[id]`,

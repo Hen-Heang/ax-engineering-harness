@@ -16,6 +16,12 @@ function apply(preference: ThemePreference) {
   document.documentElement.classList.toggle('dark', dark);
 }
 
+/** Chooses the theme and applies it at once; the toggle and the command palette share it. */
+export function setTheme(preference: ThemePreference) {
+  setPreference(THEME_KEY, preference);
+  apply(preference);
+}
+
 /**
  * System, light or dark. Expanded, it is a three-button group; in the collapsed rail it
  * is one button that cycles, labelled with the current choice.
@@ -34,8 +40,7 @@ export function ThemeToggle() {
   }, [preference]);
 
   function choose(value: ThemePreference) {
-    setPreference(THEME_KEY, value);
-    apply(value);
+    setTheme(value);
   }
 
   const index = OPTIONS.findIndex(option => option.value === preference);

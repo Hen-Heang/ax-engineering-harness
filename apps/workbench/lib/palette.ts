@@ -1,0 +1,142 @@
+/*
+ * The command palette's entries and search. Pure and local: the index comes from
+ * /api/palette when the palette opens, the commands are fixed here, and searching
+ * never asks any other host. Shared by the palette and its unit tests.
+ */
+
+export interface PaletteIndex {
+  projects: { id: string; name: string }[];
+  tasks: { id: string; title: string; projectName: string; status: string; phase: string; updatedAt: string }[];
+  sessions: { id: string; taskId: string; taskTitle: string; label: string; status: string; updatedAt: string }[];
+  templates: { id: string; title: string; phase: string; builtIn: boolean }[];
+}
+
+export const GROUPS = ['Commands', 'Projects', 'Tasks', 'Sessions', 'Templates', 'Settings', 'Engineering'] as const;
+export type PaletteGroup = (typeof GROUPS)[number];
+
+/** Actions that change only this browser's display, never a record. */
+export type PaletteAction = 'theme-system' | 'theme-light' | 'theme-dark' | 'toggle-sidebar' | 'toggle-task-panel';
+
+export interface PaletteEntry {
+  id: string;
+  group: PaletteGroup;
+  label: string;
+  /** Shown after the label, and searched. */
+  detail?: string;
+  /** Searched, not shown. */
+  keywords?: string;
+  /** Opens a screen. A command that would start or change something only opens the screen where that is confirmed. */
+  href?: string;
+  action?: PaletteAction;
+  /** Recency, for ordering within a group. */
+  at?: string;
+}
+
+export interface EngineeringLink {
+  section: string;
+  label: string;
+  href: string;
+}
+
+export function paletteEntries(index: PaletteIndex | null, engineering: readonly EngineeringLink[], options: { onTaskPage: boolean }): PaletteEntry[] {
+  const entries: PaletteEntry[] = [
+    { id: 'cmd:new-session', group: 'Commands', label: 'New session', detail: 'Describe a task on Home and start it', keywords: 'start create compose task', href: '/' },
+    { id: 'cmd:home', group: 'Commands', label: 'Go to Home', href: '/' },
+    { id: 'cmd:tasks', group: 'Commands', label: 'Go to Tasks', keywords: 'list all', href: '/tasks' },
+    { id: 'cmd:projects', group: 'Commands', label: 'Go to Projects', keywords: 'register repositories', href: '/projects' },
+    { id: 'cmd:sessions', group: 'Commands', label: 'Go to AI Sessions', keywords: 'conversations history', href: '/sessions' },
+    { id: 'cmd:prompts', group: 'Commands', label: 'Go to Prompt Library', keywords: 'templates', href: '/prompts' },
+    { id: 'cmd:sidebar', group: 'Commands', label: 'Toggle sidebar', detail: 'Collapse or expand the navigation', keywords: 'collapse expand rail', action: 'toggle-sidebar' },
+    ...(options.onTaskPage
+      ? [{ id: 'cmd:task-panel', group: 'Commands', label: 'Toggle task panel', detail: 'Show or hide Context, Changes, Evidence and Handoff', keywords: 'inspector side panel', action: 'toggle-task-panel' } satisfies PaletteEntry]
+      : []),
+    { id: 'set:settings', group: 'Settings', label: 'Open Settings', detail: 'Providers and local configuration', keywords: 'claude code provider', href: '/settings' },
+    { id: 'set:theme-system', group: 'Settings', label: 'Theme: System', keywords: 'appearance', action: 'theme-system' },
+    { id: 'set:theme-light', group: 'Settings', label: 'Theme: Light', keywords: 'appearance', action: 'theme-light' },
+    { id: 'set:theme-dark', group: 'Settings', label: 'Theme: Dark', keywords: 'appearance', action: 'theme-dark' },
+    ...engineering.map(link => ({
+      id: `eng:${link.href}`, group: 'Engineering' as const, label: link.label === link.section ? link.section : `${link.section}: ${link.label}`,
+      keywords: 'reference harness', href: link.href,
+    })),
+  ];
+  if (!index) return entries;
+  for (const project of index.projects) entries.push({ id: `project:${project.id}`, group: 'Projects', label: project.name, href: `/projects/${project.id}` });
+  for (const task of index.tasks) {
+    entries.push({
+      id: `task:${task.id}`, group: 'Tasks', label: task.title,
+      detail: `${task.projectName} · ${task.status === 'open' ? task.phase : task.status}`, keywords: task.status, href: `/tasks/${task.id}`, at: task.updatedAt,
+    });
+  }
+  for (const session of index.sessions) {
+    entries.push({
+      id: `session:${session.id}`, group: 'Sessions', label: session.taskTitle, detail: `${session.label} · ${session.status}`,
+      href: `/tasks/${session.taskId}?session=${session.id}`, at: session.updatedAt,
+    });
+  }
+  for (const template of index.templates) {
+    entries.push({
+      id: `template:${template.id}`, group: 'Templates', label: `Use template: ${template.title}`,
+      detail: `${template.phase} · ${template.builtIn ? 'built-in' : 'yours'} · opens Home with it chosen`, keywords: template.id, href: `/?template=${encodeURIComponent(template.id)}`,
+    });
+  }
+  return entries;
+}
+
+export interface PaletteSection {
+  group: PaletteGroup;
+  entries: PaletteEntry[];
+}
+
+const PER_GROUP = 6;
+const RECENT = 5;
+
+/** Lower case with punctuation as spaces, so "Use template: Debug" starts with "use template debug". */
+function plain(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function score(entry: PaletteEntry, words: string[]): number {
+  const label = plain(entry.label);
+  const all = `${entry.label} ${entry.detail ?? ''} ${entry.keywords ?? ''}`.toLowerCase();
+  if (!words.every(word => all.includes(word))) return 0;
+  const phrase = plain(words.join(' '));
+  if (label.startsWith(phrase)) return 4;
+  if (label.split(' ').some(part => part.startsWith(plain(words[0]!)))) return 3;
+  if (label.includes(phrase)) return 2;
+  return 1;
+}
+
+/**
+ * Grouped results. Without a query: the commands, then the most recent tasks and
+ * sessions, in the fixed group order. With one: every word must appear; within a group
+ * the best matches come first, then the most recent, and the group holding the best
+ * match comes first, so Enter opens what the person typed rather than whatever group
+ * happens to be listed earlier.
+ */
+export function searchPalette(entries: readonly PaletteEntry[], query: string): PaletteSection[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const byRecency = (a: PaletteEntry, b: PaletteEntry) => (b.at ?? '').localeCompare(a.at ?? '');
+  const sections: (PaletteSection & { best: number; order: number })[] = [];
+  for (const group of GROUPS) {
+    const members = entries.filter(entry => entry.group === group);
+    let chosen: PaletteEntry[];
+    let best = 0;
+    if (words.length === 0) {
+      if (group === 'Commands') chosen = members;
+      else if (group === 'Sessions' || group === 'Tasks') chosen = [...members].sort(byRecency).slice(0, RECENT);
+      else chosen = [];
+    } else {
+      const scored = members
+        .map(entry => ({ entry, score: score(entry, words) }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score || byRecency(a.entry, b.entry))
+        .slice(0, PER_GROUP);
+      best = scored[0]?.score ?? 0;
+      chosen = scored.map(item => item.entry);
+    }
+    if (chosen.length) sections.push({ group, entries: chosen, best, order: GROUPS.indexOf(group) });
+  }
+  return sections
+    .sort((a, b) => b.best - a.best || a.order - b.order)
+    .map(({ group, entries: chosen }) => ({ group, entries: chosen }));
+}

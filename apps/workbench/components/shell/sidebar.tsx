@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useId, useState } from 'react';
 import {
-  BookText, Bot, ChevronRight, FolderGit2, House, Library, ListTodo, Plus, Settings, type LucideIcon,
+  BookText, Bot, ChevronRight, FolderGit2, House, Library, ListTodo, Plus, Search, Settings, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { ENGINEERING_ROOT, ENGINEERING_SECTIONS, activeSection, isEngineeringPath } from './engineering-sections';
+import { openPalette } from './command-palette';
 import { ProjectTree } from './project-tree';
 import { ThemeToggle } from './theme-toggle';
 
@@ -127,7 +128,7 @@ export function SidebarNav() {
   const pathname = usePathname();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-3 pb-2 collapsed:px-0 collapsed:flex collapsed:justify-center">
+      <div className="grid gap-1 px-3 pb-2 collapsed:justify-items-center collapsed:px-0">
         <Link
           href="/"
           title="New session"
@@ -136,6 +137,17 @@ export function SidebarNav() {
           <Plus className="size-4 shrink-0" aria-hidden />
           <span className="truncate collapsed:sr-only">New session</span>
         </Link>
+        <button
+          type="button"
+          onClick={openPalette}
+          title="Search (⌘K or Ctrl+K)"
+          aria-keyshortcuts="Meta+K Control+K"
+          className="flex h-8 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring collapsed:size-8 collapsed:justify-center collapsed:px-0"
+        >
+          <Search className="size-4 shrink-0" aria-hidden />
+          <span className="flex-1 truncate text-left collapsed:sr-only">Search</span>
+          <kbd className="rounded border border-sidebar-border px-1 text-[10px] text-muted-foreground collapsed:hidden" aria-hidden>⌘K</kbd>
+        </button>
       </div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         <Suspense fallback={null}>

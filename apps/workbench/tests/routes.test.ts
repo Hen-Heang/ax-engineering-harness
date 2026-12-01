@@ -21,6 +21,7 @@ const projects = await import('../app/api/projects/route');
 const tasks = await import('../app/api/tasks/route');
 const task = await import('../app/api/tasks/[id]/route');
 const workspace = await import('../app/api/workspace/route');
+const palette = await import('../app/api/palette/route');
 
 test.after(() => rm(base, { recursive: true, force: true }));
 
@@ -100,6 +101,7 @@ test('every handler refuses a request that fails the access rules', async () => 
     assert.equal((await tasks.GET(request('GET', '/api/tasks', undefined, headers))).status, 403);
     assert.equal((await task.GET(request('GET', '/api/tasks/task-0', undefined, headers), params('task-0'))).status, 403);
     assert.equal((await workspace.GET(request('GET', '/api/workspace', undefined, headers))).status, 403);
+    assert.equal((await palette.GET(request('GET', '/api/palette', undefined, headers))).status, 403);
   }
   const crossSite = await projects.POST(request('POST', '/api/projects', { root: repo }, { origin: 'http://evil.example' }));
   assert.equal(crossSite.status, 403);
@@ -126,4 +128,19 @@ test('the workspace tree lists projects and tasks by name only, never their desc
   const node = body.projects.find(item => item.id === project.id);
   assert.equal(node?.name, 'Tree demo');
   assert.deepEqual(node?.tasks.map(item => [item.title, item.sessions.length]), [['Visible title', 0]]);
+});
+
+test('the palette index lists names, titles and statuses, never task descriptions', async () => {
+  const added = await projects.POST(request('POST', '/api/projects', { root: await realpath(await mkdtemp(join(base, 'palette-'))), name: 'Palette demo' }));
+  const { project } = await added.json() as { project: { id: string } };
+  await tasks.POST(request('POST', '/api/tasks', { projectId: project.id, title: 'Findable title', description: 'Secret requirement text' }));
+  const response = await palette.GET(request('GET', '/api/palette'));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const text = await response.text();
+  assert.ok(!text.includes('Secret requirement text'));
+  const body = JSON.parse(text) as { tasks: { title: string; projectName: string; phase: string }[]; templates: { id: string }[] };
+  const task = body.tasks.find(item => item.title === 'Findable title');
+  assert.deepEqual(task && { projectName: task.projectName, phase: task.phase }, { projectName: 'Palette demo', phase: 'Requirement' });
+  assert.ok(body.templates.some(template => template.id === 'investigate'));
 });
