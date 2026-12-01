@@ -58,6 +58,11 @@ development server through the same launcher.
    working-tree status and one selected file's staged, unstaged or untracked diff.
    This is a live repository snapshot, so it may include changes made before the task;
    it does not establish who made them. Refresh after the repository changes.
+7. **Verify.** The task's **Verification** section previews applicable quality gates
+   from the project's `.ax/project.yaml` and resolved technology profile. Review the
+   command, source and working directory, then use `ax quality` and
+   `ax quality --execute` in the project terminal. The Workbench does not execute
+   these commands or import their results into the task.
 
 ### Assistants
 
