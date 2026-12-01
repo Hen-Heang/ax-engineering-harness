@@ -20,6 +20,7 @@ process.env['AX_WORKBENCH_TOKEN'] = token;
 const projects = await import('../app/api/projects/route');
 const tasks = await import('../app/api/tasks/route');
 const task = await import('../app/api/tasks/[id]/route');
+const workspace = await import('../app/api/workspace/route');
 
 test.after(() => rm(base, { recursive: true, force: true }));
 
@@ -98,6 +99,7 @@ test('every handler refuses a request that fails the access rules', async () => 
     assert.equal((await projects.GET(request('GET', '/api/projects', undefined, headers))).status, 403);
     assert.equal((await tasks.GET(request('GET', '/api/tasks', undefined, headers))).status, 403);
     assert.equal((await task.GET(request('GET', '/api/tasks/task-0', undefined, headers), params('task-0'))).status, 403);
+    assert.equal((await workspace.GET(request('GET', '/api/workspace', undefined, headers))).status, 403);
   }
   const crossSite = await projects.POST(request('POST', '/api/projects', { root: repo }, { origin: 'http://evil.example' }));
   assert.equal(crossSite.status, 403);
@@ -107,4 +109,21 @@ test('every handler refuses a request that fails the access rules', async () => 
     body: JSON.stringify({ projectId: 'x', title: 'x' }),
   });
   assert.equal((await tasks.POST(noOrigin)).status, 403);
+});
+
+test('the workspace tree lists projects and tasks by name only, never their descriptions', async () => {
+  const added = await projects.POST(request('POST', '/api/projects', { root: await realpath(await mkdtemp(join(base, 'tree-'))), name: 'Tree demo' }));
+  assert.equal(added.status, 201);
+  const { project } = await added.json() as { project: { id: string } };
+  const created = await tasks.POST(request('POST', '/api/tasks', { projectId: project.id, title: 'Visible title', description: 'Private requirement text' }));
+  assert.equal(created.status, 201);
+  const response = await workspace.GET(request('GET', '/api/workspace'));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const text = await response.text();
+  assert.ok(!text.includes('Private requirement text'));
+  const body = JSON.parse(text) as { projects: { id: string; name: string; tasks: { title: string; sessions: unknown[] }[] }[] };
+  const node = body.projects.find(item => item.id === project.id);
+  assert.equal(node?.name, 'Tree demo');
+  assert.deepEqual(node?.tasks.map(item => [item.title, item.sessions.length]), [['Visible title', 0]]);
 });

@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside
         data-collapsible
         aria-label="Axweft"
-        className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex collapsed:w-14"
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex collapsed:w-14"
       >
         <div className="flex h-13 shrink-0 items-center justify-between gap-2 px-3 collapsed:justify-center collapsed:px-0">
           <div className="min-w-0 collapsed:hidden"><Brand /></div>
@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </SheetTrigger>
             <SheetContent
               side="left"
-              className="w-64 gap-0 bg-sidebar p-0 text-sidebar-foreground"
+              className="w-72 max-w-[85vw] gap-0 bg-sidebar p-0 text-sidebar-foreground"
               // Following a link inside the sheet closes it.
               onClick={(event: MouseEvent) => { if ((event.target as HTMLElement).closest('a')) setSheetOpen(false); }}
             >

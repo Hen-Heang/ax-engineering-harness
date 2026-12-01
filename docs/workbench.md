@@ -137,13 +137,29 @@ through the same launcher.
 
 ## Screens
 
-A persistent sidebar (collapsible to an icon rail from 1024 px, a sheet below that)
-holds the navigation. **Workspace** lists the screens for your own work: Home, Tasks,
-Projects, AI Sessions and Prompt Library, with Workflows shown as *Planned* (plain text
-that cannot be focused or followed). **Engineering** is a collapsible group for the
-read-only reference; it starts open on its own pages and closed elsewhere, and is a single
-icon in the collapsed rail. Settings sits at the foot. Planned tools without a screen
-(changes, verification, connections, knowledge) are not listed.
+A persistent sidebar (240 px, collapsible to a 56 px icon rail from 1024 px, a sheet
+below that) holds the navigation, in this order:
+
+- **New session** opens Home, where work starts.
+- **Projects** is a tree: each registered project, its open and blocked tasks (up to 12)
+  and its three most recently finished ones, and under each task its five most recent
+  sessions. Every row is an ordinary link to the existing URL (`/projects/[id]`,
+  `/tasks/[id]`, `/tasks/[id]?session=…`), so returning to a conversation never goes
+  through the list pages. Statuses are the records' own, in words as well as a dot. A
+  manual session whose turn waits for a pasted reply reads *Awaiting reply*, not
+  *Running*, because nothing is executing. A filter narrows the tree by project, task
+  or session name, and a project's **+** starts a task in it. The tree comes from
+  `GET /api/workspace`, which returns names, titles, statuses and times, never task
+  descriptions, prompts or replies. It reloads on navigation, after a change made in
+  the window, on focus, and every four seconds while a Claude Code turn runs. Which rows
+  are open is a per-browser preference.
+- **Workspace** holds the full lists: Home, Tasks, AI Sessions and Prompt Library. The
+  **Projects** heading above the tree opens the projects screen.
+- **Engineering** is a collapsible group for the read-only reference; it starts open on
+  its own pages and closed elsewhere, and is a single icon in the collapsed rail.
+- **Settings** and the theme sit at the foot.
+
+Tools without a screen (workflows, connections, knowledge) are not listed at all.
 
 | Route | What it is for |
 | --- | --- |
@@ -161,8 +177,8 @@ state once, in order. Phase history does not exist yet, and the context panel sa
 rather than inventing it. The only approval records are an implementation session's
 approval and a review decision (V0.4); a phase move itself is still not recorded.
 
-Theme (system, light, dark), the sidebar's collapsed state and the context panel's
-visibility are per-browser preferences in `localStorage`, applied before first paint.
+Theme (system, light, dark), the sidebar's collapsed state, which project-tree rows are
+open and the context panel's visibility are per-browser preferences in `localStorage`, applied before first paint.
 They are conveniences, not records, and everything works when storage is blocked.
 
 ## The workspace and the engineering reference

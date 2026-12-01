@@ -19,7 +19,7 @@ const linkClass = 'inline-flex items-center gap-1 rounded-sm text-sm text-muted-
  * Home answers "what was I doing?": the most recently touched open task first, then
  * the rest of the open work, then the registered projects.
  */
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
@@ -30,6 +30,9 @@ export default async function HomePage() {
   const projectName = new Map(projects.map(project => [project.id, project.name]));
   const active = tasks.filter(isActive).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const [current, ...others] = active;
+  // The sidebar's "New task in …" links name the project to start in.
+  const requested = (await searchParams).project;
+  const chosenProject = typeof requested === 'string' && projects.some(project => project.id === requested) ? requested : null;
   const openCount = (projectId: string) => active.filter(task => task.projectId === projectId).length;
 
   return (
@@ -40,7 +43,7 @@ export default async function HomePage() {
         <Unreadable records={[...unreadable, ...unreadableTasks]} />
         {projects.length > 0 ? (
           <Section title="Start a task" id="capture-heading">
-            <QuickCapture projects={projects.map(({ id, name }) => ({ id, name }))} defaultProjectId={current?.projectId ?? null} />
+            <QuickCapture projects={projects.map(({ id, name }) => ({ id, name }))} defaultProjectId={chosenProject ?? current?.projectId ?? null} key={chosenProject ?? 'default'} />
           </Section>
         ) : null}
 

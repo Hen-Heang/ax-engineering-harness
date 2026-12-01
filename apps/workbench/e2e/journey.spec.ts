@@ -44,7 +44,7 @@ test('adding a project explains every refusal, then lists the project', async ({
   await add.click();
   await expect(error).toHaveCount(0);
   await expect(path).toHaveValue('');
-  const listed = page.getByRole('link', { name: /Journey service/ });
+  const listed = page.getByRole('main').getByRole('link', { name: /Journey service/ });
   await expect(listed).toBeVisible();
   await expect(listed).toContainText('0 open');
   // The list shows a shortened path; the full one is its title, and the copy button copies it.
@@ -135,13 +135,13 @@ test('a task goes from creation through edits, and every change survives a reloa
 
   // The project, the project list and the task list summarise the task truthfully.
   await breadcrumb(page).getByRole('link', { name: 'Lifecycle service' }).click();
-  const row = page.getByRole('link', { name: /Add order cancellation/ });
+  const row = page.getByRole('main').getByRole('link', { name: /Add order cancellation/ });
   await expect(row).toContainText('Blocked');
   await expect(row).toContainText('Investigate · 1/2 checks marked passed');
   await breadcrumb(page).getByRole('link', { name: 'Projects' }).click();
-  await expect(page.getByRole('link', { name: /Lifecycle service/ })).toContainText('1 open');
+  await expect(page.getByRole('main').getByRole('link', { name: /Lifecycle service/ })).toContainText('1 open');
   await page.goto(`/tasks?status=blocked&project=${project.id}`);
-  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /Add order cancellation/ })).toBeVisible();
   await page.goto(`/tasks?status=done&project=${project.id}`);
   await expect(page.getByText('No tasks match these filters')).toBeVisible();
 
@@ -357,7 +357,7 @@ test('a damaged record is reported on the page, not hidden', async ({ page }) =>
       await expect(page.getByRole('main').getByRole('alert'), path).toContainText('task-damaged.json');
     }
     await page.goto(`/projects/${project.id}`);
-    await expect(page.getByRole('link', { name: /Still readable/ })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: /Still readable/ })).toBeVisible();
   } finally {
     const { rm } = await import('node:fs/promises');
     await rm(damaged, { force: true });

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 import {
-  BookText, Bot, ChevronRight, FolderGit2, House, Library, ListTodo, Settings, Waypoints, type LucideIcon,
+  BookText, Bot, ChevronRight, FolderGit2, House, Library, ListTodo, Plus, Settings, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { ENGINEERING_ROOT, ENGINEERING_SECTIONS, activeSection, isEngineeringPath } from './engineering-sections';
+import { ProjectTree } from './project-tree';
 import { ThemeToggle } from './theme-toggle';
 
 interface Item {
@@ -18,14 +19,19 @@ interface Item {
   match?: (path: string) => boolean;
 }
 
+/*
+ * Tools for managing work. The project tree above them is how a person returns to
+ * active work; these are the full lists. Only screens that exist are listed.
+ */
 const WORKSPACE: Item[] = [
   { label: 'Home', Icon: House, href: '/', match: path => path === '/' },
-  { label: 'Tasks', Icon: ListTodo, href: '/tasks', match: path => path === '/tasks' || path.startsWith('/tasks/') },
-  { label: 'Projects', Icon: FolderGit2, href: '/projects', match: path => path === '/projects' || path.startsWith('/projects/') },
+  { label: 'Tasks', Icon: ListTodo, href: '/tasks', match: path => path === '/tasks' },
   { label: 'AI Sessions', Icon: Bot, href: '/sessions', match: path => path === '/sessions' },
   { label: 'Prompt Library', Icon: BookText, href: '/prompts', match: path => path === '/prompts' },
-  { label: 'Workflows', Icon: Waypoints },
 ];
+
+/** The project tree has no room in the icon rail; one icon opens the projects screen. */
+const PROJECTS_RAIL: Item = { label: 'Projects', Icon: FolderGit2, href: '/projects', match: path => path === '/projects' || path.startsWith('/projects/') };
 
 const GROUP_LABEL = 'text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase';
 
@@ -121,7 +127,23 @@ export function SidebarNav() {
   const pathname = usePathname();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <div className="px-3 pb-2 collapsed:px-0 collapsed:flex collapsed:justify-center">
+        <Link
+          href="/"
+          title="New session"
+          className="flex h-8 items-center gap-2 rounded-md border border-sidebar-border bg-background/70 px-2 text-sm font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring collapsed:size-8 collapsed:justify-center collapsed:px-0"
+        >
+          <Plus className="size-4 shrink-0" aria-hidden />
+          <span className="truncate collapsed:sr-only">New session</span>
+        </Link>
+      </div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <Suspense fallback={null}>
+          <ProjectTree />
+        </Suspense>
+        <ul className="mb-4 hidden collapsed:grid">
+          <NavItem item={PROJECTS_RAIL} pathname={pathname} />
+        </ul>
         <div className="mb-4">
           <h2 className={cn(GROUP_LABEL, 'mb-1 px-2 collapsed:sr-only')}>Workspace</h2>
           <ul className="grid grid-cols-1 gap-0.5">

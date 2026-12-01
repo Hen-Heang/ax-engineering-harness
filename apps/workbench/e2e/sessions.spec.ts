@@ -42,7 +42,7 @@ test('settings explain the terms question and switch Claude Code on and off', as
 test('quick capture turns pasted text into a task and opens it', async ({ page }) => {
   await seed(page, 'Capture service');
   await page.goto('/');
-  await page.getByLabel('New task').fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
+  await page.getByLabel('New task', { exact: true }).fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
   if (await page.getByLabel('Project', { exact: true }).count()) {
     await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Capture service' });
   }
@@ -120,8 +120,8 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
 
   // The session is listed with its task.
   await page.goto('/sessions');
-  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toContainText('Claude Code');
-  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toContainText('has a result (unverified)');
+  await expect(page.getByRole('main').getByRole('link', { name: /Add order cancellation/ })).toContainText('Claude Code');
+  await expect(page.getByRole('main').getByRole('link', { name: /Add order cancellation/ })).toContainText('has a result (unverified)');
   expect(await axe(page), 'sessions page').toEqual([]);
 });
 
@@ -133,7 +133,7 @@ test('a running turn can be stopped, and a stopped session cannot continue', asy
   await page.getByRole('button', { name: 'Start with Claude Code' }).click();
   const conversation = page.getByRole('list', { name: 'Conversation' });
   await expect(conversation).toContainText('Reading the order service first.');
-  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(conversation).toContainText('Stopped by you.');
   await expect(page.getByText('This session was stopped. Start a new session to continue.')).toBeVisible();
   await expect(page.getByLabel('Message Claude')).toHaveCount(0);
