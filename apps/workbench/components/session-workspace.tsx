@@ -6,6 +6,8 @@ import type { SessionEvent, SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Conversation } from '@/components/session-conversation';
 import { DecisionCards } from '@/components/decision-cards';
 import type { DecisionCard } from '@/lib/decision-cards';
+import { EvidenceCards } from '@/components/evidence-cards';
+import type { EvidenceCard } from '@/lib/evidence-cards';
 import { SessionResult } from '@/components/session-result';
 import { SessionStart } from '@/components/session-start';
 import { Button } from '@ax-harness/reference/components/ui/button';
@@ -57,6 +59,7 @@ export function SessionWorkspace({
   initial,
   resultSchema,
   decisions = [],
+  evidence = [],
   pane = 'main',
   beside = null,
 }: {
@@ -68,6 +71,8 @@ export function SessionWorkspace({
   resultSchema: unknown;
   /** The decisions the task waits on, shown in the conversation before the composer. */
   decisions?: DecisionCard[];
+  /** The task's evidence, each card naming its source; shown with the decisions. */
+  evidence?: EvidenceCard[];
   /**
    * Split view. The main pane is the task page's own session and can open another
    * session beside it; the beside pane shows one existing session, with its own stream,
@@ -234,6 +239,7 @@ export function SessionWorkspace({
         </div>
       )}
 
+      {starting && !besideMode ? <EvidenceCards cards={evidence} /> : null}
       {starting && !besideMode ? <DecisionCards cards={decisions} taskId={task.id} onSetUpImplementation={() => setStarting(true)} /> : null}
 
       {starting && !besideMode ? (
@@ -280,6 +286,8 @@ export function SessionWorkspace({
               </details>
             ) : null}
           </div>
+
+          {besideMode ? null : <EvidenceCards cards={evidence} />}
 
           <DecisionCards
             cards={besideMode ? [] : decisions}

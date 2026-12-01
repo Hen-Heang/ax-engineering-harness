@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getState, isFailurePath, nextPhases, phaseTitle, RESULT_OUTPUT_SCHEMA, workflow } from '@ax-harness/core';
+import { compareToBaseline, getState, isFailurePath, nextPhases, phaseTitle, RESULT_OUTPUT_SCHEMA, workflow } from '@ax-harness/core';
 import { SessionWorkspace } from '@/components/session-workspace';
 import { providerStatus, templateSummaries } from '@/lib/server/workspace';
 import { ContextToggle } from '@/components/context-toggle';
@@ -15,7 +15,8 @@ import { TaskAcceptance } from '@/components/task-acceptance';
 import { TaskHandoff } from '@/components/task-handoff';
 import { TaskInspector } from '@/components/task-inspector';
 import { decisionCards, needsReviewState } from '@/lib/decision-cards';
-import { reviewState } from '@/lib/server/task-review';
+import { reviewState, visiblePath } from '@/lib/server/task-review';
+import { evidenceCards } from '@/lib/evidence-cards';
 import { sessionStatusLabel } from '@/lib/workspace-tree';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { qualityPlanView } from '@/lib/server/quality-run';
@@ -110,20 +111,54 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
     mainSession: chosenId ?? null,
   };
 
-  // The decisions this task waits on. The review state reads Git, so only the phases
-  // whose cards use it read it.
-  const review = project && needsReviewState(task.phase) ? await reviewState(store(), task.id) : null;
+  // The review state: the attached run, the working tree, acceptance and findings. It
+  // reads Git once; the decision cards and the evidence cards both draw on it.
+  const review = project ? await reviewState(store(), task.id) : null;
   const decisions = decisionCards({
     task,
     projectName: project?.name ?? task.projectId,
     forward: phaseOptions.filter(option => option.id !== task.phase && !option.failurePath),
     back: phaseOptions.filter(option => option.failurePath),
     sessions: taskSessions,
-    review: review?.ok ? {
+    review: review?.ok && needsReviewState(task.phase) ? {
       decision: review.value.review.decision,
       blockers: review.value.acceptance.blockers,
       run: review.value.run.state === 'attached' ? { current: review.value.run.run.current } : review.value.run.state,
     } : null,
+  });
+
+  // The task's evidence, each card naming its source: Git and the run as observed,
+  // the assistant's result as claims, findings and hand-marked checks as the person's.
+  const state = review?.ok ? review.value : null;
+  let changedFiles = state?.worktree ? state.worktree.files.filter(file => visiblePath(file.path)) : [];
+  if (state?.worktree && state.review.baseline) {
+    const comparison = compareToBaseline(state.review.baseline.snapshot, state.worktree);
+    changedFiles = changedFiles.filter(file => comparison.files[file.path] !== 'unchanged-since-baseline');
+  }
+  const attached = state?.run.state === 'attached' ? state.run.run : null;
+  const evidenceList = evidenceCards({
+    projectName: project?.name ?? task.projectId,
+    changes: state?.worktree ? {
+      branch: state.worktree.branch,
+      head: state.worktree.head,
+      files: changedFiles.map(file => ({ path: file.path, kind: file.kind })),
+      truncated: state.worktree.truncated,
+      baselineAt: state.review.baseline?.capturedAt ?? null,
+    } : null,
+    run: attached ? {
+      state: 'attached',
+      id: attached.record.id,
+      finalStatus: attached.record.finalStatus ?? null,
+      finishedAt: attached.record.finishedAt ?? null,
+      current: attached.current,
+      startedInWorkbench: attached.startedInWorkbench,
+      gates: attached.record.gates.map(gate => ({ stage: gate.stage, title: gate.title ?? gate.stage, outcome: gate.outcome, reason: gate.reason ?? null })),
+    } : { state: state?.run.state === 'unavailable' ? 'unavailable' : 'none' },
+    acceptance: state ? { checks: state.acceptance.checks, blockers: state.acceptance.blockers } : null,
+    findings: state?.review.findings ?? [],
+    sessions: taskSessions,
+    blockersShownElsewhere: decisions.some(card => card.kind === 'acceptance'),
+    handoffReady: task.phase === 'handoff' || state?.review.decision?.outcome === 'accepted',
   });
 
   const evidencePanel = (
@@ -191,6 +226,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               initial={initial}
               resultSchema={RESULT_OUTPUT_SCHEMA}
               decisions={decisions}
+              evidence={evidenceList}
               beside={besideProps}
             />
           </div>
