@@ -6,10 +6,13 @@
 //
 // Needs the Vercel CLI on PATH, signed in to the account that owns the project.
 //
-// `vercel link` writes a `.env.local` holding a Vercel token, and a `.gitignore`, into the
-// folder it links. That folder is the website, so both are removed before every upload,
-// and the upload is refused if any other hidden file is left (only `.vercel/` may stay;
-// Vercel never uploads it).
+// The upload is made from a copy of out/ in a new temporary folder outside any Git
+// checkout, never from out/ itself. Linking a folder inside this repository let the CLI
+// connect the GitHub repository to the project, which made Vercel try to build the whole
+// repository on every push. The copy holds no hidden file; `vercel link` then writes a
+// `.env.local` holding a Vercel token and a `.gitignore` into it, both are removed before
+// the upload (which is refused if any other hidden file appears; only `.vercel/` may stay,
+// and Vercel never uploads it), and the whole folder is deleted afterwards.
 //
 // The project has no Git integration, so Vercel cannot tell which commit a deployment
 // came from. The script publishes only from a clean `main` whose commit is already on
@@ -17,9 +20,10 @@
 // metadata (`vercel deploy --meta`), so every deployment names a commit anyone can check
 // out and rebuild. The check covers the checkout, not `out/` itself: build with
 // `npm run showcase` right before publishing.
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PROJECT = 'axweft-showcase';
@@ -99,11 +103,26 @@ export function vercelInvocation(args, platform = process.platform) {
   return { command: ['vercel.cmd', ...args].join(' '), args: [], shell: true };
 }
 
+/** True when the folder is inside a Git working tree, where linking could connect the repository. */
+export function insideGitCheckout(directory) {
+  const result = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: directory, encoding: 'utf8' });
+  return result.status === 0 && result.stdout.trim() === 'true';
+}
+
+/** Copies the export into an empty staging folder, leaving out every hidden top-level entry. */
+export function stageExport(out, staging) {
+  if (readdirSync(staging).length > 0) throw new Error(`Staging folder is not empty: ${staging}`);
+  for (const name of readdirSync(out)) {
+    if (name.startsWith('.')) continue;
+    cpSync(join(out, name), join(staging, name), { recursive: true });
+  }
+}
+
 function run(args, cwd) {
   const { command, args: argv, shell } = vercelInvocation(args);
   const result = spawnSync(command, argv, { cwd, stdio: 'inherit', shell });
   if (result.error) throw new Error(`Could not start the Vercel CLI: ${result.error.message}`);
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) throw new Error(`The Vercel CLI exited with ${result.status}.`);
 }
 
 function main() {
@@ -120,15 +139,25 @@ function main() {
     process.exit(1);
   }
   console.log(`Source: ${source.branch} @ ${source.commit}`);
-  if (!existsSync(join(out, '.vercel', 'project.json'))) run(['link', '--yes', '--project', PROJECT], out);
-  const { removed, unexpected } = cleanExport(out);
-  if (removed.length > 0) console.log(`Removed before upload: ${removed.join(', ')}`);
-  if (unexpected.length > 0) {
-    console.error(`Refusing to publish: unexpected hidden files in out/: ${unexpected.join(', ')}`);
-    process.exit(1);
+
+  const staging = mkdtempSync(join(tmpdir(), 'axweft-showcase-publish-'));
+  try {
+    if (insideGitCheckout(staging)) {
+      throw new Error(`the staging folder ${staging} is inside a Git checkout, so linking it could connect the repository.`);
+    }
+    stageExport(out, staging);
+    console.log(`Staged out/ in ${basename(staging)}, outside the repository.`);
+    run(['link', '--yes', '--project', PROJECT], staging);
+    const { removed, unexpected } = cleanExport(staging);
+    if (removed.length > 0) console.log(`Removed before upload: ${removed.join(', ')}`);
+    if (unexpected.length > 0) throw new Error(`unexpected hidden files after linking: ${unexpected.join(', ')}`);
+    run(deployArgs(source), staging);
+  } catch (error) {
+    console.error(`Refusing to publish: ${error.message}`);
+    process.exitCode = 1;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
   }
-  run(deployArgs(source), out);
-  cleanExport(out);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

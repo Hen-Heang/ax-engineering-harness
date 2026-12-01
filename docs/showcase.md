@@ -91,12 +91,18 @@ npm run e2e --workspace @ax-harness/showcase   # browser tests against those exa
 npm run showcase:publish                       # upload out/ to axweft-showcase, production
 ```
 
-`showcase:publish` (`apps/showcase/scripts/publish.mjs`) links `out/` to the project if it
-is not linked yet, then removes what the Vercel CLI leaves there — `vercel link` writes a
-`.env.local` holding a Vercel token and a `.gitignore` into the folder it links, and that
-folder *is* the website — refuses to continue if any other hidden file remains, uploads,
-and cleans again. Only `.vercel/` (the project ID) stays, and Vercel never uploads it.
-`tests/publish.test.ts` covers the cleaning. It needs the Vercel CLI on PATH, signed in;
+`showcase:publish` (`apps/showcase/scripts/publish.mjs`) never links or uploads `out/`
+itself. It copies `out/`, without any hidden file, into a new temporary folder, refuses
+if that folder is inside a Git checkout, and links and uploads from there; the folder is
+deleted afterwards whether or not the upload succeeded. **Linking a folder inside this
+repository lets the Vercel CLI connect the GitHub repository to the project**, after
+which Vercel tries to build the whole repository on every push — the cause of the
+connection found on 2026-12-01. In the staging folder, `vercel link` writes a
+`.env.local` holding a Vercel token and a `.gitignore`; both are removed before the upload,
+which is refused if any other hidden file remains. Only `.vercel/` (the project ID) may
+stay, and Vercel never uploads it. Never run `vercel link`, `vercel deploy` or other
+project commands from inside this repository. `tests/publish.test.ts` covers the cleaning,
+the staging copy and the Git-checkout check. It needs the Vercel CLI on PATH, signed in;
 without a global install, `npx -p vercel@latest npm run showcase:publish` puts a temporary
 one on PATH. On Windows the CLI is `vercel.cmd`, which Node can start only through a shell,
 so there the script builds the command line itself and refuses any argument that is not
