@@ -117,12 +117,19 @@ export class SessionManager {
   async load(id: string): Promise<StoreResult<SessionRecord>> {
     const result = await this.store.getSession(id);
     if (!result.ok || result.value.status !== 'running' || result.value.provider === 'manual' || this.live.has(id)) return result;
-    const ended = finishTurn(result.value, {
-      status: 'failed',
-      exitCode: null,
-      error: 'Axweft stopped while this turn was running. Output received before that is kept.',
-    }, this.now());
-    return ended.valid ? this.store.saveSession(ended.record) : result;
+    // The turn may have ended between that read and the check above: a finishing turn
+    // saves its end and only then lets go of its live entry. So the recovery decides
+    // again on the current record, under the store's write lock, and leaves it alone
+    // unless it is still running with no process behind it.
+    return this.store.updateSession(id, current => {
+      if (current.status !== 'running' || current.provider === 'manual' || this.live.has(id)) return null;
+      const ended = finishTurn(current, {
+        status: 'failed',
+        exitCode: null,
+        error: 'Axweft stopped while this turn was running. Output received before that is kept.',
+      }, this.now());
+      return ended.valid ? ended.record : null;
+    });
   }
 
   async start(input: StartInput): Promise<StoreResult<SessionRecord>> {

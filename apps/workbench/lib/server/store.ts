@@ -501,17 +501,34 @@ export class WorkbenchStore {
    * current record with core's pure functions; this only persists a valid result.
    */
   saveSession(record: SessionRecord): Promise<StoreResult<SessionRecord>> {
+    return this.exclusive(() => this.writeSession(record));
+  }
+
+  /**
+   * Reads a session, lets `change` compute its next state, and writes it, as one step
+   * under the write lock. A change worked out from an earlier read can otherwise
+   * overwrite a newer record; here `change` always sees the current one. Returning
+   * null leaves the record as it is.
+   */
+  updateSession(id: string, change: (current: SessionRecord) => SessionRecord | null): Promise<StoreResult<SessionRecord>> {
     return this.exclusive(async () => {
-      const valid = validateSessionRecord(record);
-      if (!valid.valid) return { ok: false, error: { code: 'invalid', message: valid.issues[0]?.message ?? 'The session is not valid.', issues: valid.issues } };
-      try {
-        await mkdir(this.sessionsDirectory, { recursive: true });
-        await writeAtomic(this.sessionFile(record.id), valid.record, MAX_SESSION_BYTES);
-      } catch {
-        return { ok: false, error: { code: 'storage', message: 'The session could not be saved. It may have reached its size limit.' } };
-      }
-      return { ok: true, value: valid.record };
+      const current = await this.getSession(id);
+      if (!current.ok) return current;
+      const next = change(current.value);
+      return next ? this.writeSession(next) : current;
     });
+  }
+
+  private async writeSession(record: SessionRecord): Promise<StoreResult<SessionRecord>> {
+    const valid = validateSessionRecord(record);
+    if (!valid.valid) return { ok: false, error: { code: 'invalid', message: valid.issues[0]?.message ?? 'The session is not valid.', issues: valid.issues } };
+    try {
+      await mkdir(this.sessionsDirectory, { recursive: true });
+      await writeAtomic(this.sessionFile(record.id), valid.record, MAX_SESSION_BYTES);
+    } catch {
+      return { ok: false, error: { code: 'storage', message: 'The session could not be saved. It may have reached its size limit.' } };
+    }
+    return { ok: true, value: valid.record };
   }
 
   /** Appends lines of client output to a turn's log. Not atomic: a log may end mid-turn. */
