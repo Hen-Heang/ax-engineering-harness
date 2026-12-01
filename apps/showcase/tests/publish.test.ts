@@ -5,7 +5,8 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { cleanExport, deployArgs, gitSource, publishBlockers, vercelInvocation } from '../scripts/publish.mjs';
+import { fileURLToPath } from 'node:url';
+import { cleanExport, deployArgs, gitSource, insideGitCheckout, publishBlockers, stageExport, vercelInvocation } from '../scripts/publish.mjs';
 
 /*
  * `vercel link` drops a `.env.local` holding a Vercel token into the folder it links,
@@ -126,4 +127,32 @@ test('the Vercel CLI is started directly on POSIX and through a guarded shell on
   for (const unsafe of ['main & calc', 'a"b', 'x|y', '%PATH%', 'a b', '']) {
     assert.throws(() => vercelInvocation(['deploy', unsafe], 'win32'), /through a shell/, unsafe);
   }
+});
+
+/*
+ * Linking a folder inside this repository let the Vercel CLI connect the GitHub repository
+ * to the project, so the upload is staged in a temporary folder outside any checkout.
+ */
+test('the export is staged without hidden files, and only into an empty folder', async t => {
+  const out = await mkdtemp(join(tmpdir(), 'ax-showcase-out-'));
+  const staging = await mkdtemp(join(tmpdir(), 'ax-showcase-stage-'));
+  t.after(() => Promise.all([rm(out, { recursive: true, force: true }), rm(staging, { recursive: true, force: true })]));
+  await writeFile(join(out, 'index.html'), '<!doctype html>');
+  await mkdir(join(out, 'reference'));
+  await writeFile(join(out, 'reference', 'index.html'), '<!doctype html>');
+  await writeFile(join(out, '.env.local'), 'VERCEL_OIDC_TOKEN=placeholder\n');
+  await mkdir(join(out, '.vercel'));
+  await writeFile(join(out, '.vercel', 'project.json'), '{}');
+
+  stageExport(out, staging);
+  assert.deepEqual((await readdir(staging)).sort(), ['index.html', 'reference']);
+  assert.deepEqual(await readdir(join(staging, 'reference')), ['index.html']);
+  assert.throws(() => stageExport(out, staging), /not empty/, 'a used folder is never reused');
+});
+
+test('a folder inside a Git checkout is recognised, and a fresh temporary folder is not', async t => {
+  const outside = await mkdtemp(join(tmpdir(), 'ax-showcase-stage-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  assert.equal(insideGitCheckout(fileURLToPath(new URL('.', import.meta.url))), true, 'this test file is in the repository');
+  assert.equal(insideGitCheckout(outside), false);
 });
