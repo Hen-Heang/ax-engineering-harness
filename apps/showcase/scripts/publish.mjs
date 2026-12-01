@@ -10,12 +10,21 @@
 // folder it links. That folder is the website, so both are removed before every upload,
 // and the upload is refused if any other hidden file is left (only `.vercel/` may stay;
 // Vercel never uploads it).
+//
+// The project has no Git integration, so Vercel cannot tell which commit a deployment
+// came from. The script publishes only from a clean `main` whose commit is already on
+// `origin/main` (as last fetched), and records that commit and branch as deployment
+// metadata (`vercel deploy --meta`), so every deployment names a commit anyone can check
+// out and rebuild. The check covers the checkout, not `out/` itself: build with
+// `npm run showcase` right before publishing.
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PROJECT = 'axweft-showcase';
+export const RELEASE_BRANCH = 'main';
+export const RELEASE_REMOTE_REF = `origin/${RELEASE_BRANCH}`;
 
 /** Removes what the Vercel CLI leaves in a linked folder, and lists any other hidden file. */
 export function cleanExport(directory) {
@@ -30,6 +39,54 @@ export function cleanExport(directory) {
   return { removed, unexpected };
 }
 
+/**
+ * Reads the checkout's commit, branch, whether it has uncommitted or untracked (not ignored)
+ * files, and whether the commit is on `origin/main` as last fetched. Null outside Git.
+ */
+export function gitSource(cwd) {
+  const git = args => spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const output = args => {
+    const result = git(args);
+    return result.status === 0 ? result.stdout.trim() : null;
+  };
+  const commit = output(['rev-parse', 'HEAD']);
+  if (!commit) return null;
+  const branch = output(['rev-parse', '--abbrev-ref', 'HEAD']);
+  const status = output(['status', '--porcelain']);
+  const pushed = git(['merge-base', '--is-ancestor', 'HEAD', RELEASE_REMOTE_REF]).status === 0;
+  return {
+    commit,
+    branch: branch && branch !== 'HEAD' ? branch : 'detached',
+    dirty: status !== '',
+    pushed,
+  };
+}
+
+/** Why the checkout may not be published; empty when it may. */
+export function publishBlockers(source) {
+  if (!source) return ['out/ is not inside a Git checkout, so the deployment could not name its source.'];
+  const blockers = [];
+  if (source.branch !== RELEASE_BRANCH) {
+    blockers.push(`The checkout is on ${source.branch}, not ${RELEASE_BRANCH}. Publish only from ${RELEASE_BRANCH}.`);
+  }
+  if (source.dirty) {
+    blockers.push('The working tree has uncommitted or untracked files. Commit or stash them, then rebuild.');
+  }
+  if (!source.pushed) {
+    blockers.push(`${source.commit} is not on ${RELEASE_REMOTE_REF}. Push it (and fetch) so others can rebuild it.`);
+  }
+  return blockers;
+}
+
+/** The `vercel deploy` arguments, recording the source commit and branch as metadata. */
+export function deployArgs(source) {
+  return [
+    'deploy', '--prod', '--yes',
+    '--meta', `sourceCommit=${source.commit}`,
+    '--meta', `sourceBranch=${source.branch}`,
+  ];
+}
+
 function run(args, cwd) {
   const result = spawnSync('vercel', args, { cwd, stdio: 'inherit' });
   if (result.error) throw new Error(`Could not start the Vercel CLI: ${result.error.message}`);
@@ -42,6 +99,14 @@ function main() {
     console.error('apps/showcase/out/ has no index.html. Run `npm run showcase` first.');
     process.exit(1);
   }
+  // Checked before anything reaches Vercel, so a refused publish links and uploads nothing.
+  const source = gitSource(out);
+  const blockers = publishBlockers(source);
+  if (blockers.length > 0) {
+    console.error(`Refusing to publish:\n${blockers.map(reason => `  - ${reason}`).join('\n')}`);
+    process.exit(1);
+  }
+  console.log(`Source: ${source.branch} @ ${source.commit}`);
   if (!existsSync(join(out, '.vercel', 'project.json'))) run(['link', '--yes', '--project', PROJECT], out);
   const { removed, unexpected } = cleanExport(out);
   if (removed.length > 0) console.log(`Removed before upload: ${removed.join(', ')}`);
@@ -49,7 +114,7 @@ function main() {
     console.error(`Refusing to publish: unexpected hidden files in out/: ${unexpected.join(', ')}`);
     process.exit(1);
   }
-  run(['deploy', '--prod', '--yes'], out);
+  run(deployArgs(source), out);
   cleanExport(out);
 }
 

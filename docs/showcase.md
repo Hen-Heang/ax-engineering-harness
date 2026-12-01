@@ -74,6 +74,13 @@ Vercel project `axweft-showcase` (team `hen-heangs-projects`, framework preset *
 no Git integration). `henheang.site` uses Vercel's nameservers, so attaching the
 subdomain needed no DNS change.
 
+The project must stay disconnected from GitHub. If it is connected, Vercel tries to build
+this whole repository on every push, which is exactly what the publishing model forbids;
+see [the 2026-12-01 Git connection](#git-connection-found-2026-12-01). Do not "fix" such a
+build by adding `vercel.json`, an output directory or a build command: disconnect it
+(Settings → Git → Disconnect) and keep the framework preset *Other* with no build
+overrides.
+
 ## Build and publish
 
 Publishing is a production deployment and needs explicit approval each time.
@@ -90,6 +97,18 @@ is not linked yet, then removes what the Vercel CLI leaves there — `vercel lin
 folder *is* the website — refuses to continue if any other hidden file remains, uploads,
 and cleans again. Only `.vercel/` (the project ID) stays, and Vercel never uploads it.
 `tests/publish.test.ts` covers the cleaning. It needs the Vercel CLI on PATH, signed in.
+
+Because the project has no Git integration, Vercel's dashboard shows no branch or commit
+for a deployment. So that every deployment still names a commit anyone can check out and
+rebuild, the script refuses to publish — before linking or uploading anything — unless
+the checkout is on `main`, has no uncommitted or untracked (non-ignored) files, and its
+commit is already on `origin/main` as last fetched (`git fetch` first if in doubt). It
+lists every reason at once. It then records `sourceCommit` and `sourceBranch` as
+deployment metadata with `vercel deploy --meta`. These keys may appear only in the
+deployment's details rather than in the dashboard's Branch column.
+
+The check covers the checkout, not `out/` itself: run `npm run showcase` right before
+publishing so the export is built from that commit.
 
 Nothing builds this repository remotely, so no hosting provider can be pointed at Axweft by
 mistake, and the site changes only when someone publishes it deliberately. The repository
@@ -127,3 +146,44 @@ over HTTPS, private paths return 404, and the browser suite run against each URL
 its Toolbar loader to one runtime chunk. That loader runs only for a browser holding the
 `__vercel_toolbar=1` cookie (Vercel team members), so visitors make no off-site request. It
 can be turned off in the project's Vercel Toolbar setting if an exact match is wanted.
+
+## Git connection found (2026-12-01)
+
+Pushing `feature/showcase-publish-guard`
+([#26](https://github.com/Hen-Heang/ax-engineering-harness/pull/26)) produced a failing
+**Vercel** check on commit `c90fef1`: `vercel[bot]` had created preview deployment
+`dpl_33Eg9LRxZs1zxGzQ2SpBGcwgu8dc` in `axweft-showcase`. The project had therefore been
+connected to the GitHub repository at some point after the publications above; who
+connected it, and when, was not established.
+
+Two remote builds failed and deployed nothing; production was not changed:
+
+- `No Output Directory named "public" found after the Build completed`: the repository
+  root built with the *Other* preset.
+- `Couldn't find any pages or app directory`: `packages/reference` built with `next build`
+  through a `vercel-build` script. No `package.json` on any branch, at any point in
+  history, gives `packages/reference` such a script, so that build came from project
+  settings rather than from this repository.
+
+The remedy is the one recorded under [Where it lives](#where-it-lives): disconnect the
+project from GitHub rather than make a remote build succeed.
+
+The next push (`1837bf3`) showed the connection was wider than one project: it started
+builds in three Vercel projects. `axweft-showcase` and a `reference` project failed; a
+`showcase` project, which this repository never documented, built the repository and
+deployed a preview. Which domains those two projects serve was not checked.
+
+The owner chose to keep the documented model and disconnected the projects, but the next
+push (`1f07216`) still started builds in all three, so the connection remained.
+
+Disconnection was then checked with empty commits on the same branch, where any Vercel
+status, even a skipped one, means a project is still connected:
+
+- `60afe43` and `14ce981`: only `showcase` reported (*Skipped – Not affected*);
+  `axweft-showcase` and `reference` no longer reported.
+- `bf9eac4`, pushed at 04:07 UTC after the owner disconnected `showcase`: no Vercel status
+  within three minutes, while the repository's other status check reported normally.
+
+From `bf9eac4` on, no Vercel project builds this repository. What the owner changed in
+Vercel or GitHub to achieve this was not inspected; the connector used for the check
+could not see these projects. The live site still returned 200 throughout.
