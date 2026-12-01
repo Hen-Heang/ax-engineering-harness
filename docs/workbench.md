@@ -62,7 +62,10 @@ development server through the same launcher.
    from the project's `.ax/project.yaml` and resolved technology profile. Review the
    command, source and working directory, then use `ax quality` and
    `ax quality --execute` in the project terminal. The Workbench does not execute
-   these commands or import their results into the task.
+   these commands. Paste the run ID printed by the CLI to attach its result. The
+   task stores one reference to a run in the registered project and flags missing
+   or modified records. Results match only the same clean Git commit. Runs without
+   a clean commit are historical. These results do not change task acceptance.
 
 ### Assistants
 

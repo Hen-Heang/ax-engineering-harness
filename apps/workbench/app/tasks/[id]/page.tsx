@@ -122,7 +122,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
             />
 
             <TaskChanges key={task.id} taskId={task.id} />
-            {project && <TaskVerification root={project.root} dataHome={store().home} />}
+            {project && <TaskVerification root={project.root} taskId={task.id} />}
 
             <section aria-labelledby="context-inline-heading" className="grid grid-cols-1 gap-4 border-t pt-6 xl:hidden">
               <h2 id="context-inline-heading" className="text-sm font-semibold">Context</h2>

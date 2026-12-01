@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
@@ -184,6 +184,41 @@ test('the task Changes panel reads selected Git diffs without changing the repos
   expect(status.status).toBe(0);
   expect(status.stdout).toContain('MM app.ts');
   expect(status.stdout).toContain('?? new.ts');
+});
+
+test('an attached CLI result becomes stale when the checkout changes', async ({ page }) => {
+  const root = await freshRepo('verification');
+  const declaration = await readFile(new URL('../../../.ax/project.yaml', import.meta.url), 'utf8');
+  await mkdir(join(root, '.ax'));
+  await writeFile(join(root, '.ax', 'project.yaml'), declaration
+    .replace('test: npm test', 'test: node check.mjs')
+    .replace(/^(  (?:build|lint|typecheck|integration_tests|security):) true$/gm, '$1 false'));
+  await writeFile(join(root, 'package.json'), '{"name":"verification-demo"}');
+  await writeFile(join(root, 'check.mjs'), 'process.exit(0);\n');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.name', 'Axweft E2E');
+  git(root, 'config', 'user.email', 'axweft@example.invalid');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  git(root, 'add', '--', '.');
+  git(root, 'commit', '-q', '-m', 'initial');
+
+  const cli = new URL('../../../packages/cli/dist/index.js', import.meta.url);
+  const { fileURLToPath } = await import('node:url');
+  const run = spawnSync(process.execPath, [fileURLToPath(cli), 'quality', '--execute'], { cwd: root, encoding: 'utf8' });
+  expect(run.stdout, run.stderr).toContain('Status: PASSED');
+  const runId = run.stdout.match(/run-[a-f0-9-]{36}/)?.[0];
+  expect(runId).toBeDefined();
+
+  const { task } = await seed(page, 'Verification demo', { root, task: { title: 'Verify the demo' } });
+  await page.goto(`/tasks/${task!.id}`);
+  const panel = page.getByRole('region', { name: 'Verification' });
+  await panel.getByLabel('CLI run ID').fill(runId!);
+  await panel.getByRole('button', { name: 'Attach CLI run' }).click();
+  await expect(panel.getByText(/Matches clean checkout/)).toBeVisible();
+  await expect(panel.getByText(/Unit tests · passed · exit 0/)).toBeVisible();
+  await writeFile(join(root, 'check.mjs'), 'process.exit(1);\n');
+  await page.reload();
+  await expect(panel.getByText(/Stale: checkout has changed/)).toBeVisible();
 });
 
 test('home opens on the most recently changed open task', async ({ page }) => {

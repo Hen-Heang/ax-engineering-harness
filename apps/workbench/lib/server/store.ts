@@ -7,6 +7,16 @@ import {
 } from '@ax-harness/core';
 import type { PromptTemplate, SessionRecord, TaskRecord, TaskUpdate, WorkbenchProject } from '@ax-harness/core';
 import { checkProjectRoot, ROOT_REASONS, sameRoot } from './roots';
+import { isQualityRunId } from './verification';
+
+type QualityLink = { runId: string; digest: string; attachedAt: string };
+
+function isQualityLink(value: unknown): value is QualityLink {
+  if (!value || typeof value !== 'object') return false;
+  const link = value as Partial<QualityLink>;
+  return isQualityRunId(link.runId) && typeof link.digest === 'string' && /^[0-9a-f]{64}$/.test(link.digest)
+    && typeof link.attachedAt === 'string' && Number.isFinite(Date.parse(link.attachedAt));
+}
 
 /**
  * Local JSON records for the workbench.
@@ -149,6 +159,24 @@ export class WorkbenchStore {
 
   private get tasksDirectory(): string {
     return join(this.home, 'tasks');
+  }
+
+  async getQualityLink(id: string): Promise<QualityLink | 'unreadable' | null> {
+    if (!isIdentifier(id)) return null;
+    const read = await readBounded(join(this.tasksDirectory, `${id}.quality-link`), 2048);
+    if (!read.ok) return read.code === 'ENOENT' ? null : 'unreadable';
+    try {
+      const value: unknown = JSON.parse(read.text);
+      return isQualityLink(value) ? value : 'unreadable';
+    } catch {
+      return 'unreadable';
+    }
+  }
+
+  async attachQualityLink(id: string, runId: string, digest: string): Promise<void> {
+    const link = { runId, digest, attachedAt: this.now().toISOString() };
+    if (!isIdentifier(id) || !isQualityLink(link)) throw new Error('Invalid quality attachment.');
+    await this.exclusive(() => writeAtomic(join(this.tasksDirectory, `${id}.quality-link`), link, 2048));
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
