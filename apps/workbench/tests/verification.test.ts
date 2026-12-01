@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { verificationPlan } from '../lib/server/verification';
 
 test('verification previews declared checks and reports missing and invalid configuration', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'ax-verification-'));
+  // Registered roots are canonical, so the fixture is too: on macOS tmpdir() is a symlink.
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'ax-verification-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dataHome = join(tmpdir(), 'ax-verification-test-data');
   assert.deepEqual(await verificationPlan(root, dataHome), {
