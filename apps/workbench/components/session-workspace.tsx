@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { SessionEvent, SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Conversation } from '@/components/session-conversation';
@@ -57,6 +57,8 @@ export function SessionWorkspace({
   initial,
   resultSchema,
   decisions = [],
+  pane = 'main',
+  beside = null,
 }: {
   task: TaskRecord;
   sessions: SessionRecord[];
@@ -66,8 +68,32 @@ export function SessionWorkspace({
   resultSchema: unknown;
   /** The decisions the task waits on, shown in the conversation before the composer. */
   decisions?: DecisionCard[];
+  /**
+   * Split view. The main pane is the task page's own session and can open another
+   * session beside it; the beside pane shows one existing session, with its own stream,
+   * draft and controls, and can be closed.
+   */
+  pane?: 'main' | 'beside';
+  beside?: null | {
+    /** The session open beside the main one, if any. */
+    current: string | null;
+    /** Sessions that can be opened beside, newest first. */
+    options: { id: string; label: string }[];
+    /** The main pane's task page, so either pane can keep or drop the other in the URL. */
+    mainPath: string;
+    mainSession: string | null;
+  };
 }) {
   const router = useRouter();
+  const uid = useId();
+  const besideMode = pane === 'beside';
+  const mainHref = (main: string | null, other: string | null) => {
+    const query = new URLSearchParams();
+    if (main) query.set('session', main);
+    if (other) query.set('beside', other);
+    const text = query.toString();
+    return `${beside?.mainPath ?? `/tasks/${task.id}`}${text ? `?${text}` : ''}`;
+  };
   const [detail, setDetail] = useState<SessionDetail | null>(initial);
   const [starting, setStarting] = useState(initial === null);
   const [liveEvents, setLiveEvents] = useState<SessionEvent[]>([]);
@@ -160,31 +186,57 @@ export function SessionWorkspace({
     setStarting(false);
     setError(null);
     void load(id);
-    router.replace(`/tasks/${task.id}?session=${id}`, { scroll: false });
+    router.replace(beside ? mainHref(id, beside.current === id ? null : beside.current) : `/tasks/${task.id}?session=${id}`, { scroll: false });
+  }
+
+  function openBeside(id: string) {
+    if (!beside) return;
+    router.replace(mainHref(beside.mainSession ?? session?.id ?? null, id || null), { scroll: false });
   }
 
   const lastTurn = session?.turns.at(-1);
 
   return (
-    <section aria-labelledby="sessions-heading" className="grid gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="sessions-heading" className="text-sm font-semibold">AI sessions</h2>
-        <div className="flex min-w-0 flex-wrap items-end gap-2">
-          {sessions.length > 0 ? (
-            <Field label="Open session" htmlFor="session-picker">
-              <Select id="session-picker" value={starting ? '' : session?.id ?? ''} onChange={event => choose(event.target.value)} className="max-w-full sm:w-96">
-                <option value="">New session…</option>
-                {sessions.map(item => <option key={item.id} value={item.id}>{sessionLabel(item)}</option>)}
-              </Select>
-            </Field>
+    <section aria-labelledby={`${uid}-sessions`} className="grid min-w-0 gap-4">
+      {besideMode ? (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={`${uid}-sessions`} className="text-sm font-semibold">Beside: {task.title}</h2>
+          </div>
+          {beside ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => router.replace(mainHref(beside.mainSession, null), { scroll: false })}>
+              Close this session
+            </Button>
           ) : null}
-          {!starting ? <Button type="button" variant="outline" onClick={() => setStarting(true)} disabled={clientRunning}>New session</Button> : null}
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id={`${uid}-sessions`} className="text-sm font-semibold">AI sessions</h2>
+          <div className="flex min-w-0 flex-wrap items-end gap-2">
+            {sessions.length > 0 ? (
+              <Field label="Open session" htmlFor={`${uid}-picker`}>
+                <Select id={`${uid}-picker`} value={starting ? '' : session?.id ?? ''} onChange={event => choose(event.target.value)} className="max-w-full sm:w-96">
+                  <option value="">New session…</option>
+                  {sessions.map(item => <option key={item.id} value={item.id}>{sessionLabel(item)}</option>)}
+                </Select>
+              </Field>
+            ) : null}
+            {beside && beside.options.length > 0 && !starting ? (
+              <Field label="Open beside" htmlFor={`${uid}-beside`}>
+                <Select id={`${uid}-beside`} value={beside.current ?? ''} onChange={event => openBeside(event.target.value)} className="max-w-full sm:w-72">
+                  <option value="">No second session</option>
+                  {beside.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </Select>
+              </Field>
+            ) : null}
+            {!starting ? <Button type="button" variant="outline" onClick={() => setStarting(true)} disabled={clientRunning}>New session</Button> : null}
+          </div>
+        </div>
+      )}
 
-      {starting ? <DecisionCards cards={decisions} taskId={task.id} onSetUpImplementation={() => setStarting(true)} /> : null}
+      {starting && !besideMode ? <DecisionCards cards={decisions} taskId={task.id} onSetUpImplementation={() => setStarting(true)} /> : null}
 
-      {starting ? (
+      {starting && !besideMode ? (
         <SessionStart
           // A new phase changes what the form may offer (implementation starts only in
           // Implement), so the form starts over rather than keep the old phase's choice.
@@ -195,7 +247,7 @@ export function SessionWorkspace({
           onStarted={started => {
             setStarting(false);
             setDetail({ session: started, history: [], live: started.status === 'running' });
-            router.replace(`/tasks/${task.id}?session=${started.id}`, { scroll: false });
+            router.replace(beside ? mainHref(started.id, beside.current) : `/tasks/${task.id}?session=${started.id}`, { scroll: false });
             router.refresh();
           }}
           {...(session ? { onCancel: () => setStarting(false) } : {})}
@@ -208,7 +260,7 @@ export function SessionWorkspace({
             {session.approval ? `Implementation · approved ${new Date(session.approval.approvedAt).toLocaleString()} · manual` : session.provider === 'manual' ? 'Manual session' : 'Claude Code · read-only plan mode'} · {SESSION_STATUS[session.status]}
             {session.template ? ` · template ${session.template.id}${session.template.edited ? ' (edited)' : ''}` : ''}
           </p>
-          <Conversation session={session} history={detail.history} liveEvents={liveEvents} streaming={streaming} />
+          <Conversation session={session} history={detail.history} liveEvents={liveEvents} streaming={streaming} label={besideMode ? 'Conversation beside' : 'Conversation'} />
 
           <div className="grid min-w-0 gap-3 rounded-lg border p-3">
             <SessionResult key={session.id + (session.result?.producedAt ?? '')} session={session} task={task} />
@@ -220,8 +272,8 @@ export function SessionWorkspace({
                     <Button type="button" variant="outline" size="sm" onClick={() => copy(resultRequest(resultSchema), 'Result request copied.')}>Copy result request</Button>
                     {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
                   </div>
-                  <Field label="Result JSON" htmlFor="session-result-json">
-                    <TextArea id="session-result-json" value={pastedResult} onChange={event => setPastedResult(event.target.value)} className="min-h-28 font-mono text-xs" />
+                  <Field label="Result JSON" htmlFor={`${uid}-result-json`}>
+                    <TextArea id={`${uid}-result-json`} value={pastedResult} onChange={event => setPastedResult(event.target.value)} className="min-h-28 font-mono text-xs" />
                   </Field>
                   <div><Button type="button" onClick={() => act('manual-result', { result: pastedResult }, () => setPastedResult(''))} disabled={busy || pastedResult.trim() === ''}>Record result</Button></div>
                 </div>
@@ -230,7 +282,7 @@ export function SessionWorkspace({
           </div>
 
           <DecisionCards
-            cards={decisions}
+            cards={besideMode ? [] : decisions}
             taskId={task.id}
             onSetUpImplementation={() => {
               setStarting(true);
@@ -258,9 +310,9 @@ export function SessionWorkspace({
                   void act('messages', { text: message }, () => setMessage(''));
                 }}
               >
-                <Field label="Message Claude" htmlFor="session-message">
+                <Field label="Message Claude" htmlFor={`${uid}-message`}>
                   <TextArea
-                    id="session-message"
+                    id={`${uid}-message`}
                     value={message}
                     onChange={event => setMessage(event.target.value)}
                     onKeyDown={event => submitOnModEnter(event, () => event.currentTarget.form?.requestSubmit())}
@@ -289,9 +341,9 @@ export function SessionWorkspace({
                   <Button type="button" variant="outline" size="sm" onClick={() => copy(lastTurn.prompt, 'Prompt copied.')}>Copy prompt</Button>
                   {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
                 </div>
-                <Field label="Paste the reply" htmlFor="session-reply">
+                <Field label="Paste the reply" htmlFor={`${uid}-reply`}>
                   <TextArea
-                    id="session-reply"
+                    id={`${uid}-reply`}
                     value={reply}
                     onChange={event => setReply(event.target.value)}
                     onKeyDown={event => submitOnModEnter(event, () => { if (reply.trim() && !busy) void act('reply', { reply }, () => setReply('')); })}
@@ -314,9 +366,9 @@ export function SessionWorkspace({
                   void act('messages', { text: message }, () => setMessage(''));
                 }}
               >
-                <Field label="Next prompt" htmlFor="session-message">
+                <Field label="Next prompt" htmlFor={`${uid}-message`}>
                   <TextArea
-                    id="session-message"
+                    id={`${uid}-message`}
                     value={message}
                     onChange={event => setMessage(event.target.value)}
                     onKeyDown={event => submitOnModEnter(event, () => event.currentTarget.form?.requestSubmit())}

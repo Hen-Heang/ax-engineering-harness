@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Button } from '@ax-harness/reference/components/ui/button';
@@ -24,6 +24,7 @@ const SECTIONS: [keyof NonNullable<SessionRecord['result']>, string][] = [
 
 export function SessionResult({ session, task }: { session: SessionRecord; task: TaskRecord }) {
   const router = useRouter();
+  const headingId = useId();
   const result = session.result;
   const existing = new Set(task.acceptanceChecks.map(check => check.text.trim().toLowerCase()));
   const proposed = result?.proposedChecks.filter(text => !existing.has(text.trim().toLowerCase())) ?? [];
@@ -34,8 +35,8 @@ export function SessionResult({ session, task }: { session: SessionRecord; task:
 
   if (!result) {
     return (
-      <section aria-labelledby="result-heading" className="grid gap-2">
-        <h2 id="result-heading" className="text-sm font-semibold">Result</h2>
+      <section aria-labelledby={headingId} className="grid gap-2">
+        <h2 id={headingId} className="text-sm font-semibold">Result</h2>
         <p className="text-sm text-muted-foreground">
           No structured result yet. {session.provider === 'manual' ? 'Paste one below the conversation.' : 'Ask for one when the conversation has what you need.'}
         </p>
@@ -64,9 +65,9 @@ export function SessionResult({ session, task }: { session: SessionRecord; task:
   }
 
   return (
-    <section aria-labelledby="result-heading" className="grid gap-3">
+    <section aria-labelledby={headingId} className="grid gap-3">
       <div>
-        <h2 id="result-heading" className="text-sm font-semibold">Result</h2>
+        <h2 id={headingId} className="text-sm font-semibold">Result</h2>
         <p className="text-xs text-muted-foreground">
           The assistant’s own summary, {new Date(result.producedAt).toLocaleString()}. Unverified claims: nothing here has been checked by a run.
         </p>

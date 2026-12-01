@@ -147,7 +147,10 @@ export function Conversation({
   history,
   liveEvents,
   streaming,
+  label = 'Conversation',
 }: {
+  /** The list's accessible name; two conversations on one page need different ones. */
+  label?: string;
   session: SessionRecord;
   history: TurnHistory[];
   liveEvents: SessionEvent[];
@@ -157,7 +160,7 @@ export function Conversation({
   const assistant = session.provider === 'manual' ? 'Reply' : 'Claude';
   if (session.turns.length === 0) return <p className="text-sm text-muted-foreground">No turns yet.</p>;
   return (
-    <ol className="grid gap-4" aria-label="Conversation">
+    <ol className="grid gap-4" aria-label={label}>
       {session.turns.map(turn => {
         const running = turn.status === 'running';
         const events = running ? liveEvents : byTurn.get(turn.index)?.events ?? [];

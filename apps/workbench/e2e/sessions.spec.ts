@@ -386,3 +386,58 @@ test('the Prompt Library searches, filters, previews against a task, and starts 
   await expect(composer.getByRole('button', { name: 'Browse templates' })).toBeFocused();
   expect(await axe(page), 'home with the template browser').toEqual([]);
 });
+
+test('split view keeps two sessions side by side, each with its own conversation and composer', async ({ page }) => {
+  const headers = { origin: ORIGIN };
+  const manual = async (taskId: string, prompt: string) => {
+    const created = await page.request.post('/api/sessions', { headers, data: { taskId, provider: 'manual', templateId: 'investigate', prompt } });
+    expect(created.status(), await created.text()).toBe(201);
+    return ((await created.json()) as { session: { id: string } }).session.id;
+  };
+  const { task: work } = await seed(page, 'Split service', { task: { title: 'Split main task' } });
+  const { task: review } = await seed(page, 'Split review service', { task: { title: 'Split review task' } });
+  const main = await manual(work!.id, 'Implement the change.');
+  expect((await page.request.post(`/api/sessions/${main}/reply`, { headers, data: { reply: 'Main reply recorded.' } })).status()).toBe(202);
+  const other = await manual(review!.id, 'Review the change independently.');
+
+  await page.goto(`/tasks/${work!.id}?session=${main}`);
+  await page.getByLabel('Open beside').selectOption(other);
+  await expect(page).toHaveURL(new RegExp(`\\?session=${main}&beside=${other}$`));
+
+  // With the task panel open there is no room for both at 1440 px, and the page says so.
+  await expect(page.getByText(/there is not room to show both here/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'open it on its own' })).toHaveAttribute('href', `/tasks/${review!.id}?session=${other}`);
+  await page.getByRole('button', { name: 'Hide task panel' }).click();
+
+  const besidePane = page.getByRole('region', { name: 'Session beside' });
+  await expect(besidePane).toBeVisible();
+  await expect(besidePane.getByRole('heading', { name: 'Beside: Split review task' })).toBeVisible();
+  const mainPane = page.getByRole('region', { name: 'AI sessions' });
+  const mainList = mainPane.getByRole('list', { name: 'Conversation', exact: true });
+  const besideList = besidePane.getByRole('list', { name: 'Conversation beside' });
+  await expect(mainList).toContainText('Main reply recorded.');
+  await expect(besideList).toContainText('Review the change independently.');
+  const mainBox = (await mainList.boundingBox())!;
+  const besideBox = (await besideList.boundingBox())!;
+  expect(besideBox.x, 'the panes sit side by side').toBeGreaterThan(mainBox.x + mainBox.width - 1);
+
+  // Each pane has its own composer and draft; acting in one leaves the other alone.
+  await mainPane.getByLabel('Next prompt').fill('A draft in the main pane');
+  await besidePane.getByLabel('Paste the reply').fill('Review: one blocking finding.');
+  await besidePane.getByRole('button', { name: 'Record reply' }).click();
+  await expect(besideList).toContainText('Review: one blocking finding.');
+  await expect(mainPane.getByLabel('Next prompt')).toHaveValue('A draft in the main pane');
+  await expect(mainList).not.toContainText('Review: one blocking finding.');
+  expect(await axe(page), 'task page in split view').toEqual([]);
+
+  // Closing the second session leaves the main one as it was.
+  await besidePane.getByRole('button', { name: 'Close this session' }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${work!.id}\\?session=${main}$`));
+  await expect(besidePane).toHaveCount(0);
+  await expect(mainPane.getByLabel('Next prompt')).toHaveValue('A draft in the main pane');
+
+  // A session that does not exist is not shown.
+  await page.goto(`/tasks/${work!.id}?session=${main}&beside=session-0000000000`);
+  await expect(page.getByRole('region', { name: 'Session beside' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show task panel' }).click();
+});

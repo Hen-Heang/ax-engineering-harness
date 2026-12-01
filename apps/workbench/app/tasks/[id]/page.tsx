@@ -16,6 +16,8 @@ import { TaskHandoff } from '@/components/task-handoff';
 import { TaskInspector } from '@/components/task-inspector';
 import { decisionCards, needsReviewState } from '@/lib/decision-cards';
 import { reviewState } from '@/lib/server/task-review';
+import { sessionStatusLabel } from '@/lib/workspace-tree';
+import { cn } from '@ax-harness/reference/lib/utils';
 import { qualityPlanView } from '@/lib/server/quality-run';
 import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
 import { formatWhen } from '@/lib/format';
@@ -30,7 +32,7 @@ export const metadata: Metadata = { title: 'Task' };
  * at the foot of the conversation, and the engineering record (context, changes,
  * evidence, handoff) in a side panel that can be resized and put away.
  */
-export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ session?: string | string[] }> }) {
+export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ session?: string | string[]; beside?: string | string[] }> }) {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
@@ -67,13 +69,46 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
     templateSummaries(),
     providerStatus(),
   ]);
-  const requested = (await searchParams).session;
+  const query = await searchParams;
+  const requested = query.session;
   const chosenId = typeof requested === 'string' && taskSessions.some(item => item.id === requested) ? requested : taskSessions[0]?.id;
   let initial = null;
   if (chosenId) {
     const loaded = await manager.load(chosenId);
     if (loaded.ok) initial = { session: loaded.value, history: await manager.history(loaded.value), live: manager.isLive(chosenId) };
   }
+
+  // Split view: a second existing session beside this one, from any task. It is loaded
+  // like the main one; a session that no longer exists is simply not shown.
+  const { sessions: everySession } = await store().listSessions();
+  const titleOf = new Map((await store().listTasks()).tasks.map(item => [item.id, item.title]));
+  const templateTitle = new Map(templates.map(template => [template.id, template.title]));
+  const besideOptions = everySession
+    .filter(item => item.id !== chosenId && titleOf.has(item.taskId))
+    .slice(0, 30)
+    .map(item => ({
+      id: item.id,
+      label: `${titleOf.get(item.taskId)} · ${item.template ? templateTitle.get(item.template.id) ?? item.template.id : item.provider === 'manual' ? 'Manual' : 'Claude Code'} · ${sessionStatusLabel(item)}`,
+    }));
+  const besideRequested = typeof query.beside === 'string' && query.beside !== chosenId ? query.beside : null;
+  let besidePane = null;
+  if (besideRequested) {
+    const loaded = await manager.load(besideRequested);
+    const owner = loaded.ok ? await store().getTask(loaded.value.taskId) : null;
+    if (loaded.ok && owner?.ok) {
+      besidePane = {
+        task: owner.value,
+        sessions: (await store().listSessions({ taskId: owner.value.id })).sessions,
+        initial: { session: loaded.value, history: await manager.history(loaded.value), live: manager.isLive(besideRequested) },
+      };
+    }
+  }
+  const besideProps = {
+    current: besidePane ? besideRequested : null,
+    options: besideOptions,
+    mainPath: `/tasks/${task.id}`,
+    mainSession: chosenId ?? null,
+  };
 
   // The decisions this task waits on. The review state reads Git, so only the phases
   // whose cards use it read it.
@@ -108,8 +143,10 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
         actions={<><StatusBadge status={task.status} /><ContextToggle controls="task-panel" /></>}
       />
       <div className="flex min-w-0 flex-1 flex-col xl:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col px-4 pt-6 lg:px-6">
-          <div className="mx-auto grid w-full max-w-3xl flex-1 grid-cols-1 content-start gap-6">
+        <div className="@container flex min-w-0 flex-1 flex-col px-4 pt-6 lg:px-6">
+          {/* Two sessions sit side by side only when this column has room for both. */}
+          <div className={cn('mx-auto grid w-full flex-1 grid-cols-1 content-start gap-6', besidePane ? 'max-w-3xl @[56rem]:max-w-none @[56rem]:grid-cols-2 @[56rem]:items-start' : 'max-w-3xl')}>
+          <div className="grid min-w-0 grid-cols-1 content-start gap-6">
             <header className="grid grid-cols-1 gap-1">
               <h1 className="text-xl font-semibold tracking-tight break-words">{task.title}</h1>
               <p className="text-xs text-muted-foreground">
@@ -154,7 +191,30 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               initial={initial}
               resultSchema={RESULT_OUTPUT_SCHEMA}
               decisions={decisions}
+              beside={besideProps}
             />
+          </div>
+          {besidePane ? (
+            <>
+              <section aria-label="Session beside" className="hidden min-w-0 content-start rounded-lg border p-4 @[56rem]:sticky @[56rem]:top-0 @[56rem]:grid @[56rem]:max-h-dvh @[56rem]:overflow-y-auto">
+                <SessionWorkspace
+                  key={besideRequested}
+                  pane="beside"
+                  task={besidePane.task}
+                  sessions={besidePane.sessions}
+                  templates={templates}
+                  providers={providers}
+                  initial={besidePane.initial}
+                  resultSchema={RESULT_OUTPUT_SCHEMA}
+                  beside={besideProps}
+                />
+              </section>
+              <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground @[56rem]:hidden">
+                A second session is open beside this one, but there is not room to show both here. Widen the window or hide the task panel, or{' '}
+                <a href={`/tasks/${besidePane.task.id}?session=${besideRequested}`} className="font-medium text-foreground underline">open it on its own</a>.
+              </p>
+            </>
+          ) : null}
           </div>
         </div>
 
