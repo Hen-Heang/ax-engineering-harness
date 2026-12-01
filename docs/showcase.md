@@ -197,4 +197,37 @@ status, even a skipped one, means a project is still connected:
 
 From `bf9eac4` on, no Vercel project builds this repository. What the owner changed in
 Vercel or GitHub to achieve this was not inspected; the connector used for the check
-could not see these projects. The live site still returned 200 throughout.
+could not see these projects. The live site returned 200 when checked at 02:29 UTC; it
+was not checked again until the third publication, by which time the custom domain had
+been detached (see below).
+
+## Third publication (2026-12-01)
+
+Authorised by the owner. The first attempt, from `main` at `5d808ce`, passed the new
+source check and then stopped with `spawnSync vercel ENOENT` before linking or uploading
+anything: the script could not start the Windows `vercel.cmd`. That was fixed in
+[#27](https://github.com/Hen-Heang/ax-engineering-harness/pull/27).
+
+Built from `main` at `4ed7949` (equal to `origin/main`, clean tree): 336 files, manifest
+SHA-256 `10689b017119bca65ce454ed94ee627fb516f1b5d2beee1190a2906570da1060`. The 12 unit
+and artifact tests and the browser suite (53 passed, 2 skipped) passed on those files.
+`npx -p vercel@latest npm run showcase:publish` (Vercel CLI 68.0.0) printed
+`Source: main @ 4ed7949…`, removed the `.env.local` and `.gitignore` that linking wrote
+into `out/`, and created production deployment `dpl_D5i2dXeioUKrPc6iqz2La8tJDsTu` with
+`sourceCommit` and `sourceBranch` metadata. The previous production deployment,
+`dpl_DZGSXomFcXBTeQK6GYCV3RdbQwn7`, is the rollback target.
+
+`axweft-showcase.vercel.app` served it at once, but the custom domain returned 404
+`DEPLOYMENT_NOT_FOUND`: `ax-engineering-harness.henheang.site` was no longer attached to
+any project (`vercel domains inspect henheang.site` listed it nowhere), most likely lost
+in the clean-up of the Git-connected projects; how exactly was not established. With the
+owner's approval it was re-attached with
+`vercel domains add ax-engineering-harness.henheang.site axweft-showcase`, needing no DNS
+change.
+
+Checked on both the custom domain and `axweft-showcase.vercel.app`: the six product and
+reference entry pages return 200 over HTTPS with HSTS; `/.env.local`, `/.vercel/*`,
+`/engineering/`, `/api/` and an unknown path return 404; 335 of 336 files are
+byte-identical to the export, the exception again being the runtime chunk Vercel appends
+its Toolbar loader to. The browser suite was not run against the live URLs, because its
+configuration targets only a local server.
