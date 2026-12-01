@@ -117,7 +117,7 @@ test('copy buttons put the exact commands on the clipboard', async ({ page, cont
   await page.getByRole('button', { name: 'Copy: Commands to install and start Axweft' }).click();
   await expect(page.getByRole('button', { name: 'Copy: Commands to install and start Axweft' })).toContainText('Copied');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe('git clone https://github.com/Hen-Heang/ax-engineering-harness.git\ncd ax-engineering-harness\nnpm ci\nnpm run axweft');
+  expect(copied.replace(/\r\n/g, '\n')).toBe('git clone https://github.com/Hen-Heang/ax-engineering-harness.git\ncd ax-engineering-harness\nnpm ci\nnpm run axweft');
 });
 
 test('the theme follows the system until chosen, persists, and applies before first paint', async ({ page }) => {

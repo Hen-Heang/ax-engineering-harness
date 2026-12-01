@@ -230,7 +230,8 @@ export async function readRepositoryState(
   if (options.explicitDefault) evidence.push({ source: 'explicit', name: options.explicitDefault });
 
   const statusResult = await git.run({ op: 'status' });
-  const changes = statusResult.status === 'succeeded' ? parseStatus(statusResult.stdout) : [];
+  const statusRead = statusResult.status === 'succeeded' && !statusResult.outputTruncated;
+  const changes = statusRead ? parseStatus(statusResult.stdout) : [];
   const counts: Record<ChangeKind, number> = {
     modified: 0, added: 0, deleted: 0, untracked: 0, conflicted: 0, 'type-changed': 0,
   };
@@ -253,7 +254,7 @@ export async function readRepositoryState(
     remotes,
     remote,
     defaultBranch: resolveDefaultBranch(evidence),
-    statusRead: statusResult.status === 'succeeded',
+    statusRead,
     changes,
     counts,
     inProgress,

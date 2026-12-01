@@ -1,0 +1,191 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+
+interface ChangeEntry {
+  path: string;
+  kind: string;
+  index: string;
+  worktree: string;
+  staged: boolean;
+}
+
+interface DiffPart {
+  text: string;
+  binary: boolean;
+  truncated: boolean;
+}
+
+interface FileDiff {
+  path: string;
+  staged: DiffPart | null;
+  unstaged: DiffPart | null;
+  untracked: DiffPart | null;
+  unavailable: string | null;
+}
+
+interface Snapshot {
+  branch: string | null;
+  head: string | null;
+  changes: ChangeEntry[];
+  hasMore: boolean;
+  diff: FileDiff | null;
+}
+
+async function loadChanges(taskId: string, file?: string): Promise<Snapshot> {
+  const query = file ? `?file=${encodeURIComponent(file)}` : '';
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/changes${query}`, { cache: 'no-store' });
+  const body = await response.json() as Snapshot | { error?: string };
+  if (!response.ok) {
+    const reason = 'error' in body && body.error ? body.error : '';
+    const messages: Record<string, string> = {
+      'root-unavailable': 'The registered project folder is missing or has changed. Review its registration before reading changes.',
+      'not-a-repository': 'The registered folder is not a Git repository.',
+      'repository-root-mismatch': 'The registered folder contains a different Git repository root. Changes are unavailable.',
+      'status-unavailable': 'Git could not read the repository status.',
+      'file-not-changed': 'That file no longer appears as changed. Refresh the repository status.',
+      'diff-unavailable': 'Git could not read this file diff.',
+    };
+    throw new Error((messages[reason] ?? reason) || `Request failed (${response.status})`);
+  }
+  return body as Snapshot;
+}
+
+function DiffSection({ title, diff }: { title: string; diff: DiffPart | null }) {
+  if (!diff) return null;
+  if (diff.binary) {
+    return <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">{title}: binary file; text diff is unavailable.</p>;
+  }
+  if (!diff.text && !diff.truncated) return null;
+  const lines = diff.text.split('\n');
+
+  return (
+    <section className="min-w-0" aria-label={`${title} diff`}>
+      <h4 className="mb-2 text-xs font-semibold text-muted-foreground">{title}</h4>
+      {diff.truncated ? <p className="mb-2 text-xs text-muted-foreground">Diff output reached the 128 KiB limit and is truncated.</p> : null}
+      <pre className="max-w-full overflow-x-auto rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed"><code>{lines.map((line, index) => (
+        <span
+          key={index}
+          className={line.startsWith('+++') || line.startsWith('---') || line.startsWith('diff ') ? 'text-muted-foreground' : line.startsWith('+') ? 'bg-green-500/10 text-green-700 dark:text-green-300' : line.startsWith('-') ? 'bg-red-500/10 text-red-700 dark:text-red-300' : undefined}
+        >{line}{index < lines.length - 1 ? '\n' : ''}</span>
+      ))}</code></pre>
+    </section>
+  );
+}
+
+export function TaskChanges({ taskId }: { taskId: string }) {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+
+  async function refresh(path = selected ?? undefined) {
+    const request = ++requestSequence.current;
+    setLoading(true);
+    setError(null);
+    if (path) setSnapshot(current => current ? { ...current, diff: null } : current);
+    try {
+      const next = await loadChanges(taskId, path);
+      if (request !== requestSequence.current) return;
+      setSnapshot(next);
+      if (path && !next.diff) setSelected(null);
+    } catch (cause) {
+      if (request !== requestSequence.current) return;
+      // A selected file may have been committed or reverted since the previous read.
+      if (path) {
+        setSelected(null);
+        try {
+          const fallback = await loadChanges(taskId);
+          if (request === requestSequence.current) setSnapshot(fallback);
+          return;
+        } catch (fallbackCause) {
+          if (request === requestSequence.current) setError(fallbackCause instanceof Error ? fallbackCause.message : 'Unable to read repository changes.');
+        }
+      } else {
+        if (request === requestSequence.current) setError(cause instanceof Error ? cause.message : 'Unable to read repository changes.');
+      }
+    } finally {
+      if (request === requestSequence.current) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const request = ++requestSequence.current;
+    loadChanges(taskId).then(value => { if (request === requestSequence.current) setSnapshot(value); })
+      .catch(cause => { if (request === requestSequence.current) setError(cause instanceof Error ? cause.message : 'Unable to read repository changes.'); })
+      .finally(() => { if (request === requestSequence.current) setLoading(false); });
+    return () => { if (request === requestSequence.current) requestSequence.current += 1; };
+  }, [taskId]);
+
+  const visible = (snapshot?.changes ?? []).filter(change => change.path.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
+
+  return (
+    <section aria-labelledby="task-changes-heading" className="grid min-w-0 gap-4 border-t pt-6">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="task-changes-heading" className="text-sm font-semibold">Changes</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Read-only Git snapshot{snapshot?.branch ? ` · ${snapshot.branch}` : ''}{snapshot?.head ? ` · ${snapshot.head.slice(0, 8)}` : ''}
+          </p>
+        </div>
+        <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-md border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
+          Refresh
+        </button>
+      </div>
+
+      <p className="text-xs text-muted-foreground">This is the current repository state; changes may predate this task and are not attributed to Axweft. Axweft only reads Git status and the selected file diff. It does not stage, switch, reset, or modify repository files.</p>
+      {error ? <p role="status" className="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</p> : null}
+      {loading && !snapshot ? <p role="status" className="text-sm text-muted-foreground">Reading repository status…</p> : null}
+
+      {snapshot ? (
+        <>
+          <div className="grid min-w-0 gap-3">
+            <label className="grid gap-1 text-xs font-medium" htmlFor={`change-search-${taskId}`}>
+              Find a changed file
+              <input id={`change-search-${taskId}`} value={filter} onChange={event => setFilter(event.target.value)} placeholder="Filter paths" className="min-h-9 min-w-0 rounded-md border bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            </label>
+            {snapshot.changes.length === 0 ? (
+              <p className="rounded-lg border px-3 py-4 text-sm text-muted-foreground">No visible working-tree changes.</p>
+            ) : (
+              <ul aria-label="Changed files" className="grid min-w-0 gap-1 rounded-lg border p-1">
+                {visible.map(change => (
+                  <li key={change.path} className="min-w-0">
+                    <button
+                      type="button"
+                      aria-pressed={selected === change.path}
+                      onClick={() => { setSelected(change.path); void refresh(change.path); }}
+                      className="flex min-h-10 w-full min-w-0 items-start justify-between gap-3 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                    >
+                      <span className="min-w-0 break-all font-mono text-xs">{change.path}</span>
+                      <span className="shrink-0 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">{change.kind}{change.staged ? ' · staged' : ''}</span>
+                    </button>
+                  </li>
+                ))}
+                {visible.length === 0 ? <li className="px-3 py-2 text-sm text-muted-foreground">No paths match this search.</li> : null}
+              </ul>
+            )}
+            {snapshot.hasMore ? <p className="text-xs text-muted-foreground">Showing the first 200 changed paths.</p> : null}
+          </div>
+
+          {selected ? (
+            <div className="grid min-w-0 gap-4 rounded-lg border p-3 sm:p-4">
+              <h3 className="break-all font-mono text-xs font-semibold">{selected}</h3>
+              {!snapshot.diff ? <p role="status" className="text-sm text-muted-foreground">{loading ? 'Loading diff…' : 'Select this path again to read its diff.'}</p> : null}
+              {snapshot.diff?.unavailable ? <p role="status" className="text-sm text-muted-foreground">Diff unavailable: {snapshot.diff.unavailable}.</p> : null}
+              {snapshot.diff ? <>
+                <DiffSection title="Staged" diff={snapshot.diff.staged} />
+                <DiffSection title="Unstaged" diff={snapshot.diff.unstaged} />
+                <DiffSection title="Untracked" diff={snapshot.diff.untracked} />
+                {!snapshot.diff.staged && !snapshot.diff.unstaged && !snapshot.diff.untracked ? <p className="text-sm text-muted-foreground">No text diff is available for this change.</p> : null}
+              </> : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}

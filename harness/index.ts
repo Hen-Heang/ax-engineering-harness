@@ -171,8 +171,10 @@ export type { GitMutation, GitOperation, GitQuery } from './core/git/argv.js';
 export { gitClient } from './core/git/client.js';
 export type { GitClient, GitClientOptions } from './core/git/client.js';
 export {
-  commitSnapshot, describeRemoteUrl, parseStatus, readRepositoryState, resolveDefaultBranch,
+  commitSnapshot, describeRemoteUrl, isHarnessRecord, parseStatus, readRepositoryState, resolveDefaultBranch,
 } from './core/git/state.js';
+export { MAX_FILE_DIFF_BYTES, readGitFileDiff } from './core/git/diff.js';
+export type { GitDiffPart, GitFileDiff } from './core/git/diff.js';
 export type {
   ChangeKind, DefaultBranch, DefaultBranchSource, GitChange, GitRepositoryState, InProgress, RemoteState,
   RepositoryRead,

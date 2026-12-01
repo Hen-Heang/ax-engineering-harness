@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/page';
 import { PhaseStepper } from '@/components/phase-stepper';
 import { TaskContext, type LifecycleContext } from '@/components/task-context';
 import { TaskDetails } from '@/components/task-editor';
+import { TaskChanges } from '@/components/task-changes';
 import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
 import { formatWhen } from '@/lib/format';
 import { stackEvidence } from '@/lib/server/evidence';
@@ -118,6 +119,8 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               initial={initial}
               resultSchema={RESULT_OUTPUT_SCHEMA}
             />
+
+            <TaskChanges key={task.id} taskId={task.id} />
 
             <section aria-labelledby="context-inline-heading" className="grid grid-cols-1 gap-4 border-t pt-6 xl:hidden">
               <h2 id="context-inline-heading" className="text-sm font-semibold">Context</h2>

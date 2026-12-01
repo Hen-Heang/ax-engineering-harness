@@ -25,6 +25,8 @@ export type GitQuery =
   | { op: 'remote-mirror'; remote: string }
   | { op: 'status' }
   | { op: 'staged' }
+  | { op: 'diff'; path: string; cached?: boolean }
+  | { op: 'diff-untracked'; path: string }
   | { op: 'branch-sha'; branch: string }
   | { op: 'check-ref-format'; branch: string }
   | { op: 'remote-branch'; remote: string; branch: string }
@@ -93,6 +95,14 @@ export function gitArgv(operation: GitOperation): string[] {
       return [...GLOBAL, 'config', '--get', `remote.${remote(operation.remote)}.mirror`];
     case 'status': return [...GLOBAL, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'];
     case 'staged': return [...GLOBAL, 'diff', '--cached', '--name-only', '-z', '--no-renames'];
+    case 'diff': return [
+      ...GLOBAL, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--unified=3',
+      ...(operation.cached ? ['--cached'] : []), '--', path(operation.path),
+    ];
+    case 'diff-untracked': return [
+      ...GLOBAL, 'diff', '--no-index', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--unified=3',
+      '--', '/dev/null', path(operation.path),
+    ];
     case 'branch-sha':
       return [...GLOBAL, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch(operation.branch)}^{commit}`];
     case 'check-ref-format': return [...GLOBAL, 'check-ref-format', '--branch', branch(operation.branch)];
