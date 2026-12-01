@@ -233,6 +233,13 @@ test('a manual session: copy out, paste the reply and the result back', async ({
   }));
   await page.getByRole('button', { name: 'Record result' }).click();
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('Manual goal');
+
+  // In the evidence, the result stays the assistant's claim and creates no gate result.
+  const claims = page.getByRole('region', { name: 'What the assistant reported' });
+  await expect(claims).toContainText('Reported by the assistant · unverified');
+  await expect(claims).toContainText('Nothing run');
+  await expect(claims).toContainText(/Source: Structured result of a manual session/);
+  await expect(page.getByRole('region', { name: 'Quality gates: not run' })).toContainText('every one is unrun');
 });
 
 test('a reply renders as Markdown, and its HTML and links stay inert', async ({ page, context }) => {

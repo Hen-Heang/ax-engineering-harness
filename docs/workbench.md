@@ -79,6 +79,31 @@ development server through the same launcher.
      the Evidence tab, where runs are authorised and the decision is made.
    There is no card for tool permissions inside an assistant: Axweft does not enforce
    them.
+
+   Beside them, **Evidence** cards summarise the task's technical record. Each card
+   names its source and is marked as one of three kinds: *observed by Axweft*,
+   *reported by the assistant · unverified*, or *recorded by you*:
+   - **Changed files**: observed. This comes from Git status, read when the page loads.
+     It shows the branch and HEAD, and when there is a baseline it leaves out files
+     unchanged since then. It links to Changes.
+   - **Quality gates**: observed. This is the attached run's outcome for each gate,
+     exactly as recorded (passed, failed, timed out, could not run, unavailable, not
+     run). It also says whether the run still matches the working tree. Without a run,
+     every gate is shown as not run.
+   - **Acceptance checklist**: each check shows its own source. A check linked to a gate
+     takes that gate's result from a current run, while a check you marked by hand says
+     so. Blockers appear here unless a decision card already lists them.
+   - **Review findings**: the findings you recorded, with open ones first and the most
+     severe at the top.
+   - **What the assistant reported**: the newest structured result's state, the files
+     it claims it changed, the checks it says it ran, and the blockers it reported.
+     These are kept apart from everything observed. Claimed files are compared with Git
+     only to say how many do not appear as changed; a claimed test run never becomes a
+     gate result.
+   - **Ready to hand off**: appears once the task reaches Handoff or is accepted, and
+     opens the Handoff tab.
+   A task with no record of any work shows no evidence cards. Axweft keeps no
+   screenshot or artifact records, so there is no card for them.
 6. **Implement (V0.4).** In the Implement phase, a new session is an
    **Implementation** session by default. It is always manual: Axweft never starts
    Claude Code with `acceptEdits` or a bypass, so Claude Code is not offered. Tick
@@ -442,6 +467,10 @@ turn; nothing loops, retries or runs in the background.
   final status is *incomplete* even when every command passed. Acceptance is decided
   per check, not by the run's final status.
 - The baseline is one per task; recording a new one replaces it.
+- Tests run only as quality gates, either from the Evidence tab or with
+  `ax quality --execute` followed by attaching the run. Evidence cards read only
+  recorded runs. Test output from elsewhere (a CI log, or tests the assistant says it
+  ran) is not imported.
 - Findings are records in the data home, not comments in the code, and are not
   anchored to diff hunks: a line number is what you typed.
 - Codex is not integrated yet. Use a manual session.

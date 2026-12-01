@@ -6,8 +6,8 @@ import { ArrowRight, Undo2 } from 'lucide-react';
 import { Button } from '@ax-harness/reference/components/ui/button';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { FormError } from '@/components/fields';
-import { CONTEXT_KEY, INSPECTOR_TAB_KEY, setPreference } from '@/components/shell/preferences';
 import { send } from '@/lib/client/api';
+import { openInspectorTab } from '@/lib/client/inspector';
 import type { DecisionCard, ScopeFacts } from '@/lib/decision-cards';
 import { formatWhen } from '@/lib/format';
 
@@ -20,15 +20,7 @@ import { formatWhen } from '@/lib/format';
  * and the decision are made. A card never records a decision by itself.
  */
 
-function openEvidence() {
-  setPreference(INSPECTOR_TAB_KEY, 'evidence');
-  setPreference(CONTEXT_KEY, 'open');
-  delete document.documentElement.dataset['context'];
-  const panel = document.getElementById('task-panel');
-  panel?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  // Let the tab render, then put focus on it so the person lands where they act.
-  window.setTimeout(() => panel?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(), 50);
-}
+const openEvidence = () => openInspectorTab('evidence');
 
 function Card({
   title, state, tone, children, actions,

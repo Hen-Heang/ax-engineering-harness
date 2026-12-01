@@ -287,6 +287,25 @@ test('an approved implementation is compared with its baseline, verified, accept
   await reviewPanel.getByRole('button', { name: 'Accept' }).click();
   await expect(reviewPanel.getByText(/Accepted on .* every check verified by a recorded run/)).toBeVisible();
 
+  // The conversation's evidence cards: each observed, each naming its source.
+  await page.reload();
+  const evidence = page.getByRole('region', { name: 'Evidence', exact: true });
+  const changed = evidence.getByRole('region', { name: 'Changed files' });
+  await expect(changed).toContainText('Observed by Axweft');
+  await expect(changed.getByRole('list', { name: 'Changed files' })).toContainText('ok.txt');
+  await expect(changed).toContainText('Source: Git status of V04 flow, branch main');
+  await expect(changed).toContainText('compared with the baseline recorded at approval');
+  // The manual gates did not run, so the run is incomplete, not a pass.
+  const gates = evidence.getByRole('region', { name: 'Quality gates: incomplete' });
+  const gateList = gates.getByRole('list', { name: 'Gate results' });
+  await expect(gateList).toContainText(/Unit tests\s*Passed/);
+  await expect(gateList).toContainText(/Human approval\s*Not run/);
+  await expect(gates).toContainText(/Source: Quality run run-[0-9a-f-]{36} · run from Axweft/);
+  await expect(evidence.getByRole('region', { name: 'Acceptance checklist' })).toContainText('Observed: gate Unit tests');
+  await evidence.getByRole('region', { name: 'Ready to hand off' }).getByRole('button', { name: 'Open Handoff' }).click();
+  await expect(page.getByRole('tab', { name: 'Handoff' })).toBeFocused();
+  expect(await axe(page), 'task page with evidence cards').toEqual([]);
+
   await taskTab(page, 'Handoff');
   const handoffPanel = page.getByRole('region', { name: 'Handoff' });
   await handoffPanel.getByRole('button', { name: 'Prepare handoff' }).click();
