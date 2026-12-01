@@ -13,6 +13,7 @@ import { TaskChanges } from '@/components/task-changes';
 import { TaskVerification } from '@/components/task-verification';
 import { TaskAcceptance } from '@/components/task-acceptance';
 import { TaskHandoff } from '@/components/task-handoff';
+import { TaskInspector } from '@/components/task-inspector';
 import { qualityPlanView } from '@/lib/server/quality-run';
 import { CheckState, checkTally, StatusBadge } from '@/components/task-summary';
 import { formatWhen } from '@/lib/format';
@@ -23,8 +24,9 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Task' };
 
 /**
- * The task workspace: the task in the centre, what to do next at the top, and the
- * secondary facts in a panel that can be put away.
+ * The task workspace: the task and its conversation in the centre, with the composer
+ * at the foot of the conversation, and the engineering record (context, changes,
+ * evidence, handoff) in a side panel that can be resized and put away.
  */
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ session?: string | string[] }> }) {
   const access = await pageAccess();
@@ -71,16 +73,25 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
     if (loaded.ok) initial = { session: loaded.value, history: await manager.history(loaded.value), live: manager.isLive(chosenId) };
   }
 
+  const evidencePanel = (
+    <div className="grid grid-cols-1 gap-6">
+      {project && plan ? <TaskVerification project={project} taskId={task.id} plan={plan} /> : null}
+      {project ? <TaskAcceptance taskId={task.id} gates={gates} /> : (
+        <p className="text-sm text-muted-foreground">The task’s project is no longer registered, so its checks cannot be verified here.</p>
+      )}
+    </div>
+  );
+
   return (
     <>
       <PageHeader
         crumbs={project ? [{ href: '/projects', label: 'Projects' }, { href: `/projects/${project.id}`, label: project.name }] : [{ href: '/tasks', label: 'Tasks' }]}
         current={task.title}
-        actions={<><StatusBadge status={task.status} /><ContextToggle controls="task-context" /></>}
+        actions={<><StatusBadge status={task.status} /><ContextToggle controls="task-panel" /></>}
       />
-      <div className="flex min-w-0 flex-1">
-        <div className="min-w-0 flex-1 px-4 py-6 lg:px-6">
-          <div className="mx-auto grid max-w-3xl grid-cols-1 gap-6">
+      <div className="flex min-w-0 flex-1 flex-col xl:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col px-4 pt-6 lg:px-6">
+          <div className="mx-auto grid w-full max-w-3xl flex-1 grid-cols-1 content-start gap-6">
             <header className="grid grid-cols-1 gap-1">
               <h1 className="text-xl font-semibold tracking-tight break-words">{task.title}</h1>
               <p className="text-xs text-muted-foreground">
@@ -125,27 +136,18 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
               initial={initial}
               resultSchema={RESULT_OUTPUT_SCHEMA}
             />
-
-            <TaskChanges key={task.id} taskId={task.id} />
-            {project && plan ? <TaskVerification project={project} taskId={task.id} plan={plan} /> : null}
-            {project ? <TaskAcceptance taskId={task.id} gates={gates} /> : null}
-            <TaskHandoff taskId={task.id} />
-
-            <section aria-labelledby="context-inline-heading" className="grid grid-cols-1 gap-4 border-t pt-6 xl:hidden">
-              <h2 id="context-inline-heading" className="text-sm font-semibold">Context</h2>
-              {context}
-            </section>
           </div>
         </div>
 
-        <aside
-          id="task-context"
-          aria-labelledby="context-heading"
-          className="sticky top-0 hidden h-dvh w-75 shrink-0 overflow-y-auto border-l bg-sidebar/40 px-5 py-6 xl:block context-closed:xl:hidden"
-        >
-          <h2 id="context-heading" className="mb-5 text-sm font-semibold">Context</h2>
-          {context}
-        </aside>
+        <TaskInspector
+          id="task-panel"
+          panels={[
+            { id: 'context', label: 'Context', content: context },
+            { id: 'changes', label: 'Changes', content: <TaskChanges key={task.id} taskId={task.id} /> },
+            { id: 'evidence', label: 'Evidence', content: evidencePanel },
+            { id: 'handoff', label: 'Handoff', content: <TaskHandoff taskId={task.id} /> },
+          ]}
+        />
       </div>
     </>
   );

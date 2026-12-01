@@ -1,0 +1,155 @@
+'use client';
+
+import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { cn } from '@ax-harness/reference/lib/utils';
+import {
+  INSPECTOR_TAB_KEY, INSPECTOR_WIDTH_KEY, INSPECTOR_WIDTH, setPreference, usePreference,
+} from '@/components/shell/preferences';
+
+/*
+ * The task page's side panel: the task's context and its engineering record (changes,
+ * evidence, handoff) beside the conversation, which stays the main surface. From 1280
+ * px it is a column on the right that can be resized and put away; below that it
+ * follows the conversation. It is rendered once in either case, and only the chosen
+ * tab is mounted, so a panel loads its data when it is opened and never twice.
+ *
+ * The tabs follow the ARIA tabs pattern: arrow keys, Home and End move between them
+ * and activate the tab. The chosen tab and the width are per-browser preferences.
+ */
+
+export interface InspectorPanel {
+  id: string;
+  label: string;
+  content: ReactNode;
+}
+
+function clampWidth(value: number): number {
+  return Math.min(INSPECTOR_WIDTH.max, Math.max(INSPECTOR_WIDTH.min, Math.round(value)));
+}
+
+function applyWidth(width: number) {
+  document.documentElement.style.setProperty('--inspector-width', `${width}px`);
+}
+
+export function TaskInspector({ id, panels }: { id: string; panels: InspectorPanel[] }) {
+  const stored = usePreference(INSPECTOR_TAB_KEY);
+  const active = panels.find(panel => panel.id === stored) ?? panels[0]!;
+  const storedWidth = Number(usePreference(INSPECTOR_WIDTH_KEY));
+  const width = Number.isFinite(storedWidth) && storedWidth > 0 ? clampWidth(storedWidth) : INSPECTOR_WIDTH.initial;
+  const base = useId();
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  function choose(index: number) {
+    const panel = panels[(index + panels.length) % panels.length]!;
+    setPreference(INSPECTOR_TAB_KEY, panel.id);
+    tabs.current[panels.indexOf(panel)]?.focus();
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const moves: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: panels.length - 1 };
+    const target = moves[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    choose(target);
+  }
+
+  function setWidth(next: number) {
+    const value = clampWidth(next);
+    applyWidth(value);
+    setPreference(INSPECTOR_WIDTH_KEY, String(value));
+  }
+
+  function onSeparatorKey(event: KeyboardEvent<HTMLDivElement>) {
+    // The panel sits on the right, so moving its edge left makes it wider.
+    const step = event.shiftKey ? 64 : 16;
+    const changes: Record<string, number> = {
+      ArrowLeft: width + step, ArrowRight: width - step, Home: INSPECTOR_WIDTH.max, End: INSPECTOR_WIDTH.min,
+    };
+    const next = changes[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setWidth(next);
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { startX: event.clientX, startWidth: width };
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return;
+    applyWidth(clampWidth(drag.current.startWidth + drag.current.startX - event.clientX));
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return;
+    const final = clampWidth(drag.current.startWidth + drag.current.startX - event.clientX);
+    drag.current = null;
+    setWidth(final);
+  }
+
+  return (
+    <aside
+      id={id}
+      aria-label="Task panel"
+      className="relative flex min-w-0 shrink-0 flex-col border-t bg-sidebar/30 xl:sticky xl:top-0 xl:h-dvh xl:w-(--inspector-width) xl:border-t-0 xl:border-l context-closed:xl:hidden"
+    >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize task panel"
+        aria-controls={id}
+        aria-valuemin={INSPECTOR_WIDTH.min}
+        aria-valuemax={INSPECTOR_WIDTH.max}
+        aria-valuenow={width}
+        tabIndex={0}
+        onKeyDown={onSeparatorKey}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => { drag.current = null; }}
+        className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-[3px] after:w-0.5 after:bg-transparent hover:after:bg-ring/60 focus-visible:after:bg-ring xl:block"
+      />
+      <div role="tablist" aria-label="Task panel" className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 pt-2 xl:px-4">
+        {panels.map((panel, index) => {
+          const selected = panel === active;
+          return (
+            <button
+              key={panel.id}
+              ref={element => { tabs.current[index] = element; }}
+              type="button"
+              role="tab"
+              id={`${base}-tab-${panel.id}`}
+              aria-selected={selected}
+              aria-controls={`${base}-panel-${panel.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => choose(index)}
+              onKeyDown={event => onTabKey(event, index)}
+              className={cn(
+                '-mb-px shrink-0 rounded-t-md border-b-2 px-2.5 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                selected ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {panel.label}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        role="tabpanel"
+        id={`${base}-panel-${active.id}`}
+        aria-labelledby={`${base}-tab-${active.id}`}
+        tabIndex={0}
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring xl:px-5',
+          // The panels were sections of the page, each opening with a rule; inside a tab the first one does not.
+          '[&>section]:border-t-0 [&>section]:pt-0 [&>div>section:first-child]:border-t-0 [&>div>section:first-child]:pt-0',
+        )}
+      >
+        {active.content}
+      </div>
+    </aside>
+  );
+}

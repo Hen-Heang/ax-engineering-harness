@@ -38,15 +38,26 @@ development server through the same launcher.
 
 ## Working on a task
 
-1. **Capture.** On the home page, paste the task text. The first line becomes the
-   task's name and the rest its details. A **Continue** link opens the task you
-   worked on last.
+1. **Describe and start.** On Home, type or paste the task: the first line becomes
+   its name and the rest its details. Choose the project and the kind of work
+   (Investigate, Plan, Review, Verify, Handoff), which only picks a suggested template
+   and never changes what the assistant may do. **Preview prompt** shows the exact
+   prompt, filled from the draft and the project, and it can be edited. **Start**
+   creates the task and its first session together; nothing is created before that,
+   so an abandoned draft leaves no task (its text stays in the browser tab until it
+   is used). **Create task only** skips the session. Implementation is not offered
+   here: it starts on the task page once the plan is approved. **Continue** and
+   **Recent conversations** reopen earlier work.
 2. **Start a session.** On the task page, choose an assistant and a template. The
    prompt is filled from the task and shown in full before anything is sent. A
    value the task does not have blocks sending; an empty one is sent as
    `(none recorded)`. You can edit the prompt, and the session records that you did.
 3. **Talk.** Claude Code's reply streams in. Tool calls fold into one line, and
-   each turn's raw output opens on request. Follow-ups continue the same
+   each turn's raw output opens on request. Replies, streamed or pasted, are shown as
+   Markdown (headings, lists, tables, inline and fenced code with a copy button) by a
+   small reader in `lib/markdown.ts` that builds React elements and never HTML: raw
+   HTML in a reply stays visible text, and a link shows its target instead of being
+   clickable, because a reply is untrusted. Follow-ups continue the same
    conversation. **Stop** ends a running turn.
 4. **Result.** **Produce result** asks the assistant for a structured summary:
    goal, completed work, files changed, decisions, blockers, failed attempts, next
@@ -137,21 +148,37 @@ through the same launcher.
 
 ## Screens
 
-A persistent sidebar (collapsible to an icon rail from 1024 px, a sheet below that)
-holds the navigation. **Workspace** lists the screens for your own work: Home, Tasks,
-Projects, AI Sessions and Prompt Library, with Workflows shown as *Planned* (plain text
-that cannot be focused or followed). **Engineering** is a collapsible group for the
-read-only reference; it starts open on its own pages and closed elsewhere, and is a single
-icon in the collapsed rail. Settings sits at the foot. Planned tools without a screen
-(changes, verification, connections, knowledge) are not listed.
+A persistent sidebar (240 px, collapsible to a 56 px icon rail from 1024 px, a sheet
+below that) holds the navigation, in this order:
+
+- **New session** opens Home, where work starts.
+- **Projects** is a tree: each registered project, its open and blocked tasks (up to 12)
+  and its three most recently finished ones, and under each task its five most recent
+  sessions. Every row is an ordinary link to the existing URL (`/projects/[id]`,
+  `/tasks/[id]`, `/tasks/[id]?session=…`), so returning to a conversation never goes
+  through the list pages. Statuses are the records' own, in words as well as a dot. A
+  manual session whose turn waits for a pasted reply reads *Awaiting reply*, not
+  *Running*, because nothing is executing. A filter narrows the tree by project, task
+  or session name, and a project's **+** starts a task in it. The tree comes from
+  `GET /api/workspace`, which returns names, titles, statuses and times, never task
+  descriptions, prompts or replies. It reloads on navigation, after a change made in
+  the window, on focus, and every four seconds while a Claude Code turn runs. Which rows
+  are open is a per-browser preference.
+- **Workspace** holds the full lists: Home, Tasks, AI Sessions and Prompt Library. The
+  **Projects** heading above the tree opens the projects screen.
+- **Engineering** is a collapsible group for the read-only reference; it starts open on
+  its own pages and closed elsewhere, and is a single icon in the collapsed rail.
+- **Settings** and the theme sit at the foot.
+
+Tools without a screen (workflows, connections, knowledge) are not listed at all.
 
 | Route | What it is for |
 | --- | --- |
-| `/` Home | The most recently changed open task with its next step, the other open tasks, and the registered projects |
+| `/` Home | The composer (describe the task, choose the project, the kind of work, the template and the assistant, preview and edit the exact prompt, then start), **Needs you** (sessions awaiting a pasted reply, a task's latest session whose turn failed, tasks waiting for review or blocked), **Continue** (the task worked on last, by its own edits or its sessions' turns) and **Recent conversations**. All of it is derived from the records |
 | `/tasks` | Every task across projects, filtered by status and project with plain links (bookmarkable, no script needed) |
 | `/projects` | The registry. Registering sits behind a button, open by default only while there are no projects |
 | `/projects/[id]` | A project's tasks, a new-task form behind a button, and stack evidence from the inventory |
-| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, the session, the **Changes** panel with baseline comparison and findings, **Verification**, **Review and acceptance**, and **Handoff**. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
+| `/tasks/[id]` | The task workspace, conversation first. The centre holds the lifecycle position, the next permitted move as one button, the requirement and checks as text, then the session: its conversation, its result (unverified claims) and a composer that stays at the foot of the conversation while it scrolls (⌘/Ctrl+Enter sends; unsent text is kept per session in this browser tab). A side panel holds four tabs: **Context** (project, stack, exact lifecycle state, record), **Changes** (baseline comparison and findings), **Evidence** (Verification, and Review and acceptance) and **Handoff**. From 1280 px it is a column on the right that can be resized (300–560 px, by dragging its edge or with the arrow keys) and hidden; below that it follows the conversation. Only the open tab loads. The tab, width and visibility are remembered |
 
 The lifecycle's twelve states are shown as seven working phases (Define, Investigate,
 Plan, Implement, Verify, Review, Deliver) with the exact state written underneath. The
@@ -161,8 +188,8 @@ state once, in order. Phase history does not exist yet, and the context panel sa
 rather than inventing it. The only approval records are an implementation session's
 approval and a review decision (V0.4); a phase move itself is still not recorded.
 
-Theme (system, light, dark), the sidebar's collapsed state and the context panel's
-visibility are per-browser preferences in `localStorage`, applied before first paint.
+Theme (system, light, dark), the sidebar's collapsed state, which project-tree rows are
+open, and the task panel's tab, width and visibility are per-browser preferences in `localStorage`, applied before first paint.
 They are conveniences, not records, and everything works when storage is blocked.
 
 ## The workspace and the engineering reference

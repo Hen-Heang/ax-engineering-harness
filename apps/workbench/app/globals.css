@@ -14,3 +14,8 @@
 @custom-variant collapsed (&:is([data-sidebar=collapsed] [data-collapsible], [data-sidebar=collapsed] [data-collapsible] *));
 /* The task page's context panel, closed through <html data-context="closed">. */
 @custom-variant context-closed (&:is([data-context=closed] *));
+
+/* The task page's side panel width from 1280 px; a saved width replaces it before first paint. */
+:root {
+  --inspector-width: 360px;
+}

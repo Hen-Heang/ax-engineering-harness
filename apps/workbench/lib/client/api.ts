@@ -1,3 +1,5 @@
+import { RECORDS_CHANGED } from '@/lib/workspace-tree';
+
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<Reply<T>> {
@@ -15,9 +17,20 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
 }
 
-/** Sends a JSON request to the workbench's own API and returns its message on failure. */
-export function send<T>(method: 'POST' | 'PATCH' | 'PUT', url: string, body: unknown): Promise<Reply<T>> {
-  return request<T>(method, url, body);
+/**
+ * Sends a JSON request to the workbench's own API and returns its message on failure.
+ * A success announces that records changed, so views built from them (the sidebar's
+ * project tree) reload without each caller having to know about them.
+ */
+export async function send<T>(method: 'POST' | 'PATCH' | 'PUT', url: string, body: unknown): Promise<Reply<T>> {
+  const reply = await request<T>(method, url, body);
+  if (reply.ok && typeof window !== 'undefined') window.dispatchEvent(new Event(RECORDS_CHANGED));
+  return reply;
+}
+
+/** Posts a request that changes no record (a preview), so nothing is announced. */
+export function preview<T>(url: string, body: unknown): Promise<Reply<T>> {
+  return request<T>('POST', url, body);
 }
 
 /** Reads JSON from the workbench's own API. */

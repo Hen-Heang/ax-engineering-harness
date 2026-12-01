@@ -4,8 +4,8 @@ import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { CONTEXT_KEY, setPreference, usePreference } from '@/components/shell/preferences';
 
 /**
- * Opens and closes the task page's context panel from 1280 px up. Below that the same
- * context is part of the page, so there is nothing to toggle.
+ * Opens and closes the task page's side panel from 1280 px up. Below that the panel
+ * follows the conversation as part of the page, so there is nothing to toggle.
  */
 export function ContextToggle({ controls }: { controls: string }) {
   const open = usePreference(CONTEXT_KEY) !== 'closed';
@@ -17,7 +17,7 @@ export function ContextToggle({ controls }: { controls: string }) {
     else document.documentElement.dataset['context'] = 'closed';
   }
 
-  const label = open ? 'Hide context panel' : 'Show context panel';
+  const label = open ? 'Hide task panel' : 'Show task panel';
   return (
     <button
       type="button"

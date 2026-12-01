@@ -51,13 +51,14 @@ test('a project can be added with the keyboard alone, with focus always visible'
   await expect(page.getByLabel('Name (optional)')).toBeFocused();
   await page.keyboard.type('Keyboard service');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('link', { name: /Keyboard service/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /Keyboard service/ })).toBeVisible();
 });
 
 test('a task can be opened, advanced and edited with the keyboard alone', async ({ page }) => {
   const { project } = await seed(page, 'Keys service', { task: { title: 'Keyboard task', checks: ['First'] } });
   await page.goto(`/projects/${project.id}`);
-  const link = page.getByRole('link', { name: /Keyboard task/ });
+  // The sidebar's project tree lists the task too; this test is about the page.
+  const link = page.getByRole('main').getByRole('link', { name: /Keyboard task/ });
   await link.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Keyboard task', level: 1 })).toBeVisible();

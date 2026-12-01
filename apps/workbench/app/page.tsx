@@ -1,48 +1,89 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getState, phaseTitle } from '@ax-harness/core';
-import { Denied } from '@/components/denied';
-import { EmptyState, PageBody, PageHeader, PageTitle, Section } from '@/components/page';
-import { checkTally, isActive, RowList, StatusBadge, TaskRow } from '@/components/task-summary';
+import { cn } from '@ax-harness/reference/lib/utils';
 import { buttonVariants } from '@ax-harness/reference/components/ui/button';
+import { Denied } from '@/components/denied';
+import { HomeComposer } from '@/components/home-composer';
+import { EmptyState, PageBody, PageHeader, PageTitle, Section } from '@/components/page';
+import { checkTally, isActive, StatusBadge } from '@/components/task-summary';
 import { Unreadable } from '@/components/unreadable';
-import { shortPath } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
+import { homeFeed, type FeedEntry } from '@/lib/home-feed';
 import { groupOf } from '@/lib/phase-groups';
-import { QuickCapture } from '@/components/quick-capture';
 import { pageAccess, store } from '@/lib/server/context';
+import { providerStatus, templateSummaries } from '@/lib/server/workspace';
 
 export const dynamic = 'force-dynamic';
 
 const linkClass = 'inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
 
+function entryHref(entry: FeedEntry): string {
+  return entry.sessionId ? `/tasks/${entry.taskId}?session=${entry.sessionId}` : `/tasks/${entry.taskId}`;
+}
+
+function FeedList({ entries, label }: { entries: FeedEntry[]; label: string }) {
+  return (
+    <ul aria-label={label} className="divide-y rounded-lg border">
+      {entries.map(entry => (
+        <li key={`${entry.kind}:${entry.taskId}:${entry.sessionId ?? ''}`}>
+          <Link
+            href={entryHref(entry)}
+            className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-0.5 px-3 py-2.5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <span className="min-w-0 truncate text-sm font-medium">{entry.taskTitle}</span>
+            <span className={cn('text-xs whitespace-nowrap', entry.kind === 'turn-failed' || entry.kind === 'blocked' ? 'text-destructive' : 'text-muted-foreground')}>
+              {entry.note}
+            </span>
+            <span className="min-w-0 truncate text-xs text-muted-foreground">
+              {entry.projectName}{entry.label ? ` · ${entry.label}` : ''}
+            </span>
+            <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{formatWhen(entry.at)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * Home answers "what was I doing?": the most recently touched open task first, then
- * the rest of the open work, then the registered projects.
+ * Home starts work and answers "what was I doing?": the composer first, then what is
+ * waiting for the person, the task worked on last (its own edits or its sessions'
+ * turns, whichever is later), and their recent conversations.
+ * Everything listed is derived from the records; nothing here is stored.
  */
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
-  const [{ projects, unreadable }, { tasks, unreadable: unreadableTasks }] = await Promise.all([
+  const [{ projects, unreadable }, { tasks, unreadable: unreadableTasks }, { sessions }, templates, providers] = await Promise.all([
     store().listProjects(),
     store().listTasks(),
+    store().listSessions(),
+    templateSummaries(),
+    providerStatus(),
   ]);
   const projectName = new Map(projects.map(project => [project.id, project.name]));
-  const active = tasks.filter(isActive).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const [current, ...others] = active;
-  const openCount = (projectId: string) => active.filter(task => task.projectId === projectId).length;
+  // Latest activity counts a session's turns as work on its task, as the sidebar tree does.
+  const lastActive = new Map(tasks.map(task => [task.id, task.updatedAt]));
+  for (const session of sessions) {
+    if ((lastActive.get(session.taskId) ?? '') < session.updatedAt) lastActive.set(session.taskId, session.updatedAt);
+  }
+  const active = tasks.filter(isActive).sort((a, b) => lastActive.get(b.id)!.localeCompare(lastActive.get(a.id)!));
+  const current = active[0];
+  const feed = homeFeed(projects, tasks, sessions, new Map(templates.map(template => [template.id, template.title])));
+  const latestSession = current ? sessions.filter(session => session.taskId === current.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] : undefined;
+
+  // The sidebar's "New task in …" links name the project to start in.
+  const requested = (await searchParams).project;
+  const chosenProject = typeof requested === 'string' && projects.some(project => project.id === requested) ? requested : null;
 
   return (
     <>
       <PageHeader current="Home" />
-      <PageBody className="grid grid-cols-1 max-w-5xl gap-8">
-        <PageTitle description="Pick up where you left off.">Home</PageTitle>
+      <PageBody className="mx-auto grid max-w-3xl grid-cols-1 gap-8">
+        <PageTitle description="Start a session, or pick up where you left off.">Home</PageTitle>
         <Unreadable records={[...unreadable, ...unreadableTasks]} />
-        {projects.length > 0 ? (
-          <Section title="Start a task" id="capture-heading">
-            <QuickCapture projects={projects.map(({ id, name }) => ({ id, name }))} defaultProjectId={current?.projectId ?? null} />
-          </Section>
-        ) : null}
 
         {projects.length === 0 ? (
           <EmptyState title="Register a repository to start">
@@ -51,7 +92,25 @@ export default async function HomePage() {
           </EmptyState>
         ) : (
           <>
-            <Section title="Continue" id="continue-heading">
+            <HomeComposer
+              key={chosenProject ?? 'default'}
+              projects={projects.map(({ id, name }) => ({ id, name }))}
+              defaultProjectId={chosenProject ?? current?.projectId ?? null}
+              templates={templates}
+              providers={providers}
+            />
+
+            {feed.attention.length > 0 ? (
+              <Section title="Needs you" id="attention-heading">
+                <FeedList entries={feed.attention} label="Needs you" />
+              </Section>
+            ) : null}
+
+            <Section
+              title="Continue"
+              id="continue-heading"
+              actions={active.length > 1 ? <Link href="/tasks" className={linkClass}>All open tasks <ArrowRight className="size-3.5" aria-hidden /></Link> : undefined}
+            >
               {current ? (
                 <div className="grid grid-cols-1 gap-3 rounded-lg border p-4">
                   <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
@@ -67,54 +126,27 @@ export default async function HomePage() {
                   </p>
                   <p className="text-sm text-muted-foreground">{getState(current.phase)?.description}</p>
                   <div>
-                    <Link href={`/tasks/${current.id}`} className={buttonVariants()}>
-                      Open task <ArrowRight aria-hidden />
+                    <Link href={latestSession ? `/tasks/${current.id}?session=${latestSession.id}` : `/tasks/${current.id}`} className={buttonVariants()}>
+                      {latestSession ? 'Continue conversation' : 'Open task'} <ArrowRight aria-hidden />
                     </Link>
                   </div>
                 </div>
               ) : (
                 <EmptyState title="No open tasks">
-                  <p>Open a project to create one.</p>
+                  <p>Describe one above to start.</p>
                 </EmptyState>
               )}
             </Section>
 
-            {others.length > 0 ? (
+            {feed.recent.length > 0 ? (
               <Section
-                title="Other open tasks"
-                id="open-heading"
-                actions={<Link href="/tasks" className={linkClass}>All tasks <ArrowRight className="size-3.5" aria-hidden /></Link>}
+                title="Recent conversations"
+                id="recent-heading"
+                actions={<Link href="/sessions" className={linkClass}>All sessions <ArrowRight className="size-3.5" aria-hidden /></Link>}
               >
-                <RowList>
-                  {others.slice(0, 8).map(task => (
-                    <TaskRow key={task.id} task={task} phaseLabel={phaseTitle(task.phase)} projectName={projectName.get(task.projectId)} />
-                  ))}
-                </RowList>
+                <FeedList entries={feed.recent} label="Recent conversations" />
               </Section>
             ) : null}
-
-            <Section
-              title="Projects"
-              id="projects-heading"
-              actions={<Link href="/projects" className={linkClass}>Manage <ArrowRight className="size-3.5" aria-hidden /></Link>}
-            >
-              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {projects.map(project => (
-                  <li key={project.id}>
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="grid grid-cols-1 gap-0.5 rounded-lg border px-3 py-2.5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex items-baseline justify-between gap-3">
-                        <span className="min-w-0 truncate font-medium">{project.name}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">{openCount(project.id)} open</span>
-                      </span>
-                      <span className="truncate font-mono text-xs text-muted-foreground" title={project.root}>{shortPath(project.root)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Section>
           </>
         )}
       </PageBody>

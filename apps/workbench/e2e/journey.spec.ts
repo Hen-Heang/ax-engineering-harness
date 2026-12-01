@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { advance, breadcrumb, freshRepo, HOME, lifecycleState, openRegisterForm, ORIGIN, REPOS, seed, unlock } from './support';
+import { HOME, ORIGIN, REPOS, advance, breadcrumb, freshRepo, lifecycleState, openRegisterForm, seed, taskTab, unlock } from './support';
 
 function git(root: string, ...args: string[]) {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -44,7 +44,7 @@ test('adding a project explains every refusal, then lists the project', async ({
   await add.click();
   await expect(error).toHaveCount(0);
   await expect(path).toHaveValue('');
-  const listed = page.getByRole('link', { name: /Journey service/ });
+  const listed = page.getByRole('main').getByRole('link', { name: /Journey service/ });
   await expect(listed).toBeVisible();
   await expect(listed).toContainText('0 open');
   // The list shows a shortened path; the full one is its title, and the copy button copies it.
@@ -135,13 +135,13 @@ test('a task goes from creation through edits, and every change survives a reloa
 
   // The project, the project list and the task list summarise the task truthfully.
   await breadcrumb(page).getByRole('link', { name: 'Lifecycle service' }).click();
-  const row = page.getByRole('link', { name: /Add order cancellation/ });
+  const row = page.getByRole('main').getByRole('link', { name: /Add order cancellation/ });
   await expect(row).toContainText('Blocked');
   await expect(row).toContainText('Investigate · 1/2 checks marked passed');
   await breadcrumb(page).getByRole('link', { name: 'Projects' }).click();
-  await expect(page.getByRole('link', { name: /Lifecycle service/ })).toContainText('1 open');
+  await expect(page.getByRole('main').getByRole('link', { name: /Lifecycle service/ })).toContainText('1 open');
   await page.goto(`/tasks?status=blocked&project=${project.id}`);
-  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /Add order cancellation/ })).toBeVisible();
   await page.goto(`/tasks?status=done&project=${project.id}`);
   await expect(page.getByText('No tasks match these filters')).toBeVisible();
 
@@ -166,6 +166,7 @@ test('the task Changes panel reads selected Git diffs without changing the repos
 
   const { task } = await seed(page, 'Changes service', { root, task: { title: 'Inspect task changes' } });
   await page.goto(`/tasks/${task!.id}`);
+  await taskTab(page, 'Changes');
   const panel = page.getByRole('region', { name: 'Changes' });
   await expect(panel.getByText(/Read-only Git snapshot · main/)).toBeVisible();
   await expect(panel.getByRole('button', { name: /app\.ts/ })).toBeVisible();
@@ -211,6 +212,7 @@ test('an attached CLI result becomes stale when the checkout changes', async ({ 
 
   const { task } = await seed(page, 'Verification demo', { root, task: { title: 'Verify the demo' } });
   await page.goto(`/tasks/${task!.id}`);
+  await taskTab(page, 'Evidence');
   const panel = page.getByRole('region', { name: 'Verification' });
   await panel.getByText('Attach a run from AX CLI instead').click();
   await panel.getByLabel('CLI run ID').fill(runId!);
@@ -258,12 +260,14 @@ test('an approved implementation is compared with its baseline, verified, accept
 
   // The person's own client makes the change.
   await writeFile(join(root, 'ok.txt'), 'done\n');
+  await taskTab(page, 'Changes');
   const changes = page.getByRole('region', { name: 'Changes' });
   await changes.getByRole('button', { name: 'Refresh' }).click();
   await expect(changes.getByText(/Compared with the baseline recorded/)).toBeVisible();
   await expect(changes.getByRole('button', { name: /ok\.txt/ })).toContainText('new since baseline');
 
   // Run the reviewed plan.
+  await taskTab(page, 'Evidence');
   const verification = page.getByRole('region', { name: 'Verification' });
   await verification.getByRole('button', { name: 'Run quality gates…' }).click();
   await verification.getByRole('button', { name: 'Run now' }).click();
@@ -277,6 +281,7 @@ test('an approved implementation is compared with its baseline, verified, accept
   await reviewPanel.getByRole('button', { name: 'Accept' }).click();
   await expect(reviewPanel.getByText(/Accepted on .* every check verified by a recorded run/)).toBeVisible();
 
+  await taskTab(page, 'Handoff');
   const handoffPanel = page.getByRole('region', { name: 'Handoff' });
   await handoffPanel.getByRole('button', { name: 'Prepare handoff' }).click();
   const markdown = handoffPanel.getByLabel('Handoff Markdown', { exact: true });
@@ -294,7 +299,7 @@ test('home opens on the most recently changed open task', async ({ page }) => {
   const resume = page.getByRole('region', { name: 'Continue' });
   await expect(resume).toContainText('Most recent work');
   await expect(resume).toContainText('Home service');
-  await resume.getByRole('link', { name: 'Open task' }).click();
+  await resume.getByRole('link', { name: 'Open task', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${task!.id}$`));
 });
 
@@ -357,7 +362,7 @@ test('a damaged record is reported on the page, not hidden', async ({ page }) =>
       await expect(page.getByRole('main').getByRole('alert'), path).toContainText('task-damaged.json');
     }
     await page.goto(`/projects/${project.id}`);
-    await expect(page.getByRole('link', { name: /Still readable/ })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: /Still readable/ })).toBeVisible();
   } finally {
     const { rm } = await import('node:fs/promises');
     await rm(damaged, { force: true });

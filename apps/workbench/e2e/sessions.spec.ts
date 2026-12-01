@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { lifecycleState, seed, setClaude, unlock } from './support';
+import { lifecycleState, ORIGIN, seed, setClaude, unlock } from './support';
 
 /*
  * The slice A scenario in a browser: capture a task, investigate it with an AI
@@ -39,14 +39,12 @@ test('settings explain the terms question and switch Claude Code on and off', as
   expect(await axe(page)).toEqual([]);
 });
 
-test('quick capture turns pasted text into a task and opens it', async ({ page }) => {
+test('Home can create just the task from pasted text and opens it', async ({ page }) => {
   await seed(page, 'Capture service');
   await page.goto('/');
-  await page.getByLabel('New task').fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
-  if (await page.getByLabel('Project', { exact: true }).count()) {
-    await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Capture service' });
-  }
-  await page.getByRole('button', { name: 'Create and open' }).click();
+  await page.getByLabel('Describe the task').fill('Add order cancellation\nPENDING and PAID orders can be cancelled.\nRefunds are out of scope.');
+  await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Capture service' });
+  await page.getByRole('button', { name: 'Create task only' }).click();
   await expect(page).toHaveURL(/\/tasks\/task-[0-9a-f]{10}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Add order cancellation' })).toBeVisible();
   const requirement = page.getByRole('region', { name: 'Requirement' });
@@ -55,6 +53,56 @@ test('quick capture turns pasted text into a task and opens it', async ({ page }
 
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Continue' })).toContainText('Add order cancellation');
+  await expect(page.getByLabel('Describe the task'), 'the draft is cleared once used').toHaveValue('');
+});
+
+test('Home starts a session from a draft, previews its prompt, and creates nothing until then', async ({ page }) => {
+  await setClaude(page, false);
+  const { project } = await seed(page, 'Composer service');
+  const count = async () => ((await (await page.request.get('/api/tasks')).json()) as { tasks: unknown[] }).tasks.length;
+  const before = await count();
+
+  await page.goto(`/?project=${project.id}`);
+  const composer = page.getByRole('form', { name: 'Start a session' });
+  await expect(composer.getByLabel('Project', { exact: true })).toHaveValue(project.id);
+  await composer.getByLabel('Describe the task').fill('Validate order quantities\nReject a quantity of zero with HTTP 400.');
+
+  // The prompt is filled from the draft and the project, and can be read before sending.
+  await composer.getByRole('button', { name: 'Preview prompt' }).click();
+  const prompt = composer.getByLabel('Prompt to send');
+  await expect(prompt).toHaveValue(/Validate order quantities/);
+  await expect(prompt).toHaveValue(/Reject a quantity of zero with HTTP 400\./);
+  await expect(prompt).toHaveValue(/Composer service/);
+
+  // An intent picks a template and nothing else; implementation is not offered here.
+  await expect(composer.getByRole('radio', { name: 'Implement' })).toBeDisabled();
+  await composer.getByText('Plan', { exact: true }).click();
+  await expect(composer.getByLabel('Template', { exact: true })).toHaveValue('plan-feature');
+  await expect(prompt).toHaveValue(/plan/i);
+  await prompt.fill(`${await prompt.inputValue()}\nKeep the change small.`);
+  await expect(composer).toContainText('Edited by you');
+
+  // Leaving the draft creates nothing, and the text is still there on return.
+  await page.goto('/tasks');
+  await page.goto('/');
+  await expect(composer.getByLabel('Describe the task')).toHaveValue('Validate order quantities\nReject a quantity of zero with HTTP 400.');
+  expect(await count()).toBe(before);
+
+  // Claude Code is off, so the session is manual; starting opens the conversation.
+  await expect(composer.getByLabel('Assistant')).toHaveValue('manual');
+  await composer.getByRole('button', { name: 'Start manual session' }).click();
+  await expect(page).toHaveURL(/\/tasks\/task-[0-9a-f]{10}\?session=session-[0-9a-f]{10}$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Validate order quantities' })).toBeVisible();
+  await expect(page.getByText('Waiting for you to paste the reply.')).toBeVisible();
+  expect(await count()).toBe(before + 1);
+
+  // Home now lists it as waiting for the person and as a recent conversation.
+  await page.goto('/');
+  await expect(page.getByRole('list', { name: 'Needs you' })).toContainText('Validate order quantities');
+  await expect(page.getByRole('list', { name: 'Needs you' })).toContainText('Awaiting your pasted reply');
+  await expect(page.getByRole('list', { name: 'Recent conversations' })).toContainText('Awaiting reply');
+  await expect(page.getByLabel('Describe the task')).toHaveValue('');
+  expect(await axe(page), 'home with a composer and feeds').toEqual([]);
 });
 
 test('the scenario: investigate, follow up, result, take checks, approve the plan', async ({ page }) => {
@@ -63,7 +111,7 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
   await page.goto(`/tasks/${task!.id}`);
 
   // The prompt is filled from the task, by the investigate template the phase suggests.
-  await expect(page.getByLabel('Template')).toHaveValue('investigate');
+  await expect(page.getByLabel('Template', { exact: true })).toHaveValue('investigate');
   const prompt = page.getByLabel('Prompt to send');
   await expect(prompt).toHaveValue(/Task: Add order cancellation/);
   await expect(prompt).toHaveValue(/Follow the "Investigate" procedure/);
@@ -71,7 +119,7 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
   await expect(page.getByRole('radio', { name: /Claude Code/ })).toBeChecked();
   await page.getByRole('button', { name: 'Start with Claude Code' }).click();
 
-  const conversation = page.getByRole('list', { name: 'Conversation' });
+  const conversation = page.getByRole('list', { name: 'Conversation', exact: true });
   await expect(conversation).toContainText('OrderService has PENDING → PAID → SHIPPED');
   await expect(conversation.getByText('1 tool call (Read)')).toBeVisible();
   await expect(conversation).toContainText('Completed');
@@ -100,7 +148,7 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
 
   // Everything survives a reload, and the taken checks start unrun.
   await page.reload();
-  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Understood: refunds stay out of scope');
+  await expect(page.getByRole('list', { name: 'Conversation', exact: true })).toContainText('Understood: refunds stay out of scope');
   const checks = page.getByRole('region', { name: 'Acceptance checks' });
   await expect(checks.getByRole('listitem').first()).toContainText('PENDING and PAID orders can be cancelled');
   await expect(checks.getByRole('listitem').first()).toContainText('Unrun');
@@ -120,8 +168,8 @@ test('the scenario: investigate, follow up, result, take checks, approve the pla
 
   // The session is listed with its task.
   await page.goto('/sessions');
-  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toContainText('Claude Code');
-  await expect(page.getByRole('link', { name: /Add order cancellation/ })).toContainText('has a result (unverified)');
+  await expect(page.getByRole('main').getByRole('link', { name: /Add order cancellation/ })).toContainText('Claude Code');
+  await expect(page.getByRole('main').getByRole('link', { name: /Add order cancellation/ })).toContainText('has a result (unverified)');
   expect(await axe(page), 'sessions page').toEqual([]);
 });
 
@@ -131,9 +179,9 @@ test('a running turn can be stopped, and a stopped session cannot continue', asy
   await page.goto(`/tasks/${task!.id}`);
   await page.getByLabel('Prompt to send').fill('FAKE:SLOW investigate');
   await page.getByRole('button', { name: 'Start with Claude Code' }).click();
-  const conversation = page.getByRole('list', { name: 'Conversation' });
+  const conversation = page.getByRole('list', { name: 'Conversation', exact: true });
   await expect(conversation).toContainText('Reading the order service first.');
-  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(conversation).toContainText('Stopped by you.');
   await expect(page.getByText('This session was stopped. Start a new session to continue.')).toBeVisible();
   await expect(page.getByLabel('Message Claude')).toHaveCount(0);
@@ -145,7 +193,7 @@ test('a failing client is shown as failed, with its own message', async ({ page 
   await page.goto(`/tasks/${task!.id}`);
   await page.getByLabel('Prompt to send').fill('FAKE:FAIL investigate');
   await page.getByRole('button', { name: 'Start with Claude Code' }).click();
-  const conversation = page.getByRole('list', { name: 'Conversation' });
+  const conversation = page.getByRole('list', { name: 'Conversation', exact: true });
   await expect(conversation).toContainText('Failed');
   await expect(conversation).toContainText('Fake failure while investigating.');
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('No structured result yet.');
@@ -157,7 +205,7 @@ test('a client that is not signed in cannot be continued', async ({ page }) => {
   await page.goto(`/tasks/${task!.id}`);
   await page.getByLabel('Prompt to send').fill('FAKE:NOLOGIN');
   await page.getByRole('button', { name: 'Start with Claude Code' }).click();
-  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Please run /login');
+  await expect(page.getByRole('list', { name: 'Conversation', exact: true })).toContainText('Please run /login');
   await expect(page.getByText(/never reported a conversation/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
 });
@@ -171,7 +219,7 @@ test('a manual session: copy out, paste the reply and the result back', async ({
   await expect(page.getByRole('button', { name: 'Copy prompt' })).toBeVisible();
   await page.getByLabel('Paste the reply').fill('The service has three states.');
   await page.getByRole('button', { name: 'Record reply' }).click();
-  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('The service has three states.');
+  await expect(page.getByRole('list', { name: 'Conversation', exact: true })).toContainText('The service has three states.');
 
   await page.getByText('Paste a structured result').click();
   await page.getByLabel('Result JSON').fill('{"goal":"x"}');
@@ -184,6 +232,58 @@ test('a manual session: copy out, paste the reply and the result back', async ({
   }));
   await page.getByRole('button', { name: 'Record result' }).click();
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('Manual goal');
+});
+
+test('a reply renders as Markdown, and its HTML and links stay inert', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { task } = await seed(page, 'Markdown service', { task: { title: 'Markdown task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByRole('radio', { name: /Manual/ }).check();
+  await page.getByRole('button', { name: 'Start manual session' }).click();
+  const reply = [
+    '## Findings',
+    '',
+    'POST /orders binds `CreateOrderRequest` **without** @Valid. See [the guide](javascript:alert(1)).',
+    '',
+    '1. Add @Valid',
+    '2. Map errors to HTTP 400',
+    '',
+    '```java',
+    'public ResponseEntity<Order> create(@Valid @RequestBody CreateOrderRequest body) {}',
+    '```',
+    '',
+    '| Check | State |',
+    '| --- | --- |',
+    '| build | unrun |',
+    '',
+    '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>',
+  ].join('\n');
+  await page.getByLabel('Paste the reply').fill(reply);
+  await page.getByRole('button', { name: 'Record reply' }).click();
+
+  const conversation = page.getByRole('list', { name: 'Conversation', exact: true });
+  await expect(conversation.getByText('Findings', { exact: true })).toBeVisible();
+  await expect(conversation.locator('code', { hasText: 'CreateOrderRequest' }).first()).toBeVisible();
+  await expect(conversation.locator('strong', { hasText: 'without' })).toBeVisible();
+  await expect(conversation.locator('ol > li')).toHaveText(['Add @Valid', 'Map errors to HTTP 400']);
+  await expect(conversation.getByRole('columnheader', { name: 'Check' })).toBeVisible();
+  await expect(conversation.getByRole('cell', { name: 'unrun' })).toBeVisible();
+
+  // The code block keeps its text exactly and copies it.
+  const code = conversation.getByLabel('java code', { exact: true });
+  await expect(code).toHaveText('public ResponseEntity<Order> create(@Valid @RequestBody CreateOrderRequest body) {}');
+  await conversation.getByRole('button', { name: 'Copy java code' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('public ResponseEntity<Order> create(@Valid @RequestBody CreateOrderRequest body) {}');
+
+  // The link target is shown, never followed; HTML is text, never elements.
+  await expect(conversation.getByRole('link')).toHaveCount(0);
+  await expect(conversation).toContainText('(javascript:alert(1)');
+  await expect(conversation.locator('img, script')).toHaveCount(0);
+  await expect(conversation).toContainText('<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>');
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+
+  const scan = await new AxeBuilder({ page }).include('[aria-label="Conversation"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(scan.violations.map(violation => violation.id)).toEqual([]);
 });
 
 test('a personal template can be written, saved and used', async ({ page }) => {
@@ -200,6 +300,43 @@ test('a personal template can be written, saved and used', async ({ page }) => {
 
   const { task } = await seed(page, 'Template service', { task: { title: 'Templated task' } });
   await page.goto(`/tasks/${task!.id}`);
-  await page.getByLabel('Template').selectOption('e2e-template');
+  await page.getByLabel('Template', { exact: true }).selectOption('e2e-template');
   await expect(page.getByLabel('Prompt to send')).toHaveValue('Goal: Templated task');
+});
+
+test('unsent text is kept per session across reloads and pages, and cleared when sent', async ({ page }) => {
+  const { task } = await seed(page, 'Draft service', { task: { title: 'Draft task' } });
+  const headers = { origin: ORIGIN };
+  const start = async () => {
+    const created = await page.request.post('/api/sessions', { headers, data: { taskId: task!.id, provider: 'manual', templateId: 'investigate', prompt: 'Read it.' } });
+    expect(created.status(), await created.text()).toBe(201);
+    const { session } = (await created.json()) as { session: { id: string } };
+    expect((await page.request.post(`/api/sessions/${session.id}/reply`, { headers, data: { reply: 'Read.' } })).status()).toBe(202);
+    return session.id;
+  };
+  const first = await start();
+  const second = await start();
+
+  await page.goto(`/tasks/${task!.id}?session=${first}`);
+  const composer = page.getByLabel('Next prompt');
+  await composer.fill('Half-written follow-up');
+  await page.reload();
+  await expect(composer).toHaveValue('Half-written follow-up');
+
+  // Another session has its own, empty draft; coming back restores the first.
+  await page.goto(`/tasks/${task!.id}?session=${second}`);
+  await expect(composer).toHaveValue('');
+  await page.goto('/prompts');
+  await page.goto(`/tasks/${task!.id}?session=${first}`);
+  await expect(composer).toHaveValue('Half-written follow-up');
+
+  // ⌘/Ctrl+Enter sends it, and the draft is gone.
+  await composer.press('ControlOrMeta+Enter');
+  await expect(page.getByRole('list', { name: 'Conversation', exact: true })).toContainText('Half-written follow-up');
+  // The new turn waits for its reply; once it is recorded, the prompt field is empty again.
+  await page.getByLabel('Paste the reply').fill('Done.');
+  await page.getByRole('button', { name: 'Record reply' }).click();
+  await expect(composer).toBeVisible();
+  await page.reload();
+  await expect(composer).toHaveValue('');
 });
