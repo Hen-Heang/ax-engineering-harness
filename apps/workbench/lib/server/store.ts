@@ -2,20 +2,29 @@ import { randomBytes } from 'node:crypto';
 import { appendFile, mkdir, open, readdir, rename, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
-  applyTaskUpdate, createTaskRecord, getSkill, isIdentifier, parseTemplate, skillIds, skillTemplate, validateSessionRecord,
+  applyTaskUpdate, createTaskRecord, emptyTaskReview, validateTaskReview, getSkill, isIdentifier, parseTemplate, skillIds, skillTemplate, validateSessionRecord,
   validateTaskRecord, validateWorkbenchProject,
 } from '@ax-harness/core';
-import type { PromptTemplate, SessionRecord, TaskRecord, TaskUpdate, WorkbenchProject } from '@ax-harness/core';
+import type {
+  PromptTemplate, SessionRecord, TaskRecord, TaskReviewRecord, TaskReviewValidation, TaskUpdate, WorkbenchProject,
+} from '@ax-harness/core';
 import { checkProjectRoot, ROOT_REASONS, sameRoot } from './roots';
 import { isQualityRunId } from './verification';
 
-type QualityLink = { runId: string; digest: string; attachedAt: string };
+/**
+ * A task's reference to one recorded quality run. `fingerprint` is present when the
+ * workbench ran the gates itself: it names the working tree the run checked, so a run
+ * over uncommitted changes can still be matched to the tree it verified. A run
+ * attached by ID from the CLI has none.
+ */
+export type QualityLink = { runId: string; digest: string; attachedAt: string; fingerprint?: string | null };
 
 function isQualityLink(value: unknown): value is QualityLink {
   if (!value || typeof value !== 'object') return false;
   const link = value as Partial<QualityLink>;
   return isQualityRunId(link.runId) && typeof link.digest === 'string' && /^[0-9a-f]{64}$/.test(link.digest)
-    && typeof link.attachedAt === 'string' && Number.isFinite(Date.parse(link.attachedAt));
+    && typeof link.attachedAt === 'string' && Number.isFinite(Date.parse(link.attachedAt))
+    && (link.fingerprint === undefined || link.fingerprint === null || (typeof link.fingerprint === 'string' && /^[0-9a-f]{64}$/.test(link.fingerprint)));
 }
 
 /**
@@ -29,6 +38,8 @@ function isQualityLink(value: unknown): value is QualityLink {
  *   sessions/<id>.json   SessionRecord
  *   sessions/<id>.turn-<n>.jsonl  what the AI client printed during turn n
  *   prompts/<id>.md      a personal prompt template
+ *   reviews/<task-id>.json         TaskReviewRecord: baseline, findings, evidence links, decision
+ *   tasks/<task-id>.quality-link   the task's attached quality run
  *
  * A file name is only ever built from an identifier that has already matched the
  * schema's identifier pattern, so no request value reaches a path unchecked. Writes
@@ -43,6 +54,8 @@ export const MAX_RECORD_BYTES = 256 * 1024;
 export const MAX_SESSION_BYTES = 2 * 1024 * 1024;
 /** Raw client output kept for one turn. The runner stops a turn that exceeds it. */
 export const MAX_TURN_OUTPUT_BYTES = 8 * 1024 * 1024;
+/** A review holds a baseline of up to 2000 paths, so it may be larger than a task. */
+export const MAX_REVIEW_BYTES = 1024 * 1024;
 
 export interface WorkbenchSettings {
   schemaVersion: 1;
@@ -173,10 +186,59 @@ export class WorkbenchStore {
     }
   }
 
-  async attachQualityLink(id: string, runId: string, digest: string): Promise<void> {
-    const link = { runId, digest, attachedAt: this.now().toISOString() };
+  async attachQualityLink(id: string, runId: string, digest: string, fingerprint?: string | null): Promise<void> {
+    const link: QualityLink = { runId, digest, attachedAt: this.now().toISOString(), ...(fingerprint === undefined ? {} : { fingerprint }) };
     if (!isIdentifier(id) || !isQualityLink(link)) throw new Error('Invalid quality attachment.');
     await this.exclusive(() => writeAtomic(join(this.tasksDirectory, `${id}.quality-link`), link, 2048));
+  }
+
+  private get reviewsDirectory(): string {
+    return join(this.home, 'reviews');
+  }
+
+  /**
+   * A task's review record. A task nobody has reviewed yet has an empty one, which is
+   * returned without being written. A file that no longer validates is reported, not
+   * replaced.
+   */
+  async getReview(taskId: string): Promise<StoreResult<TaskReviewRecord>> {
+    if (!isIdentifier(taskId)) return { ok: false, error: { code: 'not-found', message: 'No such task.' } };
+    const read = await readBounded(join(this.reviewsDirectory, `${taskId}.json`), MAX_REVIEW_BYTES);
+    if (!read.ok) {
+      return read.code === 'ENOENT'
+        ? { ok: true, value: emptyTaskReview(taskId, this.now()) }
+        : { ok: false, error: { code: 'storage', message: `The review record could not be read (${read.code}).` } };
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(read.text);
+    } catch {
+      return { ok: false, error: { code: 'storage', message: 'The review record is not valid JSON. It was left as it is.' } };
+    }
+    const checked = validateTaskReview(parsed);
+    if (!checked.valid || checked.record.taskId !== taskId) {
+      return { ok: false, error: { code: 'storage', message: 'The review record does not validate. It was left as it is.' } };
+    }
+    return { ok: true, value: checked.record };
+  }
+
+  /** Reads, changes and writes a review in one step, so two edits cannot interleave. */
+  async updateReview(taskId: string, change: (review: TaskReviewRecord) => TaskReviewValidation): Promise<StoreResult<TaskReviewRecord>> {
+    return this.exclusive(async () => {
+      const current = await this.getReview(taskId);
+      if (!current.ok) return current;
+      const next = change(current.value);
+      if (!next.valid) {
+        return { ok: false, error: { code: 'invalid', message: next.issues[0]?.message ?? 'The review change is not valid.', issues: next.issues } };
+      }
+      try {
+        await mkdir(this.reviewsDirectory, { recursive: true });
+        await writeAtomic(join(this.reviewsDirectory, `${taskId}.json`), next.record, MAX_REVIEW_BYTES);
+      } catch {
+        return { ok: false, error: { code: 'storage', message: 'The review could not be saved.' } };
+      }
+      return { ok: true, value: next.record };
+    });
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {

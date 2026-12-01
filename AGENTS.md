@@ -46,6 +46,13 @@ Read `docs/implementation-plan.md` and the current package instructions before c
   read-only argument vector, the prompt on stdin, and API keys withheld. Never add
   shell execution, request-supplied arguments, `bypassPermissions`/`acceptEdits`,
   automatic or looping turns, or reads of a client's credential or transcript files.
+  An implementation session is therefore always manual: the person approves it, the
+  workbench records a working-tree baseline, and the person's own client edits.
+- The workbench runs a project's declared quality gates only on a click that carries
+  the digest of the exact plan the person reviewed, through AX Core's executor as the
+  `human-workbench` actor (`read_code`, `read_docs`, `run_tests` only), with API keys
+  and its token withheld. It never stages, commits, pushes or edits project files.
+  An acceptance check counts as verified only from a current recorded run.
 - Agent means role; skill means procedure. Do not introduce automatic parallel
   agent execution merely because multiple roles are defined.
 - JSON Schema is authoritative for configuration. Regenerate types after edits.

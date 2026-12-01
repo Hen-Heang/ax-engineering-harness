@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Hen-Heang/ax-engineering-harness/schemas/task-review/v1",
+  "title": "TaskReviewRecord",
+  "description": "AX Harness v1 task review. What a person recorded while reviewing one task's changes: the working-tree baseline the changes are compared with, review findings, which quality gate stands as evidence for each acceptance check, and the review decision. Findings and the decision are a person's judgement; check states derived from evidence come from a recorded run, never from an assistant's summary.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "taskId", "baseline", "findings", "checkEvidence", "decision", "updatedAt"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "taskId": { "$ref": "#/definitions/identifier" },
+    "baseline": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["capturedAt", "sessionId", "snapshot"],
+          "properties": {
+            "capturedAt": { "$ref": "#/definitions/timestamp" },
+            "sessionId": {
+              "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/identifier" }],
+              "description": "The implementation session whose approval captured this baseline, if any."
+            },
+            "snapshot": { "$ref": "#/definitions/snapshot" }
+          }
+        }
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/definitions/finding" }
+    },
+    "checkEvidence": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["checkId", "stage"],
+        "properties": {
+          "checkId": { "$ref": "#/definitions/identifier" },
+          "stage": { "$ref": "#/definitions/identifier", "description": "The quality gate whose outcome in the attached run decides this check." }
+        }
+      }
+    },
+    "decision": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outcome", "decidedAt", "note", "runId", "fingerprint", "verifiedByEvidence"],
+          "properties": {
+            "outcome": { "enum": ["accepted", "changes-requested"] },
+            "decidedAt": { "$ref": "#/definitions/timestamp" },
+            "note": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/note" }] },
+            "runId": {
+              "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^run-[0-9a-f-]{36}$" }],
+              "description": "The quality run that was current when the decision was made."
+            },
+            "fingerprint": {
+              "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }],
+              "description": "The working tree the decision was made about."
+            },
+            "verifiedByEvidence": {
+              "type": "boolean",
+              "description": "True only when every acceptance check passed through a current recorded run. False when any check rests on a person's record."
+            }
+          }
+        }
+      ]
+    },
+    "updatedAt": { "$ref": "#/definitions/timestamp" }
+  },
+  "definitions": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+    "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$" },
+    "note": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]+$" },
+    "path": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^[^\\u0000-\\u001f\\\\]+$" },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["head", "branch", "files", "truncated", "fingerprint"],
+      "properties": {
+        "head": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{40,64}$" }] },
+        "branch": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 256 }] },
+        "files": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "kind", "digest"],
+            "properties": {
+              "path": { "$ref": "#/definitions/path" },
+              "kind": { "enum": ["modified", "added", "deleted", "untracked", "conflicted", "type-changed"] },
+              "digest": { "type": "string", "pattern": "^(sha256:[0-9a-f]{64}|deleted|secret-skipped|symlink|not-a-file|unreadable|size:[0-9]+)$" }
+            }
+          }
+        },
+        "truncated": { "type": "boolean" },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "line", "severity", "text", "status", "createdAt", "resolvedAt"],
+      "properties": {
+        "id": { "$ref": "#/definitions/identifier" },
+        "path": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/path" }], "description": "Null for a finding about the change as a whole." },
+        "line": { "oneOf": [{ "type": "null" }, { "type": "integer", "minimum": 1, "maximum": 10000000 }] },
+        "severity": {
+          "enum": ["blocking", "should-fix", "note"],
+          "description": "blocking prevents acceptance while open."
+        },
+        "text": { "$ref": "#/definitions/note" },
+        "status": { "enum": ["open", "resolved"] },
+        "createdAt": { "$ref": "#/definitions/timestamp" },
+        "resolvedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/timestamp" }] }
+      }
+    }
+  }
+}

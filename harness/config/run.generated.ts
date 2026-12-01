@@ -32,7 +32,7 @@ export type RunRecord = {
    * Who the run was authorised as. A person at the CLI is not a role and carries no role identifier.
    */
   actor?: {
-    kind: "human-cli" | "agent";
+    kind: "human-cli" | "human-workbench" | "agent";
     role?: Identifier;
   };
   profile: Identifier;

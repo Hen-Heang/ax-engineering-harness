@@ -21,6 +21,7 @@ import { getCapability, type Capability } from './policy.js';
 /** Who is asking. A person at the CLI is not an agent, and is not modelled as one. */
 export type Actor =
   | { kind: 'human-cli' }
+  | { kind: 'human-workbench' }
   | { kind: 'agent'; role: string };
 
 export type AuthorizationOutcome = 'allowed' | 'denied' | 'requires-approval';
@@ -97,6 +98,13 @@ export const CLI_CAPABILITIES: readonly string[] = [
 ];
 
 /**
+ * What a person may do through the local workbench by clicking. Deliberately narrower
+ * than the CLI: reading, and running the project's declared quality commands. Nothing
+ * that writes to Git, GitHub or a deployment target.
+ */
+export const WORKBENCH_CAPABILITIES: readonly string[] = ['read_code', 'read_docs', 'run_tests'];
+
+/**
  * Capabilities a project declaration can forbid outright, named identically in
  * `.ax/project.yaml` and in the policy. The schema currently pins each to false, so
  * today this always denies; it is checked rather than assumed because the project is
@@ -120,6 +128,7 @@ export function toolEnabled(project: ProjectConfig, tool: Capability['tool']): b
 /** Whether the actor's own definition lists the capability. Unknown actors list none. */
 function actorHolds(actor: Actor, capability: string): { known: boolean; holds: boolean } {
   if (actor.kind === 'human-cli') return { known: true, holds: CLI_CAPABILITIES.includes(capability) };
+  if (actor.kind === 'human-workbench') return { known: true, holds: WORKBENCH_CAPABILITIES.includes(capability) };
   const agent = getAgent(actor.role);
   if (!agent) return { known: false, holds: false };
   return { known: true, holds: agent.capabilities.includes(capability) };

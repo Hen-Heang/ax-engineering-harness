@@ -46,7 +46,7 @@ export type { DatabasePolicyDefinition } from './config/database-policy.generate
 export type { DatabaseMcpServer, DatabaseMcpTool, DatabaseTarget } from './config/project.generated.js';
 export { can, capabilityMatrix, requiredTools } from './core/permissions/decide.js';
 export type { MatrixRow } from './core/permissions/decide.js';
-export { authorize, CLI_CAPABILITIES, isAllowed, toolEnabled } from './core/permissions/authorize.js';
+export { authorize, CLI_CAPABILITIES, isAllowed, toolEnabled, WORKBENCH_CAPABILITIES } from './core/permissions/authorize.js';
 export type {
   Actor, AuthorizationDecision, AuthorizationOutcome, AuthorizationRequest, DenialReason,
   HumanApproval,
@@ -127,6 +127,17 @@ export type {
 } from './core/tasks/task.js';
 export type { AcceptanceCheck, TaskRecord } from './config/task.generated.js';
 export {
+  addFinding, emptyTaskReview, evaluateAcceptance, FINDING_SEVERITIES, linkCheckEvidence, recordDecision, setBaseline,
+  setFindingStatus, validateTaskReview,
+} from './core/tasks/review.js';
+export type {
+  AcceptanceEvaluation, CheckAcceptance, CheckSource, CheckVerdict, DecisionInput, EvidenceRun, Finding, FindingInput,
+  FindingSeverity, ReviewOutcome, TaskReviewValidation,
+} from './core/tasks/review.js';
+export type { TaskReviewRecord } from './config/task-review.generated.js';
+export { buildTaskHandoff, renderHandoffMarkdown } from './core/handoff/task-handoff.js';
+export type { TaskHandoff, TaskHandoffInput, TaskHandoffRun } from './core/handoff/task-handoff.js';
+export {
   createSessionRecord, finishTurn, MAX_PROMPT_LENGTH, MAX_SESSION_TURNS, parseSessionResult, RESULT_OUTPUT_SCHEMA,
   RESULT_PROMPT, startTurn, validateSessionRecord,
 } from './core/sessions/session.js';
@@ -174,6 +185,10 @@ export {
   commitSnapshot, describeRemoteUrl, isHarnessRecord, parseStatus, readRepositoryState, resolveDefaultBranch,
 } from './core/git/state.js';
 export { MAX_FILE_DIFF_BYTES, readGitFileDiff } from './core/git/diff.js';
+export {
+  captureWorktree, compareToBaseline, fingerprintOf, MAX_HASHED_FILE_BYTES, MAX_SNAPSHOT_FILES,
+} from './core/git/baseline.js';
+export type { BaselineComparison, BaselineStatus, SnapshotRead, WorktreeFile, WorktreeSnapshot } from './core/git/baseline.js';
 export type { GitDiffPart, GitFileDiff } from './core/git/diff.js';
 export type {
   ChangeKind, DefaultBranch, DefaultBranchSource, GitChange, GitRepositoryState, InProgress, RemoteState,

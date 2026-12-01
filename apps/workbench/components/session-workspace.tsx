@@ -26,7 +26,7 @@ const SESSION_STATUS: Record<SessionRecord['status'], string> = {
 };
 
 function sessionLabel(session: SessionRecord): string {
-  const who = session.provider === 'manual' ? 'Manual' : 'Claude Code';
+  const who = session.approval ? 'Implementation' : session.provider === 'manual' ? 'Manual' : 'Claude Code';
   return `${who} · ${session.template?.id ?? 'no template'} · ${new Date(session.createdAt).toLocaleString()} · ${SESSION_STATUS[session.status]}`;
 }
 
@@ -185,7 +185,7 @@ export function SessionWorkspace({
         <div className="grid grid-cols-1 gap-6">
           <div className="grid min-w-0 content-start gap-4">
             <p className="text-xs text-muted-foreground">
-              {session.provider === 'manual' ? 'Manual session' : 'Claude Code · read-only plan mode'} · {SESSION_STATUS[session.status]}
+              {session.approval ? `Implementation · approved ${new Date(session.approval.approvedAt).toLocaleString()} · manual` : session.provider === 'manual' ? 'Manual session' : 'Claude Code · read-only plan mode'} · {SESSION_STATUS[session.status]}
               {session.template ? ` · template ${session.template.id}${session.template.edited ? ' (edited)' : ''}` : ''}
             </p>
             <Conversation session={session} history={detail.history} liveEvents={liveEvents} streaming={streaming} />

@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     provider: body.value['provider'],
     templateId: body.value['templateId'],
     prompt: body.value['prompt'],
+    intent: body.value['intent'],
+    approved: body.value['approved'],
   });
   return result.ok ? NextResponse.json({ session: result.value }, { status: 201 }) : storeError(result.error);
 }
