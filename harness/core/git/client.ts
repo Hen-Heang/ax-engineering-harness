@@ -11,7 +11,7 @@ import { GIT_ENV, gitArgv, type GitOperation } from './argv.js';
  */
 export interface GitClient {
   root: string;
-  run(operation: GitOperation, options?: { stdin?: string; timeoutSeconds?: number }): Promise<ProgramResult>;
+  run(operation: GitOperation, options?: { stdin?: string; timeoutSeconds?: number; maxOutputBytes?: number }): Promise<ProgramResult>;
 }
 
 export interface GitClientOptions {
@@ -34,6 +34,7 @@ export function gitClient(root: string, options: GitClientOptions = {}): GitClie
         timeoutSeconds,
         env: GIT_ENV,
         ...(call.stdin === undefined ? {} : { stdin: call.stdin }),
+        ...(call.maxOutputBytes === undefined ? {} : { maxOutputBytes: call.maxOutputBytes }),
       });
     },
   };

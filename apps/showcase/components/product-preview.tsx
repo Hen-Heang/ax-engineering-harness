@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { SCREENS } from '@/lib/content';
+import { Screenshot } from '@/components/screenshot';
 
 /**
  * The product screenshots behind tabs, with the WAI-ARIA tabs keyboard model: arrow keys,
@@ -57,18 +58,7 @@ export function ProductPreview() {
           hidden={selected !== index}
           className="flex flex-col gap-2"
         >
-          <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div aria-hidden className="flex h-8 items-center gap-1.5 border-b bg-muted px-3">
-              <span className="size-2.5 rounded-full bg-border" />
-              <span className="size-2.5 rounded-full bg-border" />
-              <span className="size-2.5 rounded-full bg-border" />
-              <span className="ml-3 truncate font-mono text-[0.6875rem] text-muted-foreground">127.0.0.1:4317 · Axweft</span>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a static export serves the file as it is */}
-            <img src={`/screens/${screen.id}-light.jpg`} alt={screen.alt} width={1440} height={900} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" className="block h-auto w-full dark:hidden" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/screens/${screen.id}-dark.jpg`} alt={screen.alt} width={1440} height={900} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" className="hidden h-auto w-full dark:block" />
-          </div>
+          <Screenshot id={screen.id} priority={index === 0} caption={false} className="gap-0" />
           <p className="text-xs text-muted-foreground text-pretty">{screen.caption}</p>
         </div>
       ))}

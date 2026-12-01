@@ -15,8 +15,11 @@ structured result stay with the task between sessions and between tools.
 
 **Status.** Phase 1 (local records) and **slice A** (AI sessions in read-only mode,
 prompt library, simpler startup) are implemented. The assistant may read a project
-but not change it. Editing sessions, git diffs and running quality gates from the
-workbench are slice B, not built. The workbench never writes to Git.
+but not change it. The task page now includes a read-only Git Changes panel for staged,
+unstaged and untracked files. It limits each diff to 128 KiB, hides secret-looking paths,
+and does not attribute existing changes to Axweft. It has no baseline comparison or
+review markers yet. Approved editing sessions and running quality gates from the
+workbench are not built. The workbench never writes to Git.
 
 ```sh
 npm run workbench          # builds only if something changed, starts, opens the browser
@@ -51,6 +54,18 @@ development server through the same launcher.
    unrun.
 5. **Approve.** The phase bar offers the one forward move the lifecycle allows. From
    Plan it reads **Approve plan**.
+6. **Review changes.** The task's **Changes** panel reads the current branch, HEAD,
+   working-tree status and one selected file's staged, unstaged or untracked diff.
+   This is a live repository snapshot, so it may include changes made before the task;
+   it does not establish who made them. Refresh after the repository changes.
+7. **Verify.** The task's **Verification** section previews applicable quality gates
+   from the project's `.ax/project.yaml` and resolved technology profile. Review the
+   command, source and working directory, then use `ax quality` and
+   `ax quality --execute` in the project terminal. The Workbench does not execute
+   these commands. Paste the run ID printed by the CLI to attach its result. The
+   task stores one reference to a run in the registered project and flags missing
+   or modified records. Results match only the same clean Git commit. Runs without
+   a clean commit are historical. These results do not change task acceptance.
 
 ### Assistants
 
@@ -106,7 +121,7 @@ icon in the collapsed rail. Settings sits at the foot. Planned tools without a s
 | `/tasks` | Every task across projects, filtered by status and project with plain links (bookmarkable, no script needed) |
 | `/projects` | The registry. Registering sits behind a button, open by default only while there are no projects |
 | `/projects/[id]` | A project's tasks, a new-task form behind a button, and stack evidence from the inventory |
-| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, and **Edit task** for the form. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
+| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, the session, and the read-only **Changes** panel. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
 
 The lifecycle's twelve states are shown as seven working phases (Define, Investigate,
 Plan, Implement, Verify, Review, Deliver) with the exact state written underneath. The
@@ -197,6 +212,10 @@ The pure logic is in `harness/core/tasks/task.ts`; storage and HTTP are in the a
 - **Project roots**: absolute, existing, local directories only. Network shares,
   device paths, filesystem roots and the data home are refused. The stored root is the
   real path with links and junctions resolved. Registering reads nothing inside it.
+- **Git changes**: the task panel revalidates the registered root and requires the Git
+  top level to match it. Status and one selected diff use AX Core's fixed Git argument
+  vectors; shell execution, external diff drivers and text conversion are disabled.
+  Secret-looking paths and AX run records are omitted. The panel never stages or writes.
 - **Identifiers** become file names only after matching `^[a-z][a-z0-9_-]{0,63}$`.
 - **Edits** take only `title`, `description`, `status`, `phase` and
   `acceptanceChecks` from a request; a task's identity, project and creation time
@@ -240,6 +259,8 @@ turn; nothing loops, retries or runs in the background.
 ## Verification
 
 - `harness/tests/tasks.test.ts` — task contract and lifecycle transitions.
+- `harness/tests/git-diff.test.ts` — fixed read-only Git vectors, index/worktree diffs,
+  untracked files, binary detection and the output-size limit.
 - `harness/tests/sessions.test.ts`, `prompts.test.ts` — session turns and results,
   template parsing, rendering, and the built-ins generated from every skill.
 - `apps/workbench/tests/` — root validation (including junction resolution), store
@@ -252,8 +273,7 @@ turn; nothing loops, retries or runs in the background.
   follow-ups resume the conversation, prompts never reach argv, the client runs in
   the project root, and failure, not-signed-in, malformed-result, stop, timeout,
   one-at-a-time and restart recovery are all covered.
-- `apps/workbench/e2e/` — Playwright tests against a production build on port
-- `apps/workbench/e2e/` — 44 Playwright tests against a production build on port
+- `apps/workbench/e2e/` — 45 Playwright tests against a production build on port
   4318 with a scratch data home, so a run never touches real records or an open
   workbench. `AX_WORKBENCH_E2E_PORT` moves both the port and the scratch directory, so
   two checkouts can run them at once. They cover the locked and unlocked states, the
@@ -270,8 +290,10 @@ turn; nothing loops, retries or runs in the background.
   slice A with the fake client: quick capture, an investigate session, a follow-up,
   the raw output, the structured result, taking proposed checks, the phase walk to
   Approve plan, Stop, a failing client, a client that is not signed in, a manual
-  session, and writing and using a personal template. The new pages and a task with
-  a conversation are in the width and axe checks. Every engineering reference page,
+  session, and writing and using a personal template. A synthetic Git task verifies
+  staged, unstaged and untracked diffs, hides a secret-looking path, and confirms the
+  repository remains unchanged. The new pages and a task with a conversation are in
+  the width and axe checks. Every engineering reference page,
   listed in `e2e/engineering-routes.ts` with two configuration details, is in the width,
   landmark and axe checks at every width and in both schemes, and is reachable from the
   navigation sheet. `engineering.spec.ts` covers the sidebar group, the section tabs, and
@@ -300,8 +322,9 @@ turn; nothing loops, retries or runs in the background.
 - Automated tests never run a real model. Claude Code's real output was checked by
   one recorded live run (see the slice A notes); a newer Claude Code that changes its
   stream-json shape shows unknown events as such and keeps them in the raw output.
-- Sessions are read-only. Per-tool approvals, editing, diffs and running checks
-  from the workbench are not built (slice B).
+- AI sessions are read-only. Per-tool approvals and editing are not built. The task
+  Changes panel is read-only and does not include baseline attribution, review markers,
+  or change persistence. Running checks from the workbench is not built (slice B).
 - Codex is not integrated yet. Use a manual session.
 - There is no loading screen: a loading boundary would start the response before a
   missing record can return 404. Local reads are fast enough that none is needed yet.

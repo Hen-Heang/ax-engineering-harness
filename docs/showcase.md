@@ -110,13 +110,16 @@ HTTPS with no failed assets; `/.env.local`, `/.vercel/project.json`, `/engineeri
 
 ## Second publication: showcase v2 (2026-12-01)
 
-Authorised once by the owner. Built from `a0f9e8b` on `feature/axweft-showcase-v2`
-([#24](https://github.com/Hen-Heang/ax-engineering-harness/pull/24)), **before it was
-merged**: until #24 merges, production runs that branch, not `main`. The export was 335
-files (manifest SHA-256 `fdbfd4df…41bc5`); the artifact scan and the 44 browser tests passed
-on those files, and the manifest was re-checked unchanged after `vercel link` and before
-the upload. Deployment `dpl_DZGSXomFcXBTeQK6GYCV3RdbQwn7` replaced
-`dpl_FTAZcKPuU4PuxatpkBEag2cN6Xqa` (the rollback target).
+Authorised once by the owner. The published export was built from `a0f9e8b` on
+`feature/axweft-showcase-v2` ([#24](https://github.com/Hen-Heang/ax-engineering-harness/pull/24))
+before the PR merged. PR #24 later merged into `main` at `dde2acf`; the deployed source
+revision remains `a0f9e8b`, which is now part of that merge, rather than the merge commit
+or a claim that production runs the current `main` revision. The export was 335 files
+(manifest SHA-256 `fdbfd4df86f25e54794df25100e871883183725b88dc0f7a3e175b571a541bc5`);
+the artifact scan and the 44 browser tests passed on those files, and the manifest was
+re-checked unchanged after `vercel link` and before the upload. Deployment
+`dpl_DZGSXomFcXBTeQK6GYCV3RdbQwn7` replaced `dpl_FTAZcKPuU4PuxatpkBEag2cN6Xqa`
+(the rollback target).
 
 Checked on both `axweft-showcase.vercel.app` and the custom domain: all 335 files return 200
 over HTTPS, private paths return 404, and the browser suite run against each URL passed

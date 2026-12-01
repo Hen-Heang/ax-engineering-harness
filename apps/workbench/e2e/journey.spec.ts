@@ -1,7 +1,13 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { advance, breadcrumb, freshRepo, HOME, lifecycleState, openRegisterForm, ORIGIN, REPOS, seed, unlock } from './support';
+
+function git(root: string, ...args: string[]) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  expect(result.status, result.stderr).toBe(0);
+}
 
 test.beforeEach(async ({ page }) => {
   await unlock(page);
@@ -141,6 +147,78 @@ test('a task goes from creation through edits, and every change survives a reloa
 
   await page.goto(taskUrl);
   await expect(page.getByRole('heading', { name: 'Add order cancellation', level: 1 })).toBeVisible();
+});
+
+test('the task Changes panel reads selected Git diffs without changing the repository', async ({ page }) => {
+  const root = await freshRepo('changes');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.name', 'Axweft E2E');
+  git(root, 'config', 'user.email', 'axweft@example.invalid');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  await writeFile(join(root, 'app.ts'), 'export const value = 1;\n');
+  git(root, 'add', '--', 'pom.xml', 'app.ts');
+  git(root, 'commit', '-q', '-m', 'initial');
+  await writeFile(join(root, 'app.ts'), 'export const value = 2;\n');
+  git(root, 'add', '--', 'app.ts');
+  await writeFile(join(root, 'app.ts'), 'export const value = 3;\n');
+  await writeFile(join(root, 'new.ts'), 'export const created = true;\n');
+  await writeFile(join(root, '.env.local'), 'synthetic-secret=never-render-this\n');
+
+  const { task } = await seed(page, 'Changes service', { root, task: { title: 'Inspect task changes' } });
+  await page.goto(`/tasks/${task!.id}`);
+  const panel = page.getByRole('region', { name: 'Changes' });
+  await expect(panel.getByText(/Read-only Git snapshot · main/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: /app\.ts/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /new\.ts/ })).toBeVisible();
+  await expect(panel.getByText('.env.local')).toHaveCount(0);
+
+  const trackedFile = panel.getByRole('button', { name: /app\.ts/ });
+  await trackedFile.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('region', { name: 'Staged diff', exact: true })).toContainText('value = 2');
+  await expect(panel.getByRole('region', { name: 'Unstaged diff', exact: true })).toContainText('value = 3');
+
+  await panel.getByRole('button', { name: /new\.ts/ }).click();
+  await expect(panel.getByRole('region', { name: 'Untracked diff', exact: true })).toContainText('+export const created = true;');
+  const status = spawnSync('git', ['status', '--porcelain=v1'], { cwd: root, encoding: 'utf8' });
+  expect(status.status).toBe(0);
+  expect(status.stdout).toContain('MM app.ts');
+  expect(status.stdout).toContain('?? new.ts');
+});
+
+test('an attached CLI result becomes stale when the checkout changes', async ({ page }) => {
+  const root = await freshRepo('verification');
+  const declaration = await readFile(new URL('../../../.ax/project.yaml', import.meta.url), 'utf8');
+  await mkdir(join(root, '.ax'));
+  await writeFile(join(root, '.ax', 'project.yaml'), declaration
+    .replace('test: npm test', 'test: node check.mjs')
+    .replace(/^(  (?:build|lint|typecheck|integration_tests|security):) true$/gm, '$1 false'));
+  await writeFile(join(root, 'package.json'), '{"name":"verification-demo"}');
+  await writeFile(join(root, 'check.mjs'), 'process.exit(0);\n');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.name', 'Axweft E2E');
+  git(root, 'config', 'user.email', 'axweft@example.invalid');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  git(root, 'add', '--', '.');
+  git(root, 'commit', '-q', '-m', 'initial');
+
+  const cli = new URL('../../../packages/cli/dist/index.js', import.meta.url);
+  const { fileURLToPath } = await import('node:url');
+  const run = spawnSync(process.execPath, [fileURLToPath(cli), 'quality', '--execute'], { cwd: root, encoding: 'utf8' });
+  expect(run.stdout, run.stderr).toContain('Status: PASSED');
+  const runId = run.stdout.match(/run-[a-f0-9-]{36}/)?.[0];
+  expect(runId).toBeDefined();
+
+  const { task } = await seed(page, 'Verification demo', { root, task: { title: 'Verify the demo' } });
+  await page.goto(`/tasks/${task!.id}`);
+  const panel = page.getByRole('region', { name: 'Verification' });
+  await panel.getByLabel('CLI run ID').fill(runId!);
+  await panel.getByRole('button', { name: 'Attach CLI run' }).click();
+  await expect(panel.getByText(/Matches clean checkout/)).toBeVisible();
+  await expect(panel.getByText(/Unit tests · passed · exit 0/)).toBeVisible();
+  await writeFile(join(root, 'check.mjs'), 'process.exit(1);\n');
+  await page.reload();
+  await expect(panel.getByText(/Stale: checkout has changed/)).toBeVisible();
 });
 
 test('home opens on the most recently changed open task', async ({ page }) => {

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { BrandMark } from '@ax-harness/reference/components/brand-mark';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@ax-harness/reference/components/ui/sheet';
 import { setPreference, SIDEBAR_KEY, usePreference } from './preferences';
 import { SidebarNav } from './sidebar';
@@ -10,7 +11,7 @@ import { SidebarNav } from './sidebar';
 function Brand() {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2 rounded-md font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-sidebar-primary text-[0.625rem] font-bold text-sidebar-primary-foreground">AX</span>
+      <BrandMark className="size-6 shrink-0" />
       <span className="truncate collapsed:sr-only">Axweft</span>
     </Link>
   );

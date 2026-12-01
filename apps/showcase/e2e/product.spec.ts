@@ -62,6 +62,20 @@ test('the product preview tabs switch screenshots by mouse and keyboard', async 
   }
 });
 
+test('screenshots enlarge with keyboard access and close on Escape', async ({ page }) => {
+  await page.goto('/features/');
+  const enlarge = page.getByRole('button', { name: /Enlarge screenshot:/ }).first();
+  await enlarge.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeVisible();
+  await expect(dialog.getByText(/Synthetic task data/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(enlarge).toBeFocused();
+});
+
 test('the demo walks through every step, changes with the template, and resets', async ({ page }) => {
   await page.goto('/demo/');
   await expect(page.getByText('Interactive demonstration — synthetic data.')).toBeVisible();
@@ -103,7 +117,7 @@ test('copy buttons put the exact commands on the clipboard', async ({ page, cont
   await page.getByRole('button', { name: 'Copy: Commands to install and start Axweft' }).click();
   await expect(page.getByRole('button', { name: 'Copy: Commands to install and start Axweft' })).toContainText('Copied');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe('git clone https://github.com/Hen-Heang/ax-engineering-harness.git\ncd ax-engineering-harness\nnpm ci\nnpm run axweft');
+  expect(copied.replace(/\r\n/g, '\n')).toBe('git clone https://github.com/Hen-Heang/ax-engineering-harness.git\ncd ax-engineering-harness\nnpm ci\nnpm run axweft');
 });
 
 test('the theme follows the system until chosen, persists, and applies before first paint', async ({ page }) => {
@@ -130,6 +144,43 @@ test('the theme follows the system until chosen, persists, and applies before fi
   await expect(html).toHaveClass(/dark/);
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(html).not.toHaveClass(/dark/);
+});
+
+test('a saved Dark choice can return to System and follow a light operating-system theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => localStorage.setItem('axweft-showcase-theme', 'dark'));
+  await page.goto('/');
+  const html = page.locator('html');
+  await expect(html).toHaveClass(/dark/);
+
+  const group = page.getByRole('group', { name: 'Theme' }).filter({ visible: true });
+  if (!(await group.count())) await openMenuIfNarrow(page);
+  const visibleGroup = page.getByRole('group', { name: 'Theme' }).filter({ visible: true });
+  await visibleGroup.getByRole('button', { name: 'System' }).click();
+  await expect(visibleGroup.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).not.toHaveClass(/dark/);
+});
+
+test('theme controls remain usable when browser storage is unavailable', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() { throw new DOMException('Storage unavailable', 'SecurityError'); },
+    });
+  });
+  await page.goto('/');
+  const html = page.locator('html');
+  const group = page.getByRole('group', { name: 'Theme' }).filter({ visible: true });
+  if (!(await group.count())) await openMenuIfNarrow(page);
+  const visibleGroup = page.getByRole('group', { name: 'Theme' }).filter({ visible: true });
+  await visibleGroup.getByRole('button', { name: 'Dark' }).click();
+  await expect(html).toHaveClass(/dark/);
+  await visibleGroup.getByRole('button', { name: 'System' }).click();
+  await expect(html).not.toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveClass(/dark/);
 });
 
 test('every page has its own title, a description and a canonical address on the production domain', async ({ page }) => {
