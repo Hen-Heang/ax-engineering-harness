@@ -171,6 +171,7 @@ project from GitHub rather than make a remote build succeed.
 The next push (`1837bf3`) showed the connection was wider than one project: it started
 builds in three Vercel projects. `axweft-showcase` and a `reference` project failed; a
 `showcase` project, which this repository never documented, built the repository and
-deployed a preview. Neither `showcase` nor `reference` served the published domain.
+deployed a preview. Which domains those two projects serve was not checked.
 
-The owner then disconnected these projects from GitHub, keeping the documented model.
+The owner chose to keep the documented model and disconnected the projects, but the next
+push (`1f07216`) still started builds in all three, so the connection remained.
