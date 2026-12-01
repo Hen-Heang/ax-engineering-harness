@@ -1,8 +1,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
 import { HOME, ORIGIN, REPOS, advance, breadcrumb, freshRepo, lifecycleState, openRegisterForm, seed, taskTab, unlock } from './support';
+
+async function axe(page: Page) {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  return result.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`);
+}
 
 function git(root: string, ...args: string[]) {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -367,4 +373,61 @@ test('a damaged record is reported on the page, not hidden', async ({ page }) =>
     const { rm } = await import('node:fs/promises');
     await rm(damaged, { force: true });
   }
+});
+
+test('decision cards ask for each decision in the conversation, through the controls that enforce it', async ({ page }) => {
+  const root = await freshRepo('decisions');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.name', 'Axweft E2E');
+  git(root, 'config', 'user.email', 'e2e@example.invalid');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'initial');
+  const { task } = await seed(page, 'Decision service', { root, task: { title: 'Decide the work', checks: ['The check passes'] } });
+  await advance(page, task!.id, ['load-context', 'investigate', 'plan']);
+  await page.goto(`/tasks/${task!.id}`);
+
+  // Plan: one place to approve, with the scope, the risks and the lifecycle's own moves.
+  const plan = page.getByRole('region', { name: 'Approve the plan' });
+  await expect(plan).toContainText('Waiting for you');
+  await expect(plan).toContainText('Decision service · Decide the work · 1 acceptance check');
+  await expect(plan).toContainText('never edits, stages or commits');
+  // The lifecycle allows only Plan → Implement, so the card offers no other move.
+  await expect(plan.getByRole('button', { name: /^Return to/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Approve plan' })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Next step' })).toContainText('Decide on the plan in the Approve the plan card');
+  expect(await axe(page), 'task page with a plan decision').toEqual([]);
+  await plan.getByRole('button', { name: 'Approve plan' }).click();
+  await expect(lifecycleState(page)).toHaveText('Implement');
+
+  // Implement: the card opens the session form, where the approval is actually given.
+  const awaiting = page.getByRole('region', { name: 'Approve changes for this task' });
+  await expect(awaiting).toContainText('Waiting for you');
+  await awaiting.getByRole('button', { name: 'Set up the implementation session' }).click();
+  await expect(page.getByRole('radio', { name: /^Implementation/ })).toBeChecked();
+  await page.getByRole('checkbox', { name: /I approve changes to this project/ }).check();
+  await page.getByRole('button', { name: 'Approve and start' }).click();
+  const approved = page.getByRole('region', { name: 'Changes approved' });
+  await expect(approved).toContainText(/Approved \d{4}-\d{2}-\d{2}/);
+  await expect(approved).toContainText('The working tree was recorded at that moment');
+
+  // Verify: the card reports the run state and leads to Evidence, where runs are authorised.
+  await advance(page, task!.id, ['verify']);
+  await page.reload();
+  const verification = page.getByRole('region', { name: 'Run the quality gates' });
+  await expect(verification).toContainText('No quality run yet');
+  await expect(verification.getByRole('button', { name: /Run|Accept/ })).toHaveCount(0);
+  await verification.getByRole('button', { name: 'Open Evidence' }).click();
+  await expect(page.getByRole('tab', { name: 'Evidence' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Evidence' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Verification', exact: true })).toBeVisible();
+
+  // Approval: the blockers come from the review record, and the decision stays in Evidence.
+  await advance(page, task!.id, ['review', 'evaluate', 'human-approval']);
+  await page.reload();
+  const acceptance = page.getByRole('region', { name: 'Accept the change' });
+  await expect(acceptance).toContainText('Blocked');
+  await expect(acceptance.getByRole('list', { name: 'Why it cannot be accepted yet' })).not.toBeEmpty();
+  await expect(acceptance.getByRole('button', { name: 'Accept' })).toHaveCount(0);
+  expect(await axe(page), 'task page with an acceptance decision').toEqual([]);
 });

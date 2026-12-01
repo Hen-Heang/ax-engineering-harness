@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { useRouter } from 'next/navigation';
 import type { SessionEvent, SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Conversation } from '@/components/session-conversation';
+import { DecisionCards } from '@/components/decision-cards';
+import type { DecisionCard } from '@/lib/decision-cards';
 import { SessionResult } from '@/components/session-result';
 import { SessionStart } from '@/components/session-start';
 import { Button } from '@ax-harness/reference/components/ui/button';
@@ -54,6 +56,7 @@ export function SessionWorkspace({
   providers,
   initial,
   resultSchema,
+  decisions = [],
 }: {
   task: TaskRecord;
   sessions: SessionRecord[];
@@ -61,6 +64,8 @@ export function SessionWorkspace({
   providers: ProviderStatus;
   initial: SessionDetail | null;
   resultSchema: unknown;
+  /** The decisions the task waits on, shown in the conversation before the composer. */
+  decisions?: DecisionCard[];
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState<SessionDetail | null>(initial);
@@ -177,8 +182,13 @@ export function SessionWorkspace({
         </div>
       </div>
 
+      {starting ? <DecisionCards cards={decisions} taskId={task.id} onSetUpImplementation={() => setStarting(true)} /> : null}
+
       {starting ? (
         <SessionStart
+          // A new phase changes what the form may offer (implementation starts only in
+          // Implement), so the form starts over rather than keep the old phase's choice.
+          key={task.phase}
           task={task}
           templates={templates}
           providers={providers}
@@ -218,6 +228,15 @@ export function SessionWorkspace({
               </details>
             ) : null}
           </div>
+
+          <DecisionCards
+            cards={decisions}
+            taskId={task.id}
+            onSetUpImplementation={() => {
+              setStarting(true);
+              window.setTimeout(() => document.getElementById('start-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
+            }}
+          />
 
           {/* The composer stays at the foot of the conversation while it scrolls. */}
           <div className="sticky bottom-0 z-10 -mx-4 grid gap-2 border-t bg-background/95 px-4 pt-3 pb-4 backdrop-blur supports-backdrop-filter:bg-background/85 lg:-mx-6 lg:px-6">

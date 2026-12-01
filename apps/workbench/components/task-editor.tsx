@@ -88,12 +88,17 @@ function NextAction({ task, options }: { task: TaskRecord; options: PhaseOption[
   const closed = task.status === 'done' || task.status === 'abandoned';
   const forward = options.filter(option => !option.failurePath);
   const back = options.filter(option => option.failurePath);
+  // Leaving Plan is the person approving the plan; that decision has its own card in
+  // the conversation, so it is offered there, once.
+  const planDecision = task.phase === 'plan' && task.status === 'open' && forward.length > 0;
 
   return (
     <section aria-labelledby="next-heading" className="grid grid-cols-1 gap-3 rounded-lg border bg-card p-4">
       <h2 id="next-heading" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Next step</h2>
       {closed ? (
         <p className="text-sm">This task is {task.status}. Change its status with Edit task to continue working on it.</p>
+      ) : planDecision ? (
+        <p className="text-sm">Decide on the plan in the <span className="font-medium">Approve the plan</span> card below the conversation.</p>
       ) : options.length === 0 ? (
         <p className="text-sm">This is the end of the lifecycle. Nothing follows this state.</p>
       ) : (

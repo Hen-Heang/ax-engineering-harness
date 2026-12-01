@@ -64,8 +64,21 @@ development server through the same launcher.
    steps, validation and proposed acceptance checks. It is shown as *unverified
    claims*. You choose which proposed checks to add to the task, and each one starts
    unrun.
-5. **Approve.** The phase bar offers the one forward move the lifecycle allows. From
-   Plan it reads **Approve plan**.
+5. **Decide.** The decisions a task waits on appear as cards in the conversation,
+   each with what is asked, the project and scope, the reason, the risks and the real
+   status, and only decisions Axweft enforces:
+   - **Approve the plan** (in Plan): moves the lifecycle to Implement through the task
+     route, which refuses a move the lifecycle does not allow. The newest structured
+     result is shown as the assistant's unverified plan. Axweft records the new phase;
+     it keeps no separate approval record yet.
+   - **Approve changes for this task** (in Implement): opens the implementation session
+     form, where the approval is given and recorded with the time and the working tree.
+     Once given, the card shows when, and whether a baseline was recorded.
+   - **Run the quality gates** (in Verify) and **Accept the change** (in Review): show
+     the attached run's state and the review record's blockers or decision, and open
+     the Evidence tab, where runs are authorised and the decision is made.
+   There is no card for tool permissions inside an assistant: Axweft does not enforce
+   them.
 6. **Implement (V0.4).** In the Implement phase, a new session is an
    **Implementation** session by default. It is always manual: Axweft never starts
    Claude Code with `acceptEdits` or a bypass, so Claude Code is not offered. Tick
