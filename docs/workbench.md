@@ -123,6 +123,16 @@ states this before the switch, and manual sessions work without it.
 
 ### Prompt templates
 
+The **Prompt Library** searches the templates by name, purpose or skill and filters them
+by phase and by whether they are built in or yours. Each one shows the values it fills,
+its version (the first eight characters of the SHA-256 of its source; every session
+records the version it used) and its source. **Preview with a task** renders it against
+one of your open tasks through the same route a session uses, and names any value the
+task lacks, which would block a session. **Use in a new session** opens Home with it
+chosen. The same search and filters open from both composers under **Browse templates**,
+which marks the template the task's phase or the chosen kind of work suggests. The
+suggestion is a fixed mapping from phase to skill; no model is asked.
+
 Built-in templates are generated from the harness skills (`harness/skills/*`), so a
 skill's steps and its prompt cannot drift apart. Your own templates are Markdown
 files in the data home's `prompts/`, written on the **Prompts** page:

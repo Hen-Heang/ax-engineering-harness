@@ -52,7 +52,7 @@ function FeedList({ entries, label }: { entries: FeedEntry[]; label: string }) {
  * turns, whichever is later), and their recent conversations.
  * Everything listed is derived from the records; nothing here is stored.
  */
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ project?: string | string[]; template?: string | string[] }> }) {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
@@ -75,8 +75,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const latestSession = current ? sessions.filter(session => session.taskId === current.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] : undefined;
 
   // The sidebar's "New task in …" links name the project to start in.
-  const requested = (await searchParams).project;
+  const params = await searchParams;
+  const requested = params.project;
   const chosenProject = typeof requested === 'string' && projects.some(project => project.id === requested) ? requested : null;
+  // The Prompt Library's "Use in a new session" names the template to start with.
+  const chosenTemplate = typeof params.template === 'string' && templates.some(template => template.id === params.template) ? params.template : null;
 
   return (
     <>
@@ -93,9 +96,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         ) : (
           <>
             <HomeComposer
-              key={chosenProject ?? 'default'}
+              key={`${chosenProject ?? 'default'}:${chosenTemplate ?? ''}`}
               projects={projects.map(({ id, name }) => ({ id, name }))}
               defaultProjectId={chosenProject ?? current?.projectId ?? null}
+              initialTemplateId={chosenTemplate}
               templates={templates}
               providers={providers}
             />
