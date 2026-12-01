@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { SessionEvent, SessionRecord } from '@ax-harness/core';
 import type { TurnHistory } from '@/lib/client/types';
 import { cn } from '@ax-harness/reference/lib/utils';
+import { Markdown } from '@/components/markdown';
 
 /**
  * A session as a conversation: each turn's prompt, then what the client said and
@@ -174,13 +175,13 @@ export function Conversation({
               </div>
               {shown.map((block, index) =>
                 block.type === 'text' ? (
-                  <p key={index} className="whitespace-pre-wrap break-words text-sm">{block.text}</p>
+                  <Markdown key={index} text={block.text} />
                 ) : block.type === 'tools' ? (
                   <ToolGroup key={index} uses={block.uses} results={block.results} />
                 ) : (
                   <EventLine key={index} event={block.event} />
                 ))}
-              {running && streaming ? <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{streaming}</p> : null}
+              {running && streaming ? <Markdown text={streaming} className="text-muted-foreground" /> : null}
               {running && session.provider === 'manual' ? <p className="text-xs text-muted-foreground">Waiting for you to paste the reply.</p> : null}
               {running && session.provider !== 'manual' && shown.length === 0 && !streaming ? <p className="text-xs text-muted-foreground">Waiting for Claude Code…</p> : null}
               {!running && shown.length === 0 && session.provider !== 'manual' ? <p className="text-xs text-muted-foreground">{note ?? 'Nothing was recorded for this turn.'}</p> : null}

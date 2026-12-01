@@ -186,6 +186,58 @@ test('a manual session: copy out, paste the reply and the result back', async ({
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('Manual goal');
 });
 
+test('a reply renders as Markdown, and its HTML and links stay inert', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { task } = await seed(page, 'Markdown service', { task: { title: 'Markdown task' } });
+  await page.goto(`/tasks/${task!.id}`);
+  await page.getByRole('radio', { name: /Manual/ }).check();
+  await page.getByRole('button', { name: 'Start manual session' }).click();
+  const reply = [
+    '## Findings',
+    '',
+    'POST /orders binds `CreateOrderRequest` **without** @Valid. See [the guide](javascript:alert(1)).',
+    '',
+    '1. Add @Valid',
+    '2. Map errors to HTTP 400',
+    '',
+    '```java',
+    'public ResponseEntity<Order> create(@Valid @RequestBody CreateOrderRequest body) {}',
+    '```',
+    '',
+    '| Check | State |',
+    '| --- | --- |',
+    '| build | unrun |',
+    '',
+    '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>',
+  ].join('\n');
+  await page.getByLabel('Paste the reply').fill(reply);
+  await page.getByRole('button', { name: 'Record reply' }).click();
+
+  const conversation = page.getByRole('list', { name: 'Conversation' });
+  await expect(conversation.getByText('Findings', { exact: true })).toBeVisible();
+  await expect(conversation.locator('code', { hasText: 'CreateOrderRequest' }).first()).toBeVisible();
+  await expect(conversation.locator('strong', { hasText: 'without' })).toBeVisible();
+  await expect(conversation.locator('ol > li')).toHaveText(['Add @Valid', 'Map errors to HTTP 400']);
+  await expect(conversation.getByRole('columnheader', { name: 'Check' })).toBeVisible();
+  await expect(conversation.getByRole('cell', { name: 'unrun' })).toBeVisible();
+
+  // The code block keeps its text exactly and copies it.
+  const code = conversation.getByLabel('java code', { exact: true });
+  await expect(code).toHaveText('public ResponseEntity<Order> create(@Valid @RequestBody CreateOrderRequest body) {}');
+  await conversation.getByRole('button', { name: 'Copy java code' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('public ResponseEntity<Order> create(@Valid @RequestBody CreateOrderRequest body) {}');
+
+  // The link target is shown, never followed; HTML is text, never elements.
+  await expect(conversation.getByRole('link')).toHaveCount(0);
+  await expect(conversation).toContainText('(javascript:alert(1)');
+  await expect(conversation.locator('img, script')).toHaveCount(0);
+  await expect(conversation).toContainText('<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>');
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+
+  const scan = await new AxeBuilder({ page }).include('[aria-label="Conversation"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(scan.violations.map(violation => violation.id)).toEqual([]);
+});
+
 test('a personal template can be written, saved and used', async ({ page }) => {
   await page.goto('/prompts');
   await expect(page.getByRole('heading', { name: 'Investigate', level: 2 })).toBeVisible();

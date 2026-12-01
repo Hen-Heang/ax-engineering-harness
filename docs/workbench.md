@@ -46,7 +46,11 @@ development server through the same launcher.
    value the task does not have blocks sending; an empty one is sent as
    `(none recorded)`. You can edit the prompt, and the session records that you did.
 3. **Talk.** Claude Code's reply streams in. Tool calls fold into one line, and
-   each turn's raw output opens on request. Follow-ups continue the same
+   each turn's raw output opens on request. Replies, streamed or pasted, are shown as
+   Markdown (headings, lists, tables, inline and fenced code with a copy button) by a
+   small reader in `lib/markdown.ts` that builds React elements and never HTML: raw
+   HTML in a reply stays visible text, and a link shows its target instead of being
+   clickable, because a reply is untrusted. Follow-ups continue the same
    conversation. **Stop** ends a running turn.
 4. **Result.** **Produce result** asks the assistant for a structured summary:
    goal, completed work, files changed, decisions, blockers, failed attempts, next
