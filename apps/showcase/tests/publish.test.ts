@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { cleanExport, deployArgs, gitSource, publishBlockers } from '../scripts/publish.mjs';
+import { cleanExport, deployArgs, gitSource, publishBlockers, vercelInvocation } from '../scripts/publish.mjs';
 
 /*
  * `vercel link` drops a `.env.local` holding a Vercel token into the folder it links,
@@ -104,4 +104,26 @@ test('the source is read from the checkout, including untracked files and the re
 
   git('checkout', '--quiet', '--detach', 'HEAD');
   assert.equal(gitSource(repo)?.branch, 'detached');
+});
+
+/*
+ * On Windows the CLI is `vercel.cmd`, which Node starts only through a shell, so the
+ * arguments must be safe to put on a command line.
+ */
+test('the Vercel CLI is started directly on POSIX and through a guarded shell on Windows', () => {
+  const args = deployArgs(releasable);
+  assert.deepEqual(vercelInvocation(args, 'linux'), { command: 'vercel', args, shell: false });
+  assert.deepEqual(vercelInvocation(args, 'darwin'), { command: 'vercel', args, shell: false });
+  assert.deepEqual(vercelInvocation(args, 'win32'), {
+    command: `vercel.cmd deploy --prod --yes --meta sourceCommit=${commit} --meta sourceBranch=main`,
+    args: [],
+    shell: true,
+  });
+  assert.equal(
+    vercelInvocation(['link', '--yes', '--project', 'axweft-showcase'], 'win32').command,
+    'vercel.cmd link --yes --project axweft-showcase',
+  );
+  for (const unsafe of ['main & calc', 'a"b', 'x|y', '%PATH%', 'a b', '']) {
+    assert.throws(() => vercelInvocation(['deploy', unsafe], 'win32'), /through a shell/, unsafe);
+  }
 });

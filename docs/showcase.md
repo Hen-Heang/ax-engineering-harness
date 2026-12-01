@@ -96,7 +96,12 @@ is not linked yet, then removes what the Vercel CLI leaves there — `vercel lin
 `.env.local` holding a Vercel token and a `.gitignore` into the folder it links, and that
 folder *is* the website — refuses to continue if any other hidden file remains, uploads,
 and cleans again. Only `.vercel/` (the project ID) stays, and Vercel never uploads it.
-`tests/publish.test.ts` covers the cleaning. It needs the Vercel CLI on PATH, signed in.
+`tests/publish.test.ts` covers the cleaning. It needs the Vercel CLI on PATH, signed in;
+without a global install, `npx -p vercel@latest npm run showcase:publish` puts a temporary
+one on PATH. On Windows the CLI is `vercel.cmd`, which Node can start only through a shell,
+so there the script builds the command line itself and refuses any argument that is not
+plain letters, digits and `-_.=/`. Before this, the script could not start the CLI on
+Windows at all (`spawnSync vercel ENOENT`); that failure happened before any link or upload.
 
 Because the project has no Git integration, Vercel's dashboard shows no branch or commit
 for a deployment. So that every deployment still names a commit anyone can check out and

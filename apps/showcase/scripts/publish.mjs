@@ -87,8 +87,21 @@ export function deployArgs(source) {
   ];
 }
 
+/**
+ * How to start the Vercel CLI. On Windows it is installed as `vercel.cmd`, which Node can
+ * start only through a shell. The script builds that command line itself, so every
+ * argument must be plain (letters, digits and `-_.=/`) or the call is refused.
+ */
+export function vercelInvocation(args, platform = process.platform) {
+  if (platform !== 'win32') return { command: 'vercel', args, shell: false };
+  const unsafe = args.find(arg => !/^[\w.=/-]+$/.test(arg));
+  if (unsafe !== undefined) throw new Error(`Refusing to pass ${JSON.stringify(unsafe)} through a shell.`);
+  return { command: ['vercel.cmd', ...args].join(' '), args: [], shell: true };
+}
+
 function run(args, cwd) {
-  const result = spawnSync('vercel', args, { cwd, stdio: 'inherit' });
+  const { command, args: argv, shell } = vercelInvocation(args);
+  const result = spawnSync(command, argv, { cwd, stdio: 'inherit', shell });
   if (result.error) throw new Error(`Could not start the Vercel CLI: ${result.error.message}`);
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
