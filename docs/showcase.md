@@ -166,5 +166,11 @@ Two remote builds failed and deployed nothing; production was not changed:
   settings rather than from this repository.
 
 The remedy is the one recorded under [Where it lives](#where-it-lives): disconnect the
-project from GitHub rather than make a remote build succeed. Whether that was done is
-recorded only when it has been checked.
+project from GitHub rather than make a remote build succeed.
+
+The next push (`1837bf3`) showed the connection was wider than one project: it started
+builds in three Vercel projects. `axweft-showcase` and a `reference` project failed; a
+`showcase` project, which this repository never documented, built the repository and
+deployed a preview. Neither `showcase` nor `reference` served the published domain.
+
+The owner then disconnected these projects from GitHub, keeping the documented model.
