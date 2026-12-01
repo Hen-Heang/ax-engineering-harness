@@ -5,4 +5,4 @@
  */
 export const THEME_KEY = 'axweft-showcase-theme';
 
-export const THEME_SCRIPT = `(function(){var d=document.documentElement,m=window.matchMedia('(prefers-color-scheme: dark)'),t=null;try{t=localStorage.getItem('${THEME_KEY}')}catch(e){}function s(){var p=d.getAttribute('data-theme')||t;d.classList.toggle('dark',p==='dark'||(p!=='light'&&m.matches))}if(t==='light'||t==='dark')d.setAttribute('data-theme',t);s();m.addEventListener('change',s)})();`;
+export const THEME_SCRIPT = `(function(){var d=document.documentElement,m=window.matchMedia('(prefers-color-scheme: dark)'),t=null;try{t=localStorage.getItem('${THEME_KEY}')}catch(e){}function s(){var p=d.getAttribute('data-theme');d.classList.toggle('dark',p==='dark'||(p!=='light'&&m.matches))}if(t==='light'||t==='dark')d.setAttribute('data-theme',t);s();m.addEventListener('change',s)})();`;

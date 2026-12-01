@@ -24,13 +24,16 @@ test('only implemented screens are links; planned ones say so and cannot be focu
 });
 
 test('the sidebar collapses to an icon rail and stays collapsed after a reload', async ({ page }) => {
+  const sidebar = page.getByRole('complementary', { name: 'Axweft' });
+  const brand = sidebar.getByRole('link', { name: 'Axweft' });
+  await expect(brand.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
   await expect(collapse).toHaveAttribute('aria-expanded', 'true');
   await collapse.click();
   const expand = page.getByRole('button', { name: 'Expand sidebar' });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  const sidebar = page.getByRole('complementary', { name: 'Axweft' });
   expect((await sidebar.boundingBox())!.width).toBeLessThan(80);
+  await expect(brand).toBeHidden();
   // Icons keep their names for assistive technology, and planned items leave the rail.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' })).toBeVisible();
   await expect(sidebar.getByText('Workflows', { exact: true })).toBeHidden();
