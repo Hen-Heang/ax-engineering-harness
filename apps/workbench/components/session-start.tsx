@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
+import { TemplateBrowser } from '@/components/template-browser';
 import { get, send } from '@/lib/client/api';
 import type { ProviderStatus, RenderedTemplate, TemplateSummary } from '@/lib/client/types';
 
@@ -130,6 +131,8 @@ export function SessionStart({
           ))}
         </Select>
       </Field>
+
+      <TemplateBrowser templates={templates} value={templateId} suggested={suggestedTemplate(templates, task.phase)} onChange={setTemplateId} />
 
       <Field label="Prompt to send" htmlFor="session-prompt" hint="Filled from the task. Edit freely; the session records that you did.">
         <TextArea id="session-prompt" value={prompt} onChange={event => setPrompt(event.target.value)} className="min-h-64 font-mono text-xs" disabled={loading} />

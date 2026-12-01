@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { phaseTitle, TEMPLATE_VARIABLES } from '@ax-harness/core';
 import { Denied } from '@/components/denied';
 import { PromptEditor } from '@/components/prompt-editor';
+import { PromptLibrary } from '@/components/prompt-library';
+import { isActive } from '@/components/task-summary';
 import { Unreadable } from '@/components/unreadable';
-import { Badge } from '@ax-harness/reference/components/ui/badge';
 import { PageBody, PageHeader } from '@/components/page';
 import { pageAccess, store } from '@/lib/server/context';
 
@@ -12,15 +13,25 @@ export const metadata: Metadata = { title: 'Prompt Library' };
 
 /**
  * The prompt library: built-in templates generated from the harness skills, and the
- * person's own templates from the data home. Built-ins are read-only; duplicating one
- * starts a personal copy in the editor.
+ * person's own templates from the data home, searchable and previewable against an
+ * open task. Built-ins are read-only; duplicating one starts a personal copy in the
+ * editor.
  */
 export default async function PromptsPage() {
   const access = await pageAccess();
   if (!access.ok) return <Denied reason={access.reason} />;
 
-  const { templates, unreadable } = await store().listTemplates();
-  const phases = [...new Set(templates.map(template => template.phase))];
+  const [{ templates, unreadable }, { projects }, { tasks }] = await Promise.all([
+    store().listTemplates(),
+    store().listProjects(),
+    store().listTasks(),
+  ]);
+  const projectName = new Map(projects.map(project => [project.id, project.name]));
+  const openTasks = tasks
+    .filter(isActive)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 50)
+    .map(task => ({ id: task.id, title: task.title, projectName: projectName.get(task.projectId) ?? task.projectId }));
 
   return (
     <>
@@ -34,29 +45,10 @@ export default async function PromptsPage() {
           </p>
         </div>
         <Unreadable records={unreadable} />
-        {phases.map(phase => (
-          <section key={phase} aria-labelledby={`phase-${phase}`} className="grid gap-2">
-            <h2 id={`phase-${phase}`} className="text-sm font-semibold">{phaseTitle(phase)}</h2>
-            <ul className="grid gap-2">
-              {templates.filter(template => template.phase === phase).map(template => (
-                <li key={template.id} className="rounded-lg border">
-                  <details>
-                    <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                      <span className="font-medium">{template.title}</span>
-                      <span className="font-mono text-xs text-muted-foreground">{template.id}</span>
-                      <Badge variant={template.builtIn ? 'secondary' : 'outline'}>{template.builtIn ? 'Built-in' : 'Yours'}</Badge>
-                    </summary>
-                    <div className="grid gap-2 border-t px-3 py-2">
-                      {template.description ? <p className="text-sm text-muted-foreground">{template.description}</p> : null}
-                      <pre tabIndex={0} aria-label={`Source of ${template.title}`} className="max-h-96 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{template.source}</pre>
-                      <p className="text-xs text-muted-foreground">SHA-256 {template.hash.slice(0, 12)}…{template.builtIn ? ' · generated from the harness skill of the same name' : ''}</p>
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <PromptLibrary
+          templates={templates.map(({ id, title, phase, skill, builtIn, description, hash, variables, source }) => ({ id, title, phase, phaseTitle: phaseTitle(phase), skill, builtIn, description, hash, variables: [...variables], source }))}
+          tasks={openTasks}
+        />
       </section>
 
       <section aria-labelledby="editor-heading" className="grid gap-3">

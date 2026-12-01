@@ -76,7 +76,8 @@ test('Home starts a session from a draft, previews its prompt, and creates nothi
 
   // An intent picks a template and nothing else; implementation is not offered here.
   await expect(composer.getByRole('radio', { name: 'Implement' })).toBeDisabled();
-  await composer.getByText('Plan', { exact: true }).click();
+  await composer.locator('label').filter({ hasText: /^Plan$/ }).click();
+  await expect(composer.getByRole('radio', { name: 'Plan', exact: true })).toBeChecked();
   await expect(composer.getByLabel('Template', { exact: true })).toHaveValue('plan-feature');
   await expect(prompt).toHaveValue(/plan/i);
   await prompt.fill(`${await prompt.inputValue()}\nKeep the change small.`);
@@ -339,4 +340,49 @@ test('unsent text is kept per session across reloads and pages, and cleared when
   await expect(composer).toBeVisible();
   await page.reload();
   await expect(composer).toHaveValue('');
+});
+
+test('the Prompt Library searches, filters, previews against a task, and starts a session with a template', async ({ page }) => {
+  await setClaude(page, false);
+  const { task } = await seed(page, 'Library service', { task: { title: 'Library task' } });
+  await page.goto('/prompts');
+  const search = page.getByRole('searchbox', { name: 'Search templates' });
+  await search.fill('security');
+  await expect(page.getByText(/^\d+ of \d+ templates match\.$/)).toBeVisible();
+  await expect(page.getByText('Security review', { exact: true })).toBeVisible();
+  await expect(page.getByText('Plan feature', { exact: true })).toHaveCount(0);
+  await search.fill('no template is called this');
+  await expect(page.getByText('No template matches. Clear the search or the filters.')).toBeVisible();
+  await search.fill('');
+  await page.getByLabel('Filter by phase').selectOption({ label: 'Plan' });
+  await expect(page.getByText('Plan feature', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Plan', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Investigate', level: 2 })).toHaveCount(0);
+
+  // A template shows what it fills and its version, and renders against a real task.
+  await page.getByText('Plan feature', { exact: true }).click();
+  const item = page.getByRole('listitem').filter({ hasText: 'plan-feature' });
+  await expect(item).toContainText('task.title');
+  await expect(item).toContainText(/Version\s*[0-9a-f]{8}/);
+  await item.getByLabel('Preview with a task').selectOption({ label: 'Library task · Library service' });
+  await expect(item.getByLabel('Plan feature rendered for the chosen task')).toContainText('Library task');
+
+  // Use it: Home opens with this template chosen and the Plan kind of work.
+  await item.getByRole('link', { name: 'Use in a new session' }).click();
+  await expect(page).toHaveURL(/\/\?template=plan-feature$/);
+  const composer = page.getByRole('form', { name: 'Start a session' });
+  await expect(composer.getByLabel('Template', { exact: true })).toHaveValue('plan-feature');
+  await expect(composer.getByRole('radio', { name: 'Plan' })).toBeChecked();
+
+  // The composer's browser finds and chooses a template too, and marks the suggested one.
+  await composer.getByRole('button', { name: 'Browse templates' }).click();
+  await composer.getByRole('searchbox', { name: 'Search templates' }).fill('debug');
+  await composer.getByRole('radio', { name: /^Debug/ }).check();
+  await expect(composer.getByLabel('Template', { exact: true })).toHaveValue('debug');
+  await composer.getByRole('searchbox', { name: 'Search templates' }).fill('');
+  // A radio is named by its template's title; the suggestion and the values it fills describe it.
+  await expect(composer.getByRole('radio', { name: 'Plan feature', exact: true })).toHaveAccessibleDescription(/Suggested\. Fills .*task\.title/);
+  await page.keyboard.press('Escape');
+  await expect(composer.getByRole('button', { name: 'Browse templates' })).toBeFocused();
+  expect(await axe(page), 'home with the template browser').toEqual([]);
 });

@@ -9,9 +9,15 @@ export interface TemplateSummary {
   id: string;
   title: string;
   phase: string;
+  /** The phase's display name, from the server: client code never imports core. */
+  phaseTitle: string;
   skill: string | null;
   builtIn: boolean;
   description: string;
+  /** SHA-256 of the template source: its version. A session records the one it used. */
+  hash: string;
+  /** The variables the template fills, in the order it uses them. */
+  variables: string[];
 }
 
 export interface ProviderStatus {

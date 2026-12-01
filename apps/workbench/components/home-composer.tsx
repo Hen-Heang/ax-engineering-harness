@@ -7,6 +7,7 @@ import type { SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Button } from '@ax-harness/reference/components/ui/button';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
+import { TemplateBrowser } from '@/components/template-browser';
 import { suggestedTemplate } from '@/components/session-start';
 import { preview, send } from '@/lib/client/api';
 import { useDraft } from '@/lib/client/drafts';
@@ -39,11 +40,14 @@ const PREVIEW_DELAY_MS = 300;
 export function HomeComposer({
   projects,
   defaultProjectId,
+  initialTemplateId = null,
   templates,
   providers,
 }: {
   projects: { id: string; name: string }[];
   defaultProjectId: string | null;
+  /** A template chosen in the Prompt Library before arriving here. */
+  initialTemplateId?: string | null;
   templates: TemplateSummary[];
   providers: ProviderStatus;
 }) {
@@ -51,8 +55,9 @@ export function HomeComposer({
   const claudeUsable = providers.claudeCode.available && providers.claudeCode.enabled;
   const [text, setText] = useDraft(DRAFT_KEY);
   const [projectId, setProjectId] = useState(defaultProjectId ?? projects[0]?.id ?? '');
-  const [intent, setIntent] = useState<Intent>('investigate');
-  const [templateId, setTemplateId] = useState(() => suggestedTemplate(templates, 'investigate'));
+  const initialTemplate = templates.find(template => template.id === initialTemplateId);
+  const [intent, setIntent] = useState<Intent>(() => INTENTS.find(option => option.id === initialTemplate?.phase && option.id !== 'implement')?.id ?? 'investigate');
+  const [templateId, setTemplateId] = useState(() => initialTemplate?.id ?? suggestedTemplate(templates, 'investigate'));
   const [provider, setProvider] = useState<'claude-code' | 'manual'>(claudeUsable ? 'claude-code' : 'manual');
   const [rendered, setRendered] = useState<RenderedTemplate | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -221,6 +226,13 @@ export function HomeComposer({
           </Select>
         </Field>
       </div>
+
+      <TemplateBrowser
+        templates={templates}
+        value={templateId}
+        suggested={suggestedTemplate(templates, intent)}
+        onChange={id => { setTemplateId(id); setEdited(null); }}
+      />
 
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
