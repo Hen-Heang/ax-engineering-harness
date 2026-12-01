@@ -171,7 +171,7 @@ Tools without a screen (workflows, connections, knowledge) are not listed at all
 | `/tasks` | Every task across projects, filtered by status and project with plain links (bookmarkable, no script needed) |
 | `/projects` | The registry. Registering sits behind a button, open by default only while there are no projects |
 | `/projects/[id]` | A project's tasks, a new-task form behind a button, and stack evidence from the inventory |
-| `/tasks/[id]` | The task workspace: lifecycle position, the next permitted move as one button, the requirement and checks as text, the session, the **Changes** panel with baseline comparison and findings, **Verification**, **Review and acceptance**, and **Handoff**. A context panel (project, stack, exact lifecycle state, record) sits on the right from 1280 px and can be hidden; below that it follows the page |
+| `/tasks/[id]` | The task workspace, conversation first. The centre holds the lifecycle position, the next permitted move as one button, the requirement and checks as text, then the session: its conversation, its result (unverified claims) and a composer that stays at the foot of the conversation while it scrolls (⌘/Ctrl+Enter sends; unsent text is kept per session in this browser tab). A side panel holds four tabs: **Context** (project, stack, exact lifecycle state, record), **Changes** (baseline comparison and findings), **Evidence** (Verification, and Review and acceptance) and **Handoff**. From 1280 px it is a column on the right that can be resized (300–560 px, by dragging its edge or with the arrow keys) and hidden; below that it follows the conversation. Only the open tab loads. The tab, width and visibility are remembered |
 
 The lifecycle's twelve states are shown as seven working phases (Define, Investigate,
 Plan, Implement, Verify, Review, Deliver) with the exact state written underneath. The
@@ -182,7 +182,7 @@ rather than inventing it. The only approval records are an implementation sessio
 approval and a review decision (V0.4); a phase move itself is still not recorded.
 
 Theme (system, light, dark), the sidebar's collapsed state, which project-tree rows are
-open and the context panel's visibility are per-browser preferences in `localStorage`, applied before first paint.
+open, and the task panel's tab, width and visibility are per-browser preferences in `localStorage`, applied before first paint.
 They are conveniences, not records, and everything works when storage is blocked.
 
 ## The workspace and the engineering reference

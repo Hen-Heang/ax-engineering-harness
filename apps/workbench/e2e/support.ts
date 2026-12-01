@@ -89,3 +89,10 @@ export function breadcrumb(page: Page) {
 export function lifecycleState(page: Page) {
   return page.getByTestId('lifecycle-state');
 }
+
+/** Opens a tab of the task page's side panel: Context, Changes, Evidence or Handoff. */
+export async function taskTab(page: Page, name: 'Context' | 'Changes' | 'Evidence' | 'Handoff'): Promise<void> {
+  const tab = page.getByRole('tablist', { name: 'Task panel' }).getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { SessionEvent, SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Conversation } from '@/components/session-conversation';
@@ -9,6 +9,7 @@ import { SessionStart } from '@/components/session-start';
 import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
 import { get, send } from '@/lib/client/api';
+import { useDraft } from '@/lib/client/drafts';
 import type { ProviderStatus, SessionDetail, TemplateSummary } from '@/lib/client/types';
 
 /**
@@ -28,6 +29,14 @@ const SESSION_STATUS: Record<SessionRecord['status'], string> = {
 function sessionLabel(session: SessionRecord): string {
   const who = session.approval ? 'Implementation' : session.provider === 'manual' ? 'Manual' : 'Claude Code';
   return `${who} · ${session.template?.id ?? 'no template'} · ${new Date(session.createdAt).toLocaleString()} · ${SESSION_STATUS[session.status]}`;
+}
+
+/** ⌘/Ctrl+Enter sends from a composer field, as in most chat and code tools. */
+function submitOnModEnter(event: KeyboardEvent<HTMLTextAreaElement>, submit: () => void) {
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+    event.preventDefault();
+    submit();
+  }
 }
 
 function resultRequest(schema: unknown): string {
@@ -58,9 +67,11 @@ export function SessionWorkspace({
   const [starting, setStarting] = useState(initial === null);
   const [liveEvents, setLiveEvents] = useState<SessionEvent[]>([]);
   const [streaming, setStreaming] = useState('');
-  const [message, setMessage] = useState('');
-  const [reply, setReply] = useState('');
-  const [pastedResult, setPastedResult] = useState('');
+  // Unsent text is kept per session, so switching sessions or panels never loses it.
+  const draftKey = detail?.session.id ?? 'none';
+  const [message, setMessage] = useDraft(`${draftKey}:message`);
+  const [reply, setReply] = useDraft(`${draftKey}:reply`);
+  const [pastedResult, setPastedResult] = useDraft(`${draftKey}:result`);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -182,19 +193,40 @@ export function SessionWorkspace({
       ) : null}
 
       {!starting && session && detail ? (
-        <div className="grid grid-cols-1 gap-6">
-          <div className="grid min-w-0 content-start gap-4">
-            <p className="text-xs text-muted-foreground">
-              {session.approval ? `Implementation · approved ${new Date(session.approval.approvedAt).toLocaleString()} · manual` : session.provider === 'manual' ? 'Manual session' : 'Claude Code · read-only plan mode'} · {SESSION_STATUS[session.status]}
-              {session.template ? ` · template ${session.template.id}${session.template.edited ? ' (edited)' : ''}` : ''}
-            </p>
-            <Conversation session={session} history={detail.history} liveEvents={liveEvents} streaming={streaming} />
+        <div className="grid min-w-0 grid-cols-1 gap-5">
+          <p className="text-xs text-muted-foreground">
+            {session.approval ? `Implementation · approved ${new Date(session.approval.approvedAt).toLocaleString()} · manual` : session.provider === 'manual' ? 'Manual session' : 'Claude Code · read-only plan mode'} · {SESSION_STATUS[session.status]}
+            {session.template ? ` · template ${session.template.id}${session.template.edited ? ' (edited)' : ''}` : ''}
+          </p>
+          <Conversation session={session} history={detail.history} liveEvents={liveEvents} streaming={streaming} />
 
+          <div className="grid min-w-0 gap-3 rounded-lg border p-3">
+            <SessionResult key={session.id + (session.result?.producedAt ?? '')} session={session} task={task} />
+            {session.provider === 'manual' && !running && session.status !== 'cancelled' ? (
+              <details className="rounded-md border p-3">
+                <summary className="cursor-pointer text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">Paste a structured result</summary>
+                <div className="mt-2 grid gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => copy(resultRequest(resultSchema), 'Result request copied.')}>Copy result request</Button>
+                    {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
+                  </div>
+                  <Field label="Result JSON" htmlFor="session-result-json">
+                    <TextArea id="session-result-json" value={pastedResult} onChange={event => setPastedResult(event.target.value)} className="min-h-28 font-mono text-xs" />
+                  </Field>
+                  <div><Button type="button" onClick={() => act('manual-result', { result: pastedResult }, () => setPastedResult(''))} disabled={busy || pastedResult.trim() === ''}>Record result</Button></div>
+                </div>
+              </details>
+            ) : null}
+          </div>
+
+          {/* The composer stays at the foot of the conversation while it scrolls. */}
+          <div className="sticky bottom-0 z-10 -mx-4 grid gap-2 border-t bg-background/95 px-4 pt-3 pb-4 backdrop-blur supports-backdrop-filter:bg-background/85 lg:-mx-6 lg:px-6">
             <FormError message={error} />
 
             {clientRunning ? (
-              <div>
+              <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="destructive" onClick={() => act('stop', {})} disabled={busy}>Stop</Button>
+                <span className="text-xs text-muted-foreground">Claude Code is working on this turn.</span>
               </div>
             ) : null}
 
@@ -203,17 +235,26 @@ export function SessionWorkspace({
                 className="grid gap-2"
                 onSubmit={event => {
                   event.preventDefault();
+                  if (message.trim() === '' || busy || session.providerSessionId === null) return;
                   void act('messages', { text: message }, () => setMessage(''));
                 }}
               >
                 <Field label="Message Claude" htmlFor="session-message">
-                  <TextArea id="session-message" value={message} onChange={event => setMessage(event.target.value)} className="min-h-20" placeholder="Answer a question, narrow the scope, ask for the plan…" />
+                  <TextArea
+                    id="session-message"
+                    value={message}
+                    onChange={event => setMessage(event.target.value)}
+                    onKeyDown={event => submitOnModEnter(event, () => event.currentTarget.form?.requestSubmit())}
+                    className="max-h-60 min-h-20"
+                    placeholder="Answer a question, narrow the scope, ask for the plan…"
+                  />
                 </Field>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" disabled={busy || message.trim() === '' || session.providerSessionId === null}>Send</Button>
                   <Button type="button" variant="outline" onClick={() => act('result', {})} disabled={busy || session.providerSessionId === null}>
                     Produce result
                   </Button>
+                  <span className="text-xs text-muted-foreground">⌘/Ctrl + Enter sends</span>
                 </div>
                 {session.providerSessionId === null ? (
                   <p className="text-xs text-muted-foreground">Claude Code never reported a conversation for this session, so it cannot be continued. Start a new one.</p>
@@ -224,15 +265,21 @@ export function SessionWorkspace({
             ) : null}
 
             {session.provider === 'manual' && running && lastTurn ? (
-              <div className="grid gap-2 rounded-lg border p-3">
+              <div className="grid gap-2">
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={() => copy(lastTurn.prompt, 'Prompt copied.')}>Copy prompt</Button>
                   {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
                 </div>
                 <Field label="Paste the reply" htmlFor="session-reply">
-                  <TextArea id="session-reply" value={reply} onChange={event => setReply(event.target.value)} className="min-h-28" />
+                  <TextArea
+                    id="session-reply"
+                    value={reply}
+                    onChange={event => setReply(event.target.value)}
+                    onKeyDown={event => submitOnModEnter(event, () => { if (reply.trim() && !busy) void act('reply', { reply }, () => setReply('')); })}
+                    className="max-h-60 min-h-28"
+                  />
                 </Field>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" onClick={() => act('reply', { reply }, () => setReply(''))} disabled={busy || reply.trim() === ''}>Record reply</Button>
                   <Button type="button" variant="ghost" onClick={() => act('stop', {})} disabled={busy}>Abandon turn</Button>
                 </div>
@@ -240,40 +287,31 @@ export function SessionWorkspace({
             ) : null}
 
             {session.provider === 'manual' && !running && session.status !== 'cancelled' ? (
-              <div className="grid gap-3">
-                <form
-                  className="grid gap-2"
-                  onSubmit={event => {
-                    event.preventDefault();
-                    void act('messages', { text: message }, () => setMessage(''));
-                  }}
-                >
-                  <Field label="Next prompt" htmlFor="session-message">
-                    <TextArea id="session-message" value={message} onChange={event => setMessage(event.target.value)} className="min-h-20" />
-                  </Field>
-                  <div><Button type="submit" disabled={busy || message.trim() === ''}>Add prompt</Button></div>
-                </form>
-                <details className="rounded-lg border p-3">
-                  <summary className="cursor-pointer text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">Paste a structured result</summary>
-                  <div className="mt-2 grid gap-2">
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={() => copy(resultRequest(resultSchema), 'Result request copied.')}>Copy result request</Button>
-                      {copied ? <span aria-live="polite" className="text-xs text-muted-foreground">{copied}</span> : null}
-                    </div>
-                    <Field label="Result JSON" htmlFor="session-result-json">
-                      <TextArea id="session-result-json" value={pastedResult} onChange={event => setPastedResult(event.target.value)} className="min-h-28 font-mono text-xs" />
-                    </Field>
-                    <div><Button type="button" onClick={() => act('manual-result', { result: pastedResult }, () => setPastedResult(''))} disabled={busy || pastedResult.trim() === ''}>Record result</Button></div>
-                  </div>
-                </details>
-              </div>
+              <form
+                className="grid gap-2"
+                onSubmit={event => {
+                  event.preventDefault();
+                  if (message.trim() === '' || busy) return;
+                  void act('messages', { text: message }, () => setMessage(''));
+                }}
+              >
+                <Field label="Next prompt" htmlFor="session-message">
+                  <TextArea
+                    id="session-message"
+                    value={message}
+                    onChange={event => setMessage(event.target.value)}
+                    onKeyDown={event => submitOnModEnter(event, () => event.currentTarget.form?.requestSubmit())}
+                    className="max-h-60 min-h-20"
+                  />
+                </Field>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" disabled={busy || message.trim() === ''}>Add prompt</Button>
+                  <span className="text-xs text-muted-foreground">⌘/Ctrl + Enter adds it</span>
+                </div>
+              </form>
             ) : null}
 
             {session.status === 'cancelled' ? <p className="text-sm text-muted-foreground">This session was stopped. Start a new session to continue.</p> : null}
-          </div>
-
-          <div className="min-w-0 rounded-lg border p-3">
-            <SessionResult key={session.id + (session.result?.producedAt ?? '')} session={session} task={task} />
           </div>
         </div>
       ) : null}

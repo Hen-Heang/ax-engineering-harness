@@ -60,17 +60,41 @@ test('the theme can be set explicitly and survives a reload', async ({ page }) =
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
-test('the task context panel can be put away and stays away', async ({ page }) => {
+test('the task panel can be put away, remembers its tab and width, and stays away', async ({ page }) => {
   const { task } = await seed(page, 'Context service', { task: { title: 'Context task' } });
   await page.goto(`/tasks/${task!.id}`);
-  const panel = page.locator('#task-context');
+  const panel = page.locator('#task-panel');
   await expect(panel).toBeVisible();
-  await expect(panel).toContainText('Context service');
-  await page.getByRole('button', { name: 'Hide context panel' }).click();
+  // Context is the first tab and shows the project.
+  await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('tabpanel')).toContainText('Context service');
+
+  // Arrow keys move between tabs; the choice survives a reload.
+  await panel.getByRole('tab', { name: 'Context' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.getByRole('tab', { name: 'Changes' })).toBeFocused();
+  await expect(panel.getByRole('tab', { name: 'Changes' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(panel.getByRole('tab', { name: 'Handoff' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('region', { name: 'Handoff' })).toBeVisible();
+
+  // The edge resizes with the keyboard, within bounds, and the width is kept.
+  const edge = page.getByRole('separator', { name: 'Resize task panel' });
+  const before = (await panel.boundingBox())!.width;
+  await edge.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(before + 40);
+  await page.keyboard.press('Home');
+  await expect(edge).toHaveAttribute('aria-valuenow', '560');
+  await page.reload();
+  await expect(panel.getByRole('tab', { name: 'Handoff' })).toHaveAttribute('aria-selected', 'true');
+  expect(Math.round((await panel.boundingBox())!.width)).toBe(560);
+
+  await page.getByRole('button', { name: 'Hide task panel' }).click();
   await expect(panel).toBeHidden();
   await page.reload();
   await expect(panel).toBeHidden();
-  await page.getByRole('button', { name: 'Show context panel' }).click();
+  await page.getByRole('button', { name: 'Show task panel' }).click();
   await expect(panel).toBeVisible();
 });
 

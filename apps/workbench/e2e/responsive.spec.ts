@@ -97,7 +97,7 @@ test('a task with a conversation and a result fits the viewport', async ({ page 
   expect((await page.request.post(`/api/sessions/${session.id}/manual-result`, { headers, data: { result } })).status()).toBe(202);
 
   await page.goto(`/tasks/${task!.id}`);
-  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('Found');
+  await expect(page.getByRole('list', { name: 'Conversation', exact: true })).toContainText('Found');
   await noSidewaysScroll(page, 'task with a session');
 });
 
