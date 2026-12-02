@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EMPTY_VALUE, getSkill, parseTemplate, renderTemplate, skillIds, skillTemplate, templateHash } from '../index.js';
+import {
+  checkInputValues, EMPTY_VALUE, getSkill, MAX_INPUT_VALUE_LENGTH, MAX_TEMPLATE_INPUTS, parseTemplate, renderTemplate, skillIds, skillTemplate,
+  templateHash,
+} from '../index.js';
 
 const source = [
   '---',
@@ -45,6 +48,11 @@ test('malformed templates are refused with a reason', () => {
     [`${source.split('---\n').slice(0, 2).join('---\n')}---\n   `, 'template.body'],
     [source + '\u0007', 'template.control'],
     [source + 'x'.repeat(33 * 1024), 'template.size'],
+    [source.replace('{{task.title}}', '{{input.Bad-Name}}'), 'template.input'],
+    [source.replace('{{task.title}}', '{{input.}}'), 'template.input'],
+    [source.replace('phase: implement', 'phase: implement\ntags: ok, Not OK'), 'template.tag'],
+    [source.replace('phase: implement', 'phase: implement\ntags: a,b,c,d,e,f,g,h,i'), 'template.tags'],
+    [source + Array.from({ length: MAX_TEMPLATE_INPUTS + 1 }, (_, i) => `{{input.v${i}}}`).join(' '), 'template.inputs'],
   ];
   for (const [text, code] of cases) {
     const parsed = parseTemplate(text);
@@ -86,4 +94,74 @@ test('every harness skill yields a valid built-in template that follows its step
   }
   assert.equal(skillTemplate(getSkill('plan-feature')!).phase, 'plan');
   assert.equal(skillTemplate(getSkill('investigate')!).phase, 'investigate');
+});
+
+const general = [
+  '---',
+  'id: explain-error',
+  'title: Explain an error',
+  'tags: bug, logs, bug',
+  '---',
+  'In {{project.name}}, explain this error from {{input.file}}:',
+  '{{ input.error_log }}',
+  'Then suggest where to look in {{input.file}}.',
+].join('\n');
+
+test('phase is optional, tags are kept once each, and blanks are listed in order', () => {
+  const parsed = parseTemplate(general);
+  assert.ok(parsed.valid, JSON.stringify(!parsed.valid && parsed.issues));
+  assert.equal(parsed.template.phase, null);
+  assert.deepEqual(parsed.template.tags, ['bug', 'logs']);
+  assert.deepEqual(parsed.template.inputs, ['file', 'error_log']);
+  assert.deepEqual(parsed.template.variables, ['project.name']);
+  const blankPhase = parseTemplate(general.replace('tags:', 'phase:\ntags:'));
+  assert.ok(blankPhase.valid);
+  assert.equal(blankPhase.template.phase, null);
+});
+
+test('existing templates parse unchanged, with no tags and no blanks', () => {
+  const parsed = parseTemplate(source);
+  assert.ok(parsed.valid);
+  assert.deepEqual(parsed.template.tags, []);
+  assert.deepEqual(parsed.template.inputs, []);
+  for (const id of skillIds) assert.deepEqual(skillTemplate(getSkill(id)!).inputs, []);
+});
+
+test('blanks are filled from inputs; empty or absent ones are missing and stay visible', () => {
+  const parsed = parseTemplate(general);
+  assert.ok(parsed.valid);
+  const filled = renderTemplate(parsed.template, { 'project.name': 'orders' }, { file: 'OrderService.java', error_log: 'NPE at line 42' });
+  assert.deepEqual(filled.missing, []);
+  assert.match(filled.text, /^In orders, explain this error from OrderService\.java:$/m);
+  assert.match(filled.text, /^NPE at line 42$/m);
+  assert.match(filled.text, /in OrderService\.java\.$/m, 'a blank used twice is filled both times');
+
+  const partial = renderTemplate(parsed.template, { 'project.name': 'orders' }, { file: '   ' });
+  assert.deepEqual([...partial.missing].sort(), ['input.error_log', 'input.file']);
+  assert.deepEqual(partial.empty, [], 'an empty blank is missing, never sent as (none recorded)');
+  assert.match(partial.text, /\{\{input\.file\}\}/);
+});
+
+test('a blank value is inserted literally, never re-expanded', () => {
+  const parsed = parseTemplate(general);
+  assert.ok(parsed.valid);
+  const rendered = renderTemplate(parsed.template, { 'project.name': 'p' }, { file: '{{input.error_log}} $& $1', error_log: 'x' });
+  assert.match(rendered.text, /from \{\{input\.error_log\}\} \$& \$1:$/m);
+  assert.deepEqual(rendered.missing, []);
+});
+
+test('blank values from a request are checked before use', () => {
+  assert.deepEqual(checkInputValues(undefined), { ok: true, values: {} });
+  const good = checkInputValues({ file: 'a.ts', error_log: '' });
+  assert.ok(good.ok);
+  assert.equal(good.values['file'], 'a.ts');
+  assert.equal(Object.getPrototypeOf(good.values), null);
+  const refused: unknown[] = [
+    'text', ['a'], { 'Bad-Name': 'x' }, JSON.parse('{"__proto__": "x"}'), { file: 3 },
+    { file: 'x'.repeat(MAX_INPUT_VALUE_LENGTH + 1) },
+    Object.fromEntries(Array.from({ length: MAX_TEMPLATE_INPUTS + 1 }, (_, i) => [`v${i}`, 'x'])),
+  ];
+  for (const bad of refused) assert.ok(!checkInputValues(bad).ok, `expected ${JSON.stringify(bad)?.slice(0, 60)} to be refused`);
+  const ownOnly = renderTemplate({ body: '{{input.constructor}}' }, {}, {});
+  assert.deepEqual(ownOnly.missing, ['input.constructor'], 'inherited properties are not values');
 });

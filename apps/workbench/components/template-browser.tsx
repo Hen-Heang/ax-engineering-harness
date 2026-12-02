@@ -65,7 +65,7 @@ export function TemplateBrowser({
                 value={filter.query}
                 onChange={event => setFilter(current => ({ ...current, query: event.target.value }))}
                 onKeyDown={event => { if (event.key === 'Escape' && filter.query) { event.stopPropagation(); setFilter(current => ({ ...current, query: '' })); } }}
-                placeholder="Search by name, purpose or skill"
+                placeholder="Search by name, purpose, skill or #tag"
                 autoComplete="off"
                 className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               />
@@ -120,7 +120,9 @@ export function TemplateBrowser({
                       <span id={`${radio}-about`} className="grid gap-1 pl-6">
                         {template.description ? <span className="text-xs text-muted-foreground">{template.description}</span> : null}
                         <span className="font-mono text-[11px] break-words text-muted-foreground">
-                          {template.id === suggested ? 'Suggested. ' : ''}{template.variables.length ? `Fills ${template.variables.join(', ')}` : 'Fills no values'} · version {versionLabel(template.hash)}
+                          {template.id === suggested ? 'Suggested. ' : ''}{template.variables.length ? `Fills ${template.variables.join(', ')}` : 'Fills no values'}
+                          {template.inputs.length ? ` · you fill in ${template.inputs.join(', ')}` : ''}
+                          {template.tags.length ? ` · ${template.tags.map(tag => `#${tag}`).join(' ')}` : ''} · version {versionLabel(template.hash)}
                         </span>
                       </span>
                     </div>

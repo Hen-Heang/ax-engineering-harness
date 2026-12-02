@@ -11,15 +11,15 @@ const BLANK = [
   '---',
   'id: my-template',
   'title: My template',
-  'phase: investigate',
   'description: What this prompt is for.',
+  'tags: review',
   '---',
   'Goal: {{task.title}}',
   'Context: {{task.description}}',
   'Project: {{project.name}} at {{project.root}}',
   'Read first: {{project.instructions}}',
-  'Acceptance checks:',
-  '{{task.acceptanceChecks}}',
+  '',
+  'Look at {{input.file}} first.',
   '',
   'Investigate before changing anything. Cite files for every claim.',
 ].join('\n');
@@ -65,7 +65,7 @@ export function PromptEditor({ templates }: { templates: { id: string; title: st
           {templates.map(template => <option key={template.id} value={template.id}>{template.title} ({template.builtIn ? 'built-in, saved as a copy' : 'yours, replaces it'})</option>)}
         </Select>
       </Field>
-      <Field label="Template source" htmlFor="prompt-source" hint="Front matter: id, title, phase (a lifecycle state), optional skill and description. Saving with an existing personal id replaces that template.">
+      <Field label="Template source" htmlFor="prompt-source" hint="Front matter: id and title; optionally description, tags (comma-separated), phase (a lifecycle state; leave it out for any work) and skill. In the text, {{input.name}} is a blank you fill in each time. Saving with an existing personal id replaces that template.">
         <TextArea id="prompt-source" value={source} onChange={event => setSource(event.target.value)} className="min-h-80 font-mono text-xs" spellCheck={false} />
       </Field>
       <FormError message={error} />

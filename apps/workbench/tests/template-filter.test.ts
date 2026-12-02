@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TemplateSummary } from '../lib/client/types';
-import { filterTemplates, NO_FILTER, templatePhases, versionLabel } from '../lib/template-filter';
+import { ANY_PHASE, ANY_PHASE_TITLE, filterTemplates, inputLabel, NO_FILTER, templatePhases, versionLabel } from '../lib/template-filter';
 
 const template = (id: string, phase: string, builtIn: boolean, extra: Partial<TemplateSummary> = {}): TemplateSummary => ({
-  id, title: id.replace(/-/g, ' '), phase, phaseTitle: phase === 'plan' ? 'Plan' : phase === 'review' ? 'Review' : 'Investigate', skill: builtIn ? id : null, builtIn, description: '', hash: `${id}0123456789abcdef`, variables: [], ...extra,
+  id, title: id.replace(/-/g, ' '), phase, phaseTitle: phase === 'plan' ? 'Plan' : phase === 'review' ? 'Review' : 'Investigate', skill: builtIn ? id : null, builtIn, description: '', hash: `${id}0123456789abcdef`, variables: [], inputs: [], tags: [], ...extra,
 });
 
 const all = [
@@ -36,4 +36,16 @@ test('phase and source filters combine with the search', () => {
 test('phases are listed once in the order they appear; versions are short hashes', () => {
   assert.deepEqual(templatePhases(all), [{ id: 'investigate', title: 'Investigate' }, { id: 'plan', title: 'Plan' }, { id: 'review', title: 'Review' }]);
   assert.equal(versionLabel('abcdef0123456789'), 'abcdef01');
+});
+
+test('tags and blank names are searchable, and a template without a phase is listed under Any phase', () => {
+  const mine = template('explain-error', ANY_PHASE, false, {
+    title: 'Explain an error', phaseTitle: ANY_PHASE_TITLE, tags: ['bug', 'logs'], inputs: ['error_log'],
+  });
+  const withMine = [...all, mine];
+  assert.deepEqual(filterTemplates(withMine, { ...NO_FILTER, query: '#bug' }).map(item => item.id), ['explain-error']);
+  assert.deepEqual(filterTemplates(withMine, { ...NO_FILTER, query: 'error_log' }).map(item => item.id), ['explain-error']);
+  assert.deepEqual(filterTemplates(withMine, { ...NO_FILTER, phase: ANY_PHASE }).map(item => item.id), ['explain-error']);
+  assert.deepEqual(templatePhases(withMine).at(-1), { id: ANY_PHASE, title: ANY_PHASE_TITLE });
+  assert.equal(inputLabel('error_log'), 'error log');
 });

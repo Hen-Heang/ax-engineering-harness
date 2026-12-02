@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { phaseTitle, TEMPLATE_VARIABLES } from '@ax-harness/core';
+import { TEMPLATE_VARIABLES } from '@ax-harness/core';
 import { Denied } from '@/components/denied';
 import { PromptEditor } from '@/components/prompt-editor';
 import { PromptLibrary } from '@/components/prompt-library';
@@ -7,6 +7,7 @@ import { isActive } from '@/components/task-summary';
 import { Unreadable } from '@/components/unreadable';
 import { PageBody, PageHeader } from '@/components/page';
 import { pageAccess, store } from '@/lib/server/context';
+import { templateSummary } from '@/lib/server/workspace';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Prompt Library' };
@@ -42,11 +43,12 @@ export default async function PromptsPage() {
           <h1 id="prompts-heading" className="text-xl font-semibold tracking-tight">Prompt Library</h1>
           <p className="text-sm text-muted-foreground">
             Templates fill their <code className="font-mono text-xs">{'{{variables}}'}</code> from a task when you start a session. Available variables: {TEMPLATE_VARIABLES.join(', ')}.
+            Add a blank of your own with <code className="font-mono text-xs">{'{{input.name}}'}</code>, such as <code className="font-mono text-xs">{'{{input.file}}'}</code>: you fill it in each time you use the template.
           </p>
         </div>
         <Unreadable records={unreadable} />
         <PromptLibrary
-          templates={templates.map(({ id, title, phase, skill, builtIn, description, hash, variables, source }) => ({ id, title, phase, phaseTitle: phaseTitle(phase), skill, builtIn, description, hash, variables: [...variables], source }))}
+          templates={templates.map(template => ({ ...templateSummary(template), source: template.source }))}
           tasks={openTasks}
         />
       </section>

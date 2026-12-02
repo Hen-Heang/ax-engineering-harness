@@ -8,6 +8,7 @@ import { Button } from '@ax-harness/reference/components/ui/button';
 import { cn } from '@ax-harness/reference/lib/utils';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
 import { TemplateBrowser } from '@/components/template-browser';
+import { TemplateInputs, type InputValues } from '@/components/template-inputs';
 import { suggestedTemplate } from '@/components/session-start';
 import { preview, send } from '@/lib/client/api';
 import { useDraft } from '@/lib/client/drafts';
@@ -66,16 +67,21 @@ export function HomeComposer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdTask, setCreatedTask] = useState<string | null>(null);
+  const [inputs, setInputs] = useState<InputValues>({});
   const sequence = useRef(0);
 
   const { title, description } = splitCapture(text);
+  const chosen = templates.find(template => template.id === templateId);
+  // Only the chosen template's blanks are sent; values typed for others stay in the form.
+  const chosenInputs = Object.fromEntries((chosen?.inputs ?? []).map(name => [name, inputs[name] ?? '']));
+  const inputsKey = JSON.stringify(chosenInputs);
 
   // The preview follows the draft, a moment after typing stops. It creates nothing.
   useEffect(() => {
     if (!title || !projectId || !templateId) return;
     const request = ++sequence.current;
     const timer = window.setTimeout(() => {
-      void preview<RenderedTemplate>('/api/prompts/render', { templateId, projectId, title, description }).then(reply => {
+      void preview<RenderedTemplate>('/api/prompts/render', { templateId, projectId, title, description, inputs: JSON.parse(inputsKey) }).then(reply => {
         if (request !== sequence.current) return;
         if (reply.ok) {
           setRendered(reply.data);
@@ -86,7 +92,7 @@ export function HomeComposer({
       });
     }, PREVIEW_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [title, description, projectId, templateId]);
+  }, [title, description, projectId, templateId, inputsKey]);
 
   const current = title && rendered?.template.id === templateId ? rendered : null;
   const prompt = edited ?? current?.text ?? '';
@@ -119,7 +125,7 @@ export function HomeComposer({
       setBusy(false);
       return;
     }
-    const started = await send<{ session: SessionRecord }>('POST', '/api/sessions', { taskId: task.id, provider, templateId, prompt });
+    const started = await send<{ session: SessionRecord }>('POST', '/api/sessions', { taskId: task.id, provider, templateId, prompt, inputs: chosenInputs });
     setBusy(false);
     if (!started.ok) {
       // The task exists now; say so rather than leaving it unmentioned.
@@ -232,6 +238,13 @@ export function HomeComposer({
         value={templateId}
         suggested={suggestedTemplate(templates, intent)}
         onChange={id => { setTemplateId(id); setEdited(null); }}
+      />
+
+      <TemplateInputs
+        names={chosen?.inputs ?? []}
+        values={inputs}
+        onChange={next => { setInputs(next); setEdited(null); }}
+        missing={current?.missing ?? []}
       />
 
       <div className="grid gap-2">

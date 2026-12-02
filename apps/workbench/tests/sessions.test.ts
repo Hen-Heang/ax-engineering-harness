@@ -283,6 +283,27 @@ test('a template whose values are missing cannot start a session', async () => {
   assert.ok(!unknown.ok);
 });
 
+test('a template with blanks starts only once every blank is filled, and records whether the prompt was edited', async () => {
+  const { store, manager, task } = await setup();
+  const saved = await store.saveTemplate('---\nid: explain-error\ntitle: Explain an error\ntags: bug\n---\nExplain this error from {{input.file}}:\n{{input.error_log}}');
+  assert.ok(saved.ok);
+  assert.equal(saved.value.phase, null);
+
+  const none = await manager.start({ taskId: task.id, provider: 'manual', templateId: 'explain-error', prompt: 'x' });
+  assert.ok(!none.ok);
+  assert.match(none.error.message, /input\.file/);
+  const blank = await manager.start({ taskId: task.id, provider: 'manual', templateId: 'explain-error', prompt: 'x', inputs: { file: 'a.ts', error_log: '  ' } });
+  assert.ok(!blank.ok);
+  assert.match(blank.error.message, /input\.error_log/);
+  const bad = await manager.start({ taskId: task.id, provider: 'manual', templateId: 'explain-error', prompt: 'x', inputs: { 'Bad-Name': 'x' } });
+  assert.ok(!bad.ok);
+
+  const prompt = 'Explain this error from a.ts:\nNPE at line 3';
+  const started = await manager.start({ taskId: task.id, provider: 'manual', templateId: 'explain-error', prompt, inputs: { file: 'a.ts', error_log: 'NPE at line 3' } });
+  assert.ok(started.ok, !started.ok ? started.error.message : '');
+  assert.equal(started.value.template?.edited, false, 'the prompt matches the template filled with the blanks');
+});
+
 test('bad input is refused before anything runs', async () => {
   const { manager, task } = await setup();
   const cases = [

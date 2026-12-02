@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { phaseTitle } from '@ax-harness/core';
 import { refused, store } from '@/lib/server/context';
+import { templateSummary } from '@/lib/server/workspace';
 import type { PaletteIndex } from '@/lib/palette';
 import { sessionStatusLabel } from '@/lib/workspace-tree';
 
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
         label: session.template ? templateTitle.get(session.template.id) ?? session.template.id : session.provider === 'manual' ? 'Manual session' : 'Claude Code session',
         status: sessionStatusLabel(session), updatedAt: session.updatedAt,
       })),
-    templates: templates.map(template => ({ id: template.id, title: template.title, phase: phaseTitle(template.phase), builtIn: template.builtIn })),
+    templates: templates.map(template => ({ id: template.id, title: template.title, phase: templateSummary(template).phaseTitle, builtIn: template.builtIn })),
   };
   return NextResponse.json(index, { headers: { 'cache-control': 'no-store' } });
 }

@@ -146,10 +146,11 @@ export type {
 } from './core/sessions/session.js';
 export type { SessionRecord } from './config/session.generated.js';
 export {
-  EMPTY_VALUE, MAX_TEMPLATE_BYTES, parseTemplate, renderTemplate, skillTemplate, TEMPLATE_VARIABLES, templateHash,
+  checkInputValues, EMPTY_VALUE, MAX_INPUT_VALUE_LENGTH, MAX_TEMPLATE_BYTES, MAX_TEMPLATE_INPUTS, MAX_TEMPLATE_TAGS, parseTemplate,
+  renderTemplate, skillTemplate, TEMPLATE_VARIABLES, templateHash,
 } from './core/prompts/template.js';
 export type {
-  PromptTemplate, RenderedPrompt, TemplateParse, TemplateValues, TemplateVariable,
+  InputCheck, InputValues, PromptTemplate, RenderedPrompt, TemplateParse, TemplateValues, TemplateVariable,
 } from './core/prompts/template.js';
 export type { WorkbenchProject } from './config/workbench-project.generated.js';
 export type { PipelineDefinition } from './config/pipeline.generated.js';
