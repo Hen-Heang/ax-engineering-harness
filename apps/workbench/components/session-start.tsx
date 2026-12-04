@@ -4,7 +4,8 @@ import type { SessionRecord, TaskRecord } from '@ax-harness/core';
 import { Button } from '@ax-harness/reference/components/ui/button';
 import { Field, FormError, Select, TextArea } from '@/components/fields';
 import { TemplateBrowser } from '@/components/template-browser';
-import { get, send } from '@/lib/client/api';
+import { TemplateInputs, type InputValues } from '@/components/template-inputs';
+import { preview, send } from '@/lib/client/api';
 import type { ProviderStatus, RenderedTemplate, TemplateSummary } from '@/lib/client/types';
 
 /** The skill whose procedure is the main work of each phase. */
@@ -49,13 +50,20 @@ export function SessionStart({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedTemplate, setFailedTemplate] = useState<string | null>(null);
+  const [inputs, setInputs] = useState<InputValues>({});
   // Loading while the shown rendering is for another template, or none has arrived yet.
   const loading = templateId !== '' && rendered?.template.id !== templateId && failedTemplate !== templateId;
+  const chosen = templates.find(template => template.id === templateId);
+  const chosenInputs = Object.fromEntries((chosen?.inputs ?? []).map(name => [name, inputs[name] ?? '']));
+  const inputsKey = JSON.stringify(chosenInputs);
 
   useEffect(() => {
     if (!templateId) return;
     let current = true;
-    void get<RenderedTemplate>(`/api/prompts/render?template=${encodeURIComponent(templateId)}&task=${encodeURIComponent(task.id)}`).then(result => {
+    // A short pause, so typing into a blank does not render on every key.
+    const timer = window.setTimeout(() => void preview<RenderedTemplate>('/api/prompts/render', {
+      templateId, taskId: task.id, inputs: JSON.parse(inputsKey),
+    }).then(result => {
       if (!current) return;
       if (!result.ok) {
         setError(result.error);
@@ -66,15 +74,15 @@ export function SessionStart({
       setError(null);
       setRendered(result.data);
       setPrompt(result.data.text);
-    });
-    return () => { current = false; };
-  }, [templateId, task.id]);
+    }), inputsKey === '{}' ? 0 : 300);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [templateId, task.id, inputsKey]);
 
   async function start() {
     setBusy(true);
     setError(null);
     const result = await send<{ session: SessionRecord }>('POST', '/api/sessions', {
-      taskId: task.id, provider, templateId: templateId || null, prompt,
+      taskId: task.id, provider, templateId: templateId || null, prompt, inputs: chosenInputs,
       ...(implementing ? { intent: 'implement', approved } : {}),
     });
     setBusy(false);
@@ -127,18 +135,20 @@ export function SessionStart({
       <Field label="Template" htmlFor="session-template" hint="Built-in templates follow the harness skills. Your own are on the Prompts page.">
         <Select id="session-template" value={templateId} onChange={event => setTemplateId(event.target.value)}>
           {templates.map(template => (
-            <option key={template.id} value={template.id}>{template.title}{template.builtIn ? '' : ' (yours)'} · {template.phase}</option>
+            <option key={template.id} value={template.id}>{template.title}{template.builtIn ? '' : ' (yours)'} · {template.phaseTitle}</option>
           ))}
         </Select>
       </Field>
 
       <TemplateBrowser templates={templates} value={templateId} suggested={suggestedTemplate(templates, task.phase)} onChange={setTemplateId} />
 
-      <Field label="Prompt to send" htmlFor="session-prompt" hint="Filled from the task. Edit freely; the session records that you did.">
+      <TemplateInputs names={chosen?.inputs ?? []} values={inputs} onChange={setInputs} missing={rendered?.missing ?? []} />
+
+      <Field label="Prompt to send" htmlFor="session-prompt" hint="Filled from the task and your blanks. Edit freely; the session records that you did. Changing a blank refills it.">
         <TextArea id="session-prompt" value={prompt} onChange={event => setPrompt(event.target.value)} className="min-h-64 font-mono text-xs" disabled={loading} />
       </Field>
       {rendered?.missing.length ? (
-        <p role="alert" className="text-sm text-destructive">The template needs values this task does not have: {rendered.missing.join(', ')}. It cannot be sent.</p>
+        <p role="alert" className="text-sm text-destructive">The template needs values that are not filled in: {rendered.missing.join(', ')}. It cannot be sent.</p>
       ) : null}
       {rendered?.empty.length ? (
         <p className="text-xs text-muted-foreground">Empty, sent as “(none recorded)”: {rendered.empty.join(', ')}.</p>

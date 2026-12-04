@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     prompt: body.value['prompt'],
     intent: body.value['intent'],
     approved: body.value['approved'],
+    inputs: body.value['inputs'],
   });
   return result.ok ? NextResponse.json({ session: result.value }, { status: 201 }) : storeError(result.error);
 }

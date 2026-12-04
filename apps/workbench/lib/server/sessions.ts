@@ -1,5 +1,5 @@
 import {
-  createSessionRecord, finishTurn, MAX_PROMPT_LENGTH, parseSessionResult, renderTemplate, RESULT_PROMPT, setBaseline, startTurn,
+  checkInputValues, createSessionRecord, finishTurn, MAX_PROMPT_LENGTH, parseSessionResult, renderTemplate, RESULT_PROMPT, setBaseline, startTurn,
 } from '@ax-harness/core';
 import type { SessionEvent, SessionRecord, TurnEnd } from '@ax-harness/core';
 import { templateValues } from './prompt-values';
@@ -75,6 +75,8 @@ export interface StartInput {
   intent?: unknown;
   /** The person's explicit approval of an implementation session. Must be `true`. */
   approved?: unknown;
+  /** What the person typed into the template's `{{input.*}}` blanks. */
+  inputs?: unknown;
 }
 
 /**
@@ -147,9 +149,11 @@ export class SessionManager {
       if (typeof input.templateId !== 'string') return invalid('Choose a template.');
       const found = await this.store.getTemplate(input.templateId);
       if (!found) return invalid('That template does not exist.');
+      const inputs = checkInputValues(input.inputs);
+      if (!inputs.ok) return invalid(inputs.message);
       const { sessions } = await this.store.listSessions({ taskId: task.value.id });
-      const rendered = renderTemplate(found, await templateValues(task.value, project, sessions));
-      if (rendered.missing.length) return invalid(`The template needs values the task does not have: ${rendered.missing.join(', ')}.`);
+      const rendered = renderTemplate(found, await templateValues(task.value, project, sessions), inputs.values);
+      if (rendered.missing.length) return invalid(`The template needs values that are not filled in: ${rendered.missing.join(', ')}.`);
       template = { id: found.id, hash: found.hash, edited: rendered.text !== prompt.text };
     }
 

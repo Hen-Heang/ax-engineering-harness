@@ -182,10 +182,30 @@ title: One bounded development task
 phase: implement
 skill: implement-feature
 description: Optional.
+tags: java, review
 ---
 Goal: {{task.title}}
 Context: {{task.description}}
+Start with {{input.file}}.
 ```
+
+Only `id` and `title` are required. `phase` is optional: a template without one is
+listed under **Any phase** and suits any kind of work. `tags` are comma-separated
+lowercase labels (at most eight) that the search matches as `#tag`; they change
+nothing about the template.
+
+Two kinds of placeholder are filled:
+
+- `{{task.title}}` and the other task and project values listed on the Prompts page,
+  taken from the task. A value that exists but is empty is sent as `(none recorded)`.
+- `{{input.<name>}}`, a **blank** you name yourself (`{{input.file}}`,
+  `{{input.error_log}}`; lowercase letters, digits and `_`). Wherever a template is
+  used, on Home, on a task page or in a library preview, a field appears for each
+  blank, and a session cannot start until every one is filled: an empty blank counts
+  as missing, never as `(none recorded)`. A value is inserted as written and never
+  expanded again. Values are kept by blank name while you switch templates, are sent
+  only with the template that uses them, and are not stored apart from the prompt the
+  session records.
 
 The launcher prints a link of the form
 `http://127.0.0.1:4317/unlock?token=…`. Open it; that exchanges the per-run

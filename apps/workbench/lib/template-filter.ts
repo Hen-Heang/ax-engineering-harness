@@ -7,6 +7,15 @@ import type { TemplateSummary } from '@/lib/client/types';
 
 export type TemplateSource = 'all' | 'built-in' | 'yours';
 
+/** The phase a template without one is listed under. Not a lifecycle state. */
+export const ANY_PHASE = 'any';
+export const ANY_PHASE_TITLE = 'Any phase';
+
+/** `error_log` → `error log`: a blank's name as a field label. */
+export function inputLabel(name: string): string {
+  return name.replace(/_+/g, ' ');
+}
+
 export interface TemplateFilter {
   query: string;
   phase: string;
@@ -22,7 +31,10 @@ export function filterTemplates<T extends TemplateSummary>(templates: readonly T
     if (filter.source === 'built-in' && !template.builtIn) return false;
     if (filter.source === 'yours' && template.builtIn) return false;
     if (words.length === 0) return true;
-    const haystack = [template.title, template.id, template.description, template.skill ?? '', template.phase, template.phaseTitle].join(' ').toLowerCase();
+    const haystack = [
+      template.title, template.id, template.description, template.skill ?? '', template.phase, template.phaseTitle,
+      ...template.tags.map(tag => `#${tag}`), ...template.inputs,
+    ].join(' ').toLowerCase();
     return words.every(word => haystack.includes(word));
   });
 }

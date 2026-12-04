@@ -5,7 +5,8 @@ import { useEffect, useId, useState } from 'react';
 import { Badge } from '@ax-harness/reference/components/ui/badge';
 import { buttonVariants } from '@ax-harness/reference/components/ui/button';
 import { Field, Select } from '@/components/fields';
-import { get } from '@/lib/client/api';
+import { TemplateInputs, type InputValues } from '@/components/template-inputs';
+import { preview } from '@/lib/client/api';
 import type { RenderedTemplate, TemplateSummary } from '@/lib/client/types';
 import { filterTemplates, NO_FILTER, templatePhases, versionLabel, type TemplateFilter, type TemplateSource } from '@/lib/template-filter';
 
@@ -29,18 +30,22 @@ export interface PreviewTask {
 function Preview({ template, tasks }: { template: LibraryTemplate; tasks: PreviewTask[] }) {
   const id = useId();
   const [taskId, setTaskId] = useState('');
+  const [inputs, setInputs] = useState<InputValues>({});
   const [rendered, setRendered] = useState<{ key: string; value: RenderedTemplate | null; error: string | null } | null>(null);
-  const key = `${template.id}:${taskId}`;
+  const inputsKey = JSON.stringify(Object.fromEntries(template.inputs.map(name => [name, inputs[name] ?? ''])));
+  const key = `${template.id}:${taskId}:${inputsKey}`;
 
   useEffect(() => {
     if (!taskId) return;
     let current = true;
-    void get<RenderedTemplate>(`/api/prompts/render?template=${encodeURIComponent(template.id)}&task=${encodeURIComponent(taskId)}`).then(reply => {
+    const timer = window.setTimeout(() => void preview<RenderedTemplate>('/api/prompts/render', {
+      templateId: template.id, taskId, inputs: JSON.parse(inputsKey),
+    }).then(reply => {
       if (!current) return;
       setRendered(reply.ok ? { key, value: reply.data, error: null } : { key, value: null, error: reply.error });
-    });
-    return () => { current = false; };
-  }, [key, taskId, template.id]);
+    }), template.inputs.length ? 300 : 0);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [key, taskId, template.id, template.inputs.length, inputsKey]);
 
   if (tasks.length === 0) return <p className="text-xs text-muted-foreground">Create a task to preview this template with real values.</p>;
   const shown = taskId && rendered?.key === key ? rendered : null;
@@ -52,12 +57,13 @@ function Preview({ template, tasks }: { template: LibraryTemplate; tasks: Previe
           {tasks.map(task => <option key={task.id} value={task.id}>{task.title} · {task.projectName}</option>)}
         </Select>
       </Field>
+      {taskId ? <TemplateInputs names={template.inputs} values={inputs} onChange={setInputs} missing={shown?.value?.missing ?? []} /> : null}
       {taskId && !shown ? <p className="text-xs text-muted-foreground" aria-live="polite">Rendering…</p> : null}
       {shown?.error ? <p role="alert" className="text-sm text-destructive">{shown.error}</p> : null}
       {shown?.value ? (
         <>
           {shown.value.missing.length ? (
-            <p role="alert" className="text-sm text-destructive">This task lacks values the template needs: {shown.value.missing.join(', ')}. A session could not be started with it.</p>
+            <p role="alert" className="text-sm text-destructive">Not filled in yet: {shown.value.missing.join(', ')}. A session could not be started until they are.</p>
           ) : null}
           {shown.value.empty.length ? <p className="text-xs text-muted-foreground">Empty, sent as “(none recorded)”: {shown.value.empty.join(', ')}.</p> : null}
           <pre tabIndex={0} aria-label={`${template.title} rendered for the chosen task`} className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -85,7 +91,7 @@ export function PromptLibrary({ templates, tasks }: { templates: LibraryTemplate
           type="search"
           value={filter.query}
           onChange={event => setFilter(current => ({ ...current, query: event.target.value }))}
-          placeholder="Search by name, purpose or skill"
+          placeholder="Search by name, purpose, skill or #tag"
           autoComplete="off"
           className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
@@ -119,6 +125,7 @@ export function PromptLibrary({ templates, tasks }: { templates: LibraryTemplate
                       <span className="font-medium">{template.title}</span>
                       <span className="font-mono text-xs text-muted-foreground">{template.id}</span>
                       <Badge variant={template.builtIn ? 'secondary' : 'outline'}>{template.builtIn ? 'Built-in' : 'Yours'}</Badge>
+                      {template.tags.map(tag => <span key={tag} className="font-mono text-xs text-muted-foreground">#{tag}</span>)}
                     </span>
                     {template.description ? <span className="text-sm text-muted-foreground">{template.description}</span> : null}
                   </summary>
@@ -126,6 +133,8 @@ export function PromptLibrary({ templates, tasks }: { templates: LibraryTemplate
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
                       <dt className="text-muted-foreground">Fills</dt>
                       <dd className="font-mono break-words">{template.variables.length ? template.variables.join(', ') : 'no values'}</dd>
+                      <dt className="text-muted-foreground">You fill in</dt>
+                      <dd className="font-mono break-words">{template.inputs.length ? template.inputs.map(name => `input.${name}`).join(', ') : 'nothing'}</dd>
                       <dt className="text-muted-foreground">Version</dt>
                       <dd><span className="font-mono">{versionLabel(template.hash)}</span> <span className="text-muted-foreground">(SHA-256 of the source; each session records the version it used)</span></dd>
                       <dt className="text-muted-foreground">Origin</dt>
