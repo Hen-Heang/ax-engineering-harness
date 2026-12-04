@@ -9,9 +9,7 @@ export function CommandBlock({ commands, label }: { commands: string; label: str
         <CopyButton text={commands} label={`Copy: ${label}`} />
       </div>
       <pre tabIndex={0} role="region" aria-label={label} className="overflow-x-auto px-4 py-3 font-mono text-[0.8125rem] leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <code>{commands.split('\n').map((line, index) => (
-          <span key={index} className="block"><span aria-hidden className="mr-3 text-muted-foreground select-none">$</span>{line}</span>
-        ))}</code>
+        <code>{commands}</code>
       </pre>
     </div>
   );

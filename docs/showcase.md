@@ -14,8 +14,11 @@ Axweft itself is never hosted; this site describes it.
 - `/features/` — each capability's problem, operation, output and current limits.
 - `/demo/` — an interactive walk through one synthetic task (nine steps, reset). It holds
   a few values in component state; no request, storage or AI call is involved.
-- `/getting-started/` — prerequisites, the install commands with copy buttons, and the
-  first project, task, prompt and session.
+- `/getting-started/` — prerequisites, CLI installation and local Axweft setup.
+- `/getting-started/daily-git/` — a runnable Git sandbox, a fictional Spring/MyBatis
+  trace, and the path from acceptance criteria to a staged diff.
+- `/getting-started/commands/` — adoption and verification commands, plus how Claude
+  Code skills are installed and invoked.
 - `/roadmap/` — the capability matrix (Implemented, Experimental, Planned only).
 - `/reference/…` — the fifteen views of the engineering reference from
   `@ax-harness/reference`, mounted at `/reference` instead of Axweft's `/engineering`,

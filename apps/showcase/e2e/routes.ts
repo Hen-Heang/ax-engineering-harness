@@ -4,6 +4,8 @@ export const ROUTES = [
   '/features/',
   '/demo/',
   '/getting-started/',
+  '/getting-started/daily-git/',
+  '/getting-started/commands/',
   '/roadmap/',
   '/reference/',
   '/reference/architecture/',
