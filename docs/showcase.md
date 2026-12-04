@@ -15,10 +15,23 @@ Axweft itself is never hosted; this site describes it.
 - `/demo/` — an interactive walk through one synthetic task (nine steps, reset). It holds
   a few values in component state; no request, storage or AI call is involved.
 - `/getting-started/` — prerequisites, CLI installation and local Axweft setup.
+- `/getting-started/adopt/` — adopting an existing repository: preview, write, doctor,
+  validate, quality preview, context and troubleshooting.
 - `/getting-started/daily-git/` — a runnable Git sandbox, a fictional Spring/MyBatis
   trace, and the path from acceptance criteria to a staged diff.
-- `/getting-started/commands/` — adoption and verification commands, plus how Claude
-  Code skills are installed and invoked.
+- `/getting-started/own-decisions/` — which decisions stay with the developer, thinking
+  before asking, hypothesis-led debugging, and an acceptance gate for generated code.
+- `/getting-started/task-brief/` — writing a bounded task brief, with a copyable template.
+- `/getting-started/review/` — reviewing an AI change: checklist, diffs, recorded
+  evidence, an independent review, describing the change, drift recovery and handoff.
+- `/getting-started/trace-feature/` — tracing a fictional Spring Boot/MyBatis request
+  from controller to SQL, spotting dead code, and debugging an empty list.
+- `/getting-started/commands/` — adoption, verification, policy and delivery commands,
+  plus how Claude Code skills are installed and invoked.
+
+The docs pages share `components/docs-page.tsx`: a grouped sidebar (a disclosure menu on
+narrow screens), an "On this page" outline on wide screens, and previous/next links in
+sidebar order. Their content is written in the page files, versioned with the code.
 - `/roadmap/` — the capability matrix (Implemented, Experimental, Planned only).
 - `/reference/…` — the fifteen views of the engineering reference from
   `@ax-harness/reference`, mounted at `/reference` instead of Axweft's `/engineering`,

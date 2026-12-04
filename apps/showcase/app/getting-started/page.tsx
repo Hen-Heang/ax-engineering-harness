@@ -124,6 +124,7 @@ npm link --workspace @ax-harness/cli
 ax --help`} />
             <p>The npm prepare step builds AX Core. Keep the checkout in place while using the linked CLI. Help lists the commands available in your build.</p>
             <Link href="/getting-started/daily-git/" className={primaryAction + ' justify-self-start'}>Run your first Git workflow <span aria-hidden>→</span></Link>
+            <p>Adding AX Harness to a repository you already work in? See <Link href="/getting-started/adopt/" className={textLink}>Adopt an existing project</Link>.</p>
           </section>
 
           <section id="install" aria-labelledby="install-title" className="flex scroll-mt-20 flex-col gap-4">

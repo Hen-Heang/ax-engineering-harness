@@ -50,7 +50,7 @@ test('docs navigation, anchors and code blocks work across layouts', async ({ pa
   await page.getByRole('link', { name: 'Run your first Git workflow' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Daily Git workflow with AX Harness');
 
-  const menu = page.getByText('Documentation menu', { exact: true });
+  const menu = page.locator('summary', { hasText: 'Documentation menu' });
   const docs = page.getByRole('navigation', { name: 'Documentation' });
   if (await menu.isVisible()) {
     await expect(docs).toBeHidden();
@@ -80,6 +80,30 @@ test('docs navigation, anchors and code blocks work across layouts', async ({ pa
   await expect(terminal).toBeFocused();
   await docs.getByRole('link', { name: 'CLI commands' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('CLI commands');
+});
+
+test('the previous and next links walk the docs guides in sidebar order', async ({ page }) => {
+  const order = [
+    ['/getting-started/', 'Getting Started with AX Harness'],
+    ['/getting-started/adopt/', 'Adopt an existing project'],
+    ['/getting-started/daily-git/', 'Daily Git workflow with AX Harness'],
+    ['/getting-started/own-decisions/', 'Keep the decisions'],
+    ['/getting-started/task-brief/', 'Write a task brief'],
+    ['/getting-started/review/', 'Review an AI change'],
+    ['/getting-started/trace-feature/', 'Trace a feature before changing it'],
+    ['/getting-started/commands/', 'CLI commands'],
+  ] as const;
+  await page.goto(order[0][0]);
+  const pager = page.getByRole('navigation', { name: 'Previous and next pages' });
+  await expect(pager.getByText('Previous')).toHaveCount(0);
+  for (const [path, heading] of order.slice(1)) {
+    await pager.getByRole('link', { name: /^Next/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+  }
+  await expect(pager.getByText('Next')).toHaveCount(0);
+  await pager.getByRole('link', { name: /^Previous/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trace a feature before changing it');
 });
 
 test('the product preview tabs switch screenshots by mouse and keyboard', async ({ page }) => {

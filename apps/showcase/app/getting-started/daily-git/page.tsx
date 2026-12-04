@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CommandBlock } from '@/components/command-block';
-import { CopyButton } from '@/components/copy-button';
 import { DocsPage } from '@/components/docs-page';
+import { PromptBlock as Prompt } from '@/components/prompt-block';
 import { textLink } from '@/components/links';
 import { pageMetadata } from '@/lib/metadata';
 import sandboxTestCommands from './sandbox-test-commands.json';
@@ -52,17 +52,6 @@ Check omitted status, matching status, no matching rows, and existing ordering.
 For each finding give a file and line, consequence, and suggested fix.
 Separate observed test evidence from assumptions and checks still needed.`;
 
-function Prompt({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border bg-muted">
-      <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
-        <span className="text-sm font-medium">{label}</span>
-        <CopyButton text={value} label={`Copy: ${label}`} />
-      </div>
-      <p className="whitespace-pre-wrap break-words p-4 text-sm">{value}</p>
-    </div>
-  );
-}
 
 export default function DailyGitPage() {
   return (
@@ -91,7 +80,7 @@ git switch -c feat/transaction-status`} label="Create the task branch from the c
       </section>
       <section id="spring-example">
         <h2>Trace the Spring Boot/MyBatis example</h2>
-        <p>This is a fictional translation of the same task. Follow the trace in a Spring sandbox of your own, or use the runnable Node exercise on this page.</p>
+        <p>This is a fictional translation of the same task. Follow the trace in a Spring sandbox of your own, or use the runnable Node exercise on this page. <Link className={textLink} href="/getting-started/trace-feature/">Trace a feature before changing it</Link> explains the method in more depth.</p>
         <ol>
           <li>Find <code>GET /transactions</code> in <code>TransactionController.java</code>. Identify existing query arguments and how the controller maps them into the service call.</li>
           <li>Open <code>TransactionService.java</code> and trace <code>listTransactions</code>. Check how it handles request validation, calls the mapper and builds the response.</li>
@@ -139,7 +128,7 @@ git diff --cached
 git status --short`} label="Stage and inspect only the task files" />
         <p>The staged diff should contain only the filter and its tests. Keep the local AX setup and generated evidence out of this exercise commit. If you choose to share configuration in a real project, review those files separately before staging them.</p>
         <p><strong>Before committing:</strong> Can you state the request, trace the change from input to result, point to evidence for each case, and name what the tests leave open?</p>
-        <p>For extra practice with branch and diff commands, see the <a className={textLink} href="https://henheang.site/lab/devops/topics/git">Engineering Lab Git lesson</a>. For another review prompt, browse the <a className={textLink} href="https://henheang.site/ai-engineering/prompts">Engineering Lab Prompt Library</a>.</p>
+        <p>Next, read <Link className={textLink} href="/getting-started/review/">Review an AI change</Link> for a fuller review checklist. For extra practice with branch and diff commands, see the <a className={textLink} href="https://henheang.site/lab/devops/topics/git">Engineering Lab Git lesson</a>. For another review prompt, browse the <a className={textLink} href="https://henheang.site/ai-engineering/prompts">Engineering Lab Prompt Library</a>.</p>
       </section>
     </DocsPage>
   );
