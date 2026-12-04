@@ -4,7 +4,9 @@ Axweft is the product name of the local AI engineering workspace. Package names,
 
 ## Unified engineering reference
 
-Run `npm run axweft` or the compatible `npm run workbench`. Open the **Engineering** group in the sidebar to browse the former console's reference views inside the local application. They are grouped into ten sections (Overview, Architecture, Agents, Skills, Profiles, Policies & Tools, Quality, Adoption, Configuration, Docs); a section with several pages, such as Quality (gates, evals, example runs), shows tabs between them. The reference routes are namespaced under `/engineering` so they do not conflict with local projects or tasks. They use the existing allowlisted catalog and do not read project records or execute tools. Each page checks the local access guard. Example runs, evaluations and simulations remain examples, not evidence of actual execution.
+Run `npm run axweft` or the compatible `npm run workbench`. Open the **Engineering** group in the sidebar to browse the former console's reference views inside the local application. They are grouped into eleven sections (Overview, Architecture, Agents, Skills, Profiles, Policies & Tools, Quality, Adoption, Configuration, Docs, Guides); a section with several pages, such as Quality (gates, evals, example runs), shows tabs between them. The reference routes are namespaced under `/engineering` so they do not conflict with local projects or tasks. They use the existing allowlisted catalog and do not read project records or execute tools. Each page checks the local access guard. Example runs, evaluations and simulations remain examples, not evidence of actual execution.
+
+**Guides** (`/engineering/guides`) are the developer guides the static showcase publishes under `/getting-started`: adopting a project, the daily Git workflow, keeping the decisions, task briefs, reviewing an AI change, tracing a feature and the CLI commands. Their content and layout live in `@ax-harness/reference`; Axweft supplies only the addresses (`lib/guides.ts`). They link to the repository and the Engineering Lab on the web, which are the only external links in Axweft; the existing `Referrer-Policy: no-referrer` header means following one sends no local address.
 
 Axweft is the repository's only application. The public `apps/web` console was retired on 2026-11-30 after its views, tests and navigation had moved here; its last version is the tag `archive/web-console-v0.3.0`, and [its documentation](web-console.md) is kept as a record. `npm run axweft` starts Axweft, `npm run dev` develops it, and `npm run build`, `test`, `lint`, `e2e` and `check` cover the harness core, the CLI and Axweft.
 
@@ -429,7 +431,7 @@ turn; nothing loops, retries or runs in the background.
   staged, unstaged and untracked diffs, hides a secret-looking path, and confirms the
   repository remains unchanged. The new pages and a task with a conversation are in
   the width and axe checks. Every engineering reference page,
-  listed in `e2e/engineering-routes.ts` with two configuration details, is in the width,
+  listed in `e2e/engineering-routes.ts` with two configuration details and two guides, is in the width,
   landmark and axe checks at every width and in both schemes, and is reachable from the
   navigation sheet. `engineering.spec.ts` covers the sidebar group, the section tabs, and
   the keyboard use of definition lists and the adoption simulator. A unit test keeps the
