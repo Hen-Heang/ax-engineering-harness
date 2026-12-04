@@ -1,0 +1,20 @@
+[
+  "cat > transactions.test.js <<'EOF'",
+  "import test from 'node:test';",
+  "import assert from 'node:assert/strict';",
+  "import { listTransactions } from './transactions.js';",
+  "",
+  "test('omitted status preserves all rows in order', () => {",
+  "  assert.deepEqual(listTransactions().map(row => row.id), [1, 2]);",
+  "});",
+  "",
+  "test('matching status returns only matching rows', () => {",
+  "  assert.deepEqual(listTransactions('POSTED').map(row => row.id), [1]);",
+  "});",
+  "",
+  "test('valid status without matches returns an empty list', () => {",
+  "  assert.deepEqual(listTransactions('CANCELLED'), []);",
+  "});",
+  "EOF",
+  "node --test"
+]

@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { CommandBlock } from '@/components/command-block';
-import { PageIntro } from '@/components/section';
-import { textLink } from '@/components/links';
+import { DocsPage } from '@/components/docs-page';
+import { primaryAction, textLink } from '@/components/links';
 import { INSTALL, PREREQUISITES, docs } from '@/lib/content';
 import { pageMetadata } from '@/lib/metadata';
 
 export const metadata = pageMetadata({
-  title: 'Get started',
-  description: 'Install and run Axweft locally: prerequisites, the four commands, registering a project, capturing a task, choosing a prompt and starting a manual or Claude Code session.',
+  title: 'Getting Started',
+  description: 'Install AX Harness, run your first Git workflow, or start Axweft locally to work with tasks and prompts.',
   path: '/getting-started/',
 });
 
@@ -95,22 +95,12 @@ const DATA_HOME = [
 
 export default function GettingStartedPage() {
   return (
-    <>
-      <PageIntro eyebrow="Get started" title="Run Axweft on your computer">
-        <p>
-          About five minutes from clone to your first session. Axweft is experimental: it has been used most on Windows, the screenshots on this site
-          were taken on macOS, and Linux is untested. <Link href="/demo/" className={textLink}>Try the demo</Link> first if you would rather look before installing.
-        </p>
-      </PageIntro>
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-14 px-4 pb-16 lg:grid-cols-[16rem_minmax(0,1fr)] lg:px-6">
-        <nav aria-label="Steps on this page" className="hidden lg:block">
-          <ol className="sticky top-20 grid grid-cols-1 gap-1 border-l text-sm">
-            {[['prerequisites', 'Prerequisites'], ['install', 'Install and start'], ...STEPS.map(step => [step.id, step.title]), ['data', 'Where records live']].map(([id, title]) => (
-              <li key={id}><a href={`#${id}`} className="-ml-px flex min-h-8 items-center border-l border-transparent pl-3 text-muted-foreground outline-none hover:border-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{title}</a></li>
-            ))}
-          </ol>
-        </nav>
-        <div className="flex min-w-0 flex-col gap-12">
+    <DocsPage
+      current="/getting-started/"
+      title="Getting Started with AX Harness"
+      summary="AX Harness is an experimental toolkit for AI-assisted development. Use its CLI to set up project context, preview quality gates, and record checks before reviewing a Git change."
+      sections={[[ 'prerequisites', 'Prerequisites' ], [ 'cli', 'Install the CLI' ], [ 'install', 'Start Axweft' ], ...STEPS.map(step => [step.id, step.title] as const), [ 'data', 'Where records live' ]]}
+    >
           <section id="prerequisites" aria-labelledby="prerequisites-title" className="flex scroll-mt-20 flex-col gap-4">
             <h2 id="prerequisites-title" className="text-lg font-semibold tracking-tight">Prerequisites</h2>
             <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2">
@@ -121,6 +111,20 @@ export default function GettingStartedPage() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section id="cli">
+            <h2>Install the CLI</h2>
+            <p>The Git workflow uses Git, Node.js 24 through 26, npm, and Bash or Git Bash. Run this setup in the AX Harness checkout, starting at <code>npm ci</code> if you already cloned it. Linking requires write access to your npm global prefix.</p>
+            <CommandBlock label="Build and link AX Harness" commands={`git clone https://github.com/Hen-Heang/ax-engineering-harness.git
+cd ax-engineering-harness
+npm ci
+npm run build --workspace @ax-harness/cli
+npm link --workspace @ax-harness/cli
+ax --help`} />
+            <p>The npm prepare step builds AX Core. Keep the checkout in place while using the linked CLI. Help lists the commands available in your build.</p>
+            <Link href="/getting-started/daily-git/" className={primaryAction + ' justify-self-start'}>Run your first Git workflow <span aria-hidden>→</span></Link>
+            <p>Adding AX Harness to a repository you already work in? See <Link href="/getting-started/adopt/" className={textLink}>Adopt an existing project</Link>.</p>
           </section>
 
           <section id="install" aria-labelledby="install-title" className="flex scroll-mt-20 flex-col gap-4">
@@ -163,8 +167,6 @@ export default function GettingStartedPage() {
               More in the <a href={docs('docs/workbench.md')} className={textLink}>Axweft documentation</a>, including the security boundaries and known limitations.
             </p>
           </section>
-        </div>
-      </div>
-    </>
+    </DocsPage>
   );
 }

@@ -21,7 +21,7 @@ test('the site navigation reaches every product page and marks the current one',
   for (const [label, path, heading] of [
     ['Features', '/features/', 'What Axweft does, and where it stops'],
     ['Demo', '/demo/', 'Walk through one task'],
-    ['Get started', '/getting-started/', 'Run Axweft on your computer'],
+    ['Get started', '/getting-started/', 'Getting Started with AX Harness'],
     ['Roadmap', '/roadmap/', 'What exists, what is experimental, what is planned'],
     ['Reference', '/reference/', 'AX Engineering Harness'],
   ] as const) {
@@ -43,6 +43,67 @@ test('the home page actions lead to getting started, the demo and the repository
   await expect(page.getByRole('main').getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/getting-started/');
   await expect(page.getByRole('main').getByRole('link', { name: 'Explore demo' })).toHaveAttribute('href', '/demo/');
   await expect(page.getByRole('main').getByRole('link', { name: 'View on GitHub' })).toHaveAttribute('href', 'https://github.com/Hen-Heang/ax-engineering-harness');
+});
+
+test('docs navigation, anchors and code blocks work across layouts', async ({ page }) => {
+  await page.goto('/getting-started/');
+  await page.getByRole('link', { name: 'Run your first Git workflow' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Daily Git workflow with AX Harness');
+
+  const menu = page.locator('summary', { hasText: 'Documentation menu' });
+  const docs = page.getByRole('navigation', { name: 'Documentation' });
+  if (await menu.isVisible()) {
+    await expect(docs).toBeHidden();
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(docs).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(docs).toBeHidden();
+    await menu.click();
+  }
+  await expect(docs.getByRole('link', { name: 'Daily Git workflow' })).toHaveAttribute('aria-current', 'page');
+  await docs.getByRole('link', { name: 'Spring Boot and MyBatis' }).click();
+  await expect(page).toHaveURL(/#spring-example$/);
+  await expect(page.locator('#spring-example h2')).toBeInViewport();
+
+  const outline = page.getByRole('navigation', { name: 'On this page' });
+  if (await outline.isVisible()) {
+    await outline.getByRole('link', { name: 'Verify the behavior' }).click();
+    await expect(page).toHaveURL(/#verify$/);
+  }
+
+  const terminal = page.getByRole('region', { name: 'Create the disposable transaction repository' });
+  await terminal.focus();
+  await expect(terminal).toBeFocused();
+  expect(await terminal.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+  await terminal.press('End');
+  await expect(terminal).toBeFocused();
+  await docs.getByRole('link', { name: 'CLI commands' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('CLI commands');
+});
+
+test('the previous and next links walk the docs guides in sidebar order', async ({ page }) => {
+  const order = [
+    ['/getting-started/', 'Getting Started with AX Harness'],
+    ['/getting-started/adopt/', 'Adopt an existing project'],
+    ['/getting-started/daily-git/', 'Daily Git workflow with AX Harness'],
+    ['/getting-started/own-decisions/', 'Keep the decisions'],
+    ['/getting-started/task-brief/', 'Write a task brief'],
+    ['/getting-started/review/', 'Review an AI change'],
+    ['/getting-started/trace-feature/', 'Trace a feature before changing it'],
+    ['/getting-started/commands/', 'CLI commands'],
+  ] as const;
+  await page.goto(order[0][0]);
+  const pager = page.getByRole('navigation', { name: 'Previous and next pages' });
+  await expect(pager.getByText('Previous')).toHaveCount(0);
+  for (const [path, heading] of order.slice(1)) {
+    await pager.getByRole('link', { name: /^Next/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+  }
+  await expect(pager.getByText('Next')).toHaveCount(0);
+  await pager.getByRole('link', { name: /^Previous/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trace a feature before changing it');
 });
 
 test('the product preview tabs switch screenshots by mouse and keyboard', async ({ page }) => {
